@@ -6,6 +6,7 @@
 
 *Through the standard ROS&nbsp;2 CLI and client library, without relying on any VLA model.*
 
+[![Website](https://img.shields.io/badge/website-openrua.sh-4b6543)](https://openrua.sh)
 [![CI](https://github.com/terminalworld/OpenRUA/actions/workflows/ci.yml/badge.svg)](https://github.com/terminalworld/OpenRUA/actions/workflows/ci.yml)
 [![arXiv](https://img.shields.io/badge/arXiv-2610.02459-b31b1b.svg)](https://arxiv.org/abs/2610.02459)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)

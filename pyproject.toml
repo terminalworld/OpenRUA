@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Zhaoyang Chu", email = "zhaoyang.chu.25@ucl.ac.uk" }]
-keywords = ["robotics", "ros2", "claude-code", "codex", "coding-agent", "llm"]
+keywords = ["openrua", "robot-use-agent", "robotics", "ros2", "claude-code", "codex", "coding-agent", "llm"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -40,8 +40,10 @@ demo = ["imageio"]
 dev = ["pytest", "import-linter", "imageio"]
 
 [project.urls]
-Homepage = "https://github.com/terminalworld/OpenRUA"
+Homepage = "https://openrua.sh"
 Repository = "https://github.com/terminalworld/OpenRUA"
+Documentation = "https://github.com/terminalworld/OpenRUA/tree/main/docs"
+Paper = "https://arxiv.org/abs/2610.02459"
 
 [project.scripts]
 openrua = "openrua.cli:main"
