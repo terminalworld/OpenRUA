@@ -6,6 +6,8 @@
 
 *Through the standard ROS&nbsp;2 CLI and client library, without relying on any VLA model.*
 
+[Website (openrua.sh)](https://openrua.sh) · [Paper (arXiv:2610.02459)](https://arxiv.org/abs/2610.02459) · [PyPI](https://pypi.org/project/openrua/) · [Docs](docs/README.md) · [Terminal World Labs](https://terminalworld.ai)
+
 [![Website](https://img.shields.io/badge/website-openrua.sh-4b6543)](https://openrua.sh)
 [![CI](https://github.com/terminalworld/OpenRUA/actions/workflows/ci.yml/badge.svg)](https://github.com/terminalworld/OpenRUA/actions/workflows/ci.yml)
 [![arXiv](https://img.shields.io/badge/arXiv-2610.02459-b31b1b.svg)](https://arxiv.org/abs/2610.02459)
@@ -25,7 +27,7 @@ https://github.com/user-attachments/assets/5da8fee1-4e49-4035-87b9-a768f8e7c3b2
 A [robot-use agent](https://web.mit.edu/phillipi/www/writing/robot-use-agents.html) (RUA)
 uses a robot just as a computer-use agent uses a computer.
 
-OpenRUA connects off-the-shelf coding agents to robots through their native
+[OpenRUA](https://openrua.sh) connects off-the-shelf coding agents to robots through their native
 ROS&nbsp;2 interfaces. The agent works in a workspace containing robot
 documentation and starter tools, writes perception and control programs, and
 uses execution feedback to continue the task.
