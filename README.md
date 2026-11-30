@@ -41,6 +41,26 @@ uses execution feedback to continue the task.
 
 ## <img src="docs/media/fluent/sparkles.svg" width="30" height="24" alt="">News
 
+- **2026-11-30:** **The OpenRUA website is live at [openrua.sh](https://openrua.sh)**,
+  featuring the launch film, an interactive ROS&nbsp;2 studio, and a selector
+  for supported agents, robots, simulators and benchmarks.
+  ([v0.33.2](https://github.com/terminalworld/OpenRUA/releases/tag/v0.33.2))
+- **2026-10-30:** Recorded trials now export per-camera MP4 videos automatically
+  (with configurable `--record-fps` and `--record-wait`), while Kimi Code and
+  ZCode support native API provider manifests.
+  ([v0.33.0](https://github.com/terminalworld/OpenRUA/releases/tag/v0.33.0),
+  [v0.33.1](https://github.com/terminalworld/OpenRUA/releases/tag/v0.33.1))
+- **2026-10-29:** Codex and ZCode clarification questions are now answerable
+  directly in the terminal and browser, with live startup stages and faster
+  model discovery.
+  ([v0.31.2](https://github.com/terminalworld/OpenRUA/releases/tag/v0.31.2),
+  [v0.32.0](https://github.com/terminalworld/OpenRUA/releases/tag/v0.32.0))
+- **2026-10-25:** Added **Kimi Code** and **ZCode** previews alongside Claude
+  Code and Codex, with native model catalogs, native permission modes,
+  in-session `/setup` and a persistent fullscreen terminal.
+  ([v0.24.0](https://github.com/terminalworld/OpenRUA/releases/tag/v0.24.0),
+  [v0.25.0](https://github.com/terminalworld/OpenRUA/releases/tag/v0.25.0),
+  [v0.27.2](https://github.com/terminalworld/OpenRUA/releases/tag/v0.27.2))
 - **2026-10-24:** Robot setup, environment files and ongoing development now
   belong to the coding project for both real robots and simulation.
   ([v0.23.0](https://github.com/terminalworld/OpenRUA/releases/tag/v0.23.0))
