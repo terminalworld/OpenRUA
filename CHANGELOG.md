@@ -9,6 +9,10 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+## 0.33.2
+
+- Point package homepage and README badge to `https://openrua.sh`, and add documentation, paper links, and keywords to package metadata.
+
 ## 0.33.1
 
 - Add `--record-fps` to select the target sampling rate per real robot camera,
