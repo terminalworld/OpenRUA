@@ -9,6 +9,10 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+## 0.33.3
+
+- Update README and `docs/news.md` with recent release milestones and links to the project website (`https://openrua.sh`), Quickstart, Paper, and Blog, and archive releases via Zenodo DOI.
+
 ## 0.33.2
 
 - Point package homepage and README badge to `https://openrua.sh`, and add documentation, paper links, and keywords to package metadata.
