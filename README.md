@@ -11,6 +11,7 @@
 [![Website](https://img.shields.io/badge/website-openrua.sh-4b6543)](https://openrua.sh)
 [![CI](https://github.com/terminalworld/OpenRUA/actions/workflows/ci.yml/badge.svg)](https://github.com/terminalworld/OpenRUA/actions/workflows/ci.yml)
 [![arXiv](https://img.shields.io/badge/arXiv-2610.02459-b31b1b.svg)](https://arxiv.org/abs/2610.02459)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24734995.svg)](https://doi.org/10.5281/zenodo.24734995)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)
 [![ROS 2](https://img.shields.io/badge/ROS%202-22314E?logo=ros&logoColor=white)](docs/architecture.md)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)<br>
