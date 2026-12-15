@@ -9,6 +9,10 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- Keep simulated gripper commands in order with queued motion. A close or
+  open goal could take effect during an earlier move, closing the fingers
+  before reaching an object or releasing it during a lift.
+
 ## 0.33.3
 
 - Update README and `docs/news.md` with recent release milestones and links to the project website (`https://openrua.sh`), Quickstart, Paper, and Blog, and archive releases via Zenodo DOI.
