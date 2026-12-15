@@ -9,6 +9,9 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- Use unbuffered output in the installer cancellation test so an interrupt
+  during startup cannot hide the cleanup error it checks.
+
 ## 0.33.3
 
 - Update README and `docs/news.md` with recent release milestones and links to the project website (`https://openrua.sh`), Quickstart, Paper, and Blog, and archive releases via Zenodo DOI.
