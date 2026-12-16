@@ -14,6 +14,9 @@ Unreleased until a release is cut, and the release decides its number.
   before reaching an object or releasing it during a lift.
 - Use unbuffered output in the installer cancellation test so an interrupt
   during startup cannot hide the cleanup error it checks.
+- Honor ROS 2 cancellation of simulated trajectories and gripper goals.
+  Queued goals no longer run after cancellation, and running goals stop
+  advancing the simulation after the current control tick.
 
 ## 0.33.3
 
