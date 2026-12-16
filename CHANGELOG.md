@@ -9,6 +9,9 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- Send interactive simulation interrupts through the bridge's running
+  ROS node. Starting a new ROS command for each port could take longer
+  than the motion. Older bridges still use the sandbox commands.
 - Keep simulated gripper commands in order with queued motion. A close or
   open goal could take effect during an earlier move, closing the fingers
   before reaching an object or releasing it during a lift.
