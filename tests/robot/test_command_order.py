@@ -11,24 +11,11 @@ import pytest
 
 @pytest.fixture
 def bridge(monkeypatch):
-    callbacks, cancels = {}, {}
+    callbacks, actions, cancels = {}, {}, {}
 
     def server(node, kind, port, callback, *, cancel_callback=None):
-        # Run one executor turn before letting the sim thread advance.
-        async def execute(goal):
-            nonlocal on_sim
-            task = asyncio.create_task(callback(goal))
-            await asyncio.sleep(0)
-            assert not task.done() and pending
-            on_sim = True
-            try:
-                while pending:
-                    pending.pop(0)()
-            finally:
-                on_sim = False
-            return await task
-
-        callbacks[port] = lambda goal: asyncio.run(execute(goal))
+        actions[port] = callback
+        callbacks[port] = lambda goal: asyncio.run(execute([(port, goal)]))[0]
         cancels[port] = cancel_callback
 
     class Result(NS):
@@ -51,8 +38,27 @@ def bridge(monkeypatch):
     def submit(job, wait):
         if on_sim:
             return job()
-        assert not wait, "a goal must leave the ROS executor free to handle cancellation"
+        if wait:
+            pytest.fail("a goal must leave the ROS executor free to handle cancellation")
         pending.append(job)
+
+    async def execute(goals, interrupt=None):
+        nonlocal on_sim
+        # Give all callbacks one turn on the same executor before the sim advances.
+        before = len(pending)
+        tasks = [asyncio.create_task(actions[port](goal)) for port, goal in goals]
+        await asyncio.sleep(0)
+        assert len(pending) == before + len(tasks)
+        assert not any(task.done() for task in tasks)
+        if interrupt:
+            interrupt()
+        on_sim = True
+        try:
+            while pending:
+                pending.pop(0)()
+        finally:
+            on_sim = False
+        return await asyncio.gather(*tasks)
 
     engine = NS(control_dt=lambda: .05, joints=lambda: [("robot0_joint1", 0, 0)],
                 qpos=lambda: np.zeros(1),
@@ -66,7 +72,7 @@ def bridge(monkeypatch):
     published = []
     ports(node, engine, {"machine": machine}, on_step=lambda: published.append(len(steps)),
           sim=NS(submit=submit))
-    return NS(callbacks=callbacks, cancels=cancels, steps=steps, published=published)
+    return NS(callbacks=callbacks, cancels=cancels, steps=steps, published=published, execute=execute)
 
 
 def test_queued_moves_keep_their_gripper_state(bridge):
@@ -87,6 +93,23 @@ def test_sim_error_reaches_the_trajectory_goal(bridge):
     assert result.error_code == result.INVALID_GOAL
     assert "other_arm" in result.error_string
     assert not bridge.steps
+
+
+def test_interrupt_reaches_both_queued_goals_on_one_executor(bridge):
+    canceled = []
+    point = NS(positions=[.02], time_from_start=NS(sec=1, nanosec=0))
+    request = NS(command=NS(position=0.), trajectory=NS(joint_names=["panda_joint1"], points=[point]))
+    goals = [(port, NS(request=request, is_cancel_requested=False,
+                       canceled=lambda p=port: canceled.append(p))) for port in ("/move", "/grip")]
+
+    def interrupt():
+        for port, goal in goals:
+            assert bridge.cancels[port](goal) == 1
+            goal.is_cancel_requested = True
+
+    asyncio.run(bridge.execute(goals, interrupt))
+    assert canceled == ["/move", "/grip"]
+    assert not bridge.steps and not bridge.published
 
 
 @pytest.mark.parametrize("port,after", [
