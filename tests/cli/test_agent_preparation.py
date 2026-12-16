@@ -146,7 +146,8 @@ time.sleep(60)
     spawn = subprocess.Popen
     processes = []
     def build(argv, **kwargs):
-        child = spawn([sys.executable, str(fixture)], **kwargs)
+        # SIGINT can arrive during the flush of READY. The handler writes to the same stream.
+        child = spawn([sys.executable, '-u', str(fixture)], **kwargs)
         processes.append(child)
         return child
     monkeypatch.setattr(preparation.subprocess, 'run',
