@@ -1,5 +1,6 @@
 """Command ordering and cancellation on the simulator's paused clock."""
 
+import asyncio
 import runpy
 import sys
 from types import SimpleNamespace as NS
@@ -13,15 +14,31 @@ def bridge(monkeypatch):
     callbacks, cancels = {}, {}
 
     def server(node, kind, port, callback, *, cancel_callback=None):
-        callbacks[port] = callback
+        # Run one executor turn before letting the sim thread advance.
+        async def execute(goal):
+            nonlocal on_sim
+            task = asyncio.create_task(callback(goal))
+            await asyncio.sleep(0)
+            assert not task.done() and pending
+            on_sim = True
+            try:
+                while pending:
+                    pending.pop(0)()
+            finally:
+                on_sim = False
+            return await task
+
+        callbacks[port] = lambda goal: asyncio.run(execute(goal))
         cancels[port] = cancel_callback
 
     class Result(NS):
         SUCCESSFUL = 0
+        INVALID_GOAL = -1
         GOAL_TOLERANCE_VIOLATED = -5
 
     monkeypatch.setitem(sys.modules, "rclpy.action", NS(
         ActionServer=server, CancelResponse=NS(ACCEPT=1)))
+    monkeypatch.setitem(sys.modules, "rclpy.task", NS(Future=asyncio.Future))
     monkeypatch.setitem(sys.modules, "control_msgs.action", NS(
         FollowJointTrajectory=NS(Result=Result), GripperCommand=NS(Result=NS)))
     monkeypatch.setitem(sys.modules, "geometry_msgs.msg", NS(Twist=object, TwistStamped=object))
@@ -29,14 +46,13 @@ def bridge(monkeypatch):
     node = NS(create_subscription=lambda kind, port, callback, depth: callbacks.update({port: callback}))
 
     pending, steps = [], []
+    on_sim = False
 
     def submit(job, wait):
-        # Hold the base tick until the following gripper goal has queued.
+        if on_sim:
+            return job()
+        assert not wait, "a goal must leave the ROS executor free to handle cancellation"
         pending.append(job)
-        if wait:
-            while pending:
-                result = pending.pop(0)()
-            return result
 
     engine = NS(control_dt=lambda: .05, joints=lambda: [("robot0_joint1", 0, 0)],
                 qpos=lambda: np.zeros(1),
@@ -60,6 +76,17 @@ def test_queued_moves_keep_their_gripper_state(bridge):
         callbacks["/grip"](NS(request=NS(command=NS(position=position)),
                               is_cancel_requested=False, succeed=lambda: None))
     assert bridge.steps == [(.1, -1), (0, 1), (0, 1), (.1, 1), (0, -1), (0, -1)]
+
+
+def test_sim_error_reaches_the_trajectory_goal(bridge):
+    outcomes = []
+    goal = NS(request=NS(trajectory=NS(joint_names=["other_arm"], points=[])),
+              is_cancel_requested=False, abort=lambda: outcomes.append("aborted"))
+    result = bridge.callbacks["/move"](goal)
+    assert outcomes == ["aborted"]
+    assert result.error_code == result.INVALID_GOAL
+    assert "other_arm" in result.error_string
+    assert not bridge.steps
 
 
 @pytest.mark.parametrize("port,after", [
