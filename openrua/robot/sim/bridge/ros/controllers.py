@@ -237,9 +237,10 @@ class CommandPorts:
     def set_gripper(self, arm: _ArmUnit, close: bool) -> None:
         if not arm.has_gripper:
             return
-        arm.grip = 1.0 if close else -1.0
-        # A gripper command is also a command: it advances the world.
+
         def job():
+            # Earlier moves in the sim queue must keep the previous grip.
+            arm.grip = 1.0 if close else -1.0
             for _ in range(self._settle_steps):
                 self._tick(arm, np.zeros(len(arm.qadrs)))
             self._on_step()
