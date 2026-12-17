@@ -58,6 +58,7 @@ def main() -> None:
 
     from . import engines, environments
     from .environments.worker import Worker
+    from .ros.cancel import MotionCanceler
     from .ros.node import GraphNode
     from .rpc import ControlChannel, Monitor, Recording
 
@@ -164,7 +165,7 @@ def main() -> None:
     # completeness signal, and the preflight can never race a
     # still-warming MoveIt.
     ControlChannel(
-        {**monitor.handlers(), "shutdown": _shutdown},
+        {**monitor.handlers(), "shutdown": _shutdown, "cancel_motion": MotionCanceler(node)},
         on_eof=lambda: stop.update(flag=True),
         out=ctl_out,
     ).start()

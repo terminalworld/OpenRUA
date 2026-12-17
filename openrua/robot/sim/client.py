@@ -30,7 +30,7 @@ class BridgeClient(Handle):
         # The watchdog probe thread and the main thread share one pipe;
         # write+read must be atomic or a stale probe could take the
         # final verdict.
-        self._rpc_lock = threading.Lock()
+        self._rpc_lock = threading.RLock()
         self._rx = b""
         self._cancelled = False
 
@@ -77,6 +77,23 @@ class BridgeClient(Handle):
             except InterruptedError:
                 self._cancelled = True
                 raise
+
+    def try_cancel_motion(self, actions: list[str]) -> dict[str, bool] | None:
+        # Never queue a stop behind e.g. a reset waiting on the sim thread.
+        if not self._rpc_lock.acquire(blocking=False):
+            return None
+        try:
+            reply = self.rpc({"cmd": "cancel_motion", "actions": actions}, timeout_s=12)
+        except (RuntimeError, OSError, ValueError):
+            # A request may already have reached the robot. Don't replay it
+            # against a later goal after a lost answer.
+            return dict.fromkeys(actions, False)
+        finally:
+            self._rpc_lock.release()
+        if reply.get("error") == "KeyError: 'cancel_motion'":
+            return None  # older images have no cancel_motion handler
+        answered = reply.get("answered", {})
+        return {action: answered.get(action, False) for action in actions}
 
     def wait_ready(self, timeout_s: float = 1800.0, *, cancelled=None) -> None:
         """The control line answers once the whole robot is up (env,
