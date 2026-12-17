@@ -1,6 +1,7 @@
 """Run one application-owned review scheduler per OpenRUA user directory."""
 
 import argparse
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import fcntl
 import os
@@ -17,7 +18,7 @@ from apscheduler.executors.pool import ThreadPoolExecutor
 from apscheduler.schedulers.background import BackgroundScheduler
 
 from openrua import __version__, reviews
-from openrua.artifacts import WorkspaceFiles
+from openrua.artifacts import FileChangedError, WorkspaceFiles
 from openrua.cli import skill_schedules as plans, skill_tasks
 
 
@@ -27,6 +28,18 @@ def directory(home):
     return root
 
 
+@contextmanager
+def _owner_check(root):
+    # A status probe briefly holds owner.lock too. Serialize probes and
+    # claims on the directory, then let only the owner keep the file lock.
+    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
 def status(home):
     root = directory(home)
     running = False
@@ -34,12 +47,14 @@ def status(home):
     if lock.is_symlink(): raise ValueError('scheduler lock must be an ordinary file')
     instance = None
     if lock.is_file():
-        with lock.open() as stream:
+        with _owner_check(root), lock.open() as stream:
             try: fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError: running = True
             instance = stream.read().strip()
     try: value = WorkspaceFiles(root, 65536).read_json('status.json')
-    except FileNotFoundError: value = {}
+    # A snapshot still changing after bounded retries cannot confirm
+    # startup. Keep the lock result and let ensure() poll again.
+    except (FileNotFoundError, FileChangedError): value = {}
     if instance != value.get('instance'): value = {}
     return {**value, 'running': running, 'state': 'stopping' if running and ((root / 'stop').exists() or value.get('state') == 'stopping')
             else 'running' if running and value else 'starting' if running else 'stopped', 'stop_requested': (root / 'stop').exists()}
@@ -118,11 +133,12 @@ def serve(home, *, poll_seconds=.5, stopped=None):
     lock_path = root / 'owner.lock'
     if lock_path.is_symlink(): raise ValueError('scheduler lock must be an ordinary file')
     with lock_path.open('a') as owner:
-        try: fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError: return 0
-        if (root / 'stop').exists(): return 0
-        instance = uuid4().hex
-        owner.seek(0); owner.truncate(); owner.write(instance); owner.flush()
+        with _owner_check(root):
+            try: fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError: return 0
+            if (root / 'stop').exists(): return 0
+            instance = uuid4().hex
+            owner.seek(0); owner.truncate(); owner.write(instance); owner.flush()
         scheduler = BackgroundScheduler(timezone=timezone.utc,
                                         executors={'default': ThreadPoolExecutor(max_workers=1)})
         pending, guard, closing = {}, threading.RLock(), threading.Event()
