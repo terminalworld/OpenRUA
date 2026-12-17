@@ -6,8 +6,9 @@
 
 *Through the standard ROS&nbsp;2 CLI and client library, without relying on any VLA model.*
 
-[Website (openrua.sh)](https://openrua.sh) · [Paper (arXiv:2610.02459)](https://arxiv.org/abs/2610.02459) · [PyPI](https://pypi.org/project/openrua/) · [Docs](docs/README.md) · [Terminal World Labs](https://terminalworld.ai)
+[Website (openrua.sh)](https://openrua.sh) · [ICLR 2027 (OpenReview)](https://openreview.net/forum?id=734ct7UEaP) · [Paper (arXiv:2610.02459)](https://arxiv.org/abs/2610.02459) · [PyPI](https://pypi.org/project/openrua/) · [Docs](docs/README.md) · [Terminal World Labs](https://terminalworld.ai)
 
+[![ICLR 2027](https://img.shields.io/badge/ICLR-2027-4b44ce.svg)](https://openreview.net/forum?id=734ct7UEaP)
 [![Website](https://img.shields.io/badge/website-openrua.sh-4b6543)](https://openrua.sh)
 [![CI](https://github.com/terminalworld/OpenRUA/actions/workflows/ci.yml/badge.svg)](https://github.com/terminalworld/OpenRUA/actions/workflows/ci.yml)
 [![arXiv](https://img.shields.io/badge/arXiv-2610.02459-b31b1b.svg)](https://arxiv.org/abs/2610.02459)
@@ -42,6 +43,9 @@ uses execution feedback to continue the task.
 
 ## <img src="docs/media/fluent/sparkles.svg" width="30" height="24" alt="">News
 
+- **2026-12-17:** 🎉 **Our paper, *OpenRUA: Robot-Use Agents Are Zero-Shot Visuomotor Policies*, has been accepted to ICLR 2027!**
+  ([OpenReview](https://openreview.net/forum?id=734ct7UEaP),
+  [arXiv](https://arxiv.org/abs/2610.02459))
 - **2026-11-30:** **The OpenRUA website is live at [openrua.sh](https://openrua.sh)**,
   featuring the launch film, an interactive ROS&nbsp;2 studio, and a selector
   for supported agents, robots, simulators and benchmarks.
@@ -219,17 +223,15 @@ See the [full documentation index](docs/README.md) for all guides and references
 
 ## <img src="docs/media/fluent/memo.svg" width="30" height="24" alt="">Citation
 
-If you use OpenRUA in your research, please cite our [paper](https://arxiv.org/abs/2610.02459):
+If you use OpenRUA in your research, please cite our ICLR 2027 [paper](https://openreview.net/forum?id=734ct7UEaP) ([arXiv](https://arxiv.org/abs/2610.02459)):
 
 ```bibtex
-@misc{chu2026openrua,
+@inproceedings{chu2027openrua,
   title         = {{OpenRUA}: Robot-Use Agents Are Zero-Shot Visuomotor Policies},
   author        = {Zhaoyang Chu and Earl T. Barr and Claire Le Goues and Peter O'Hearn and Mark Harman and Federica Sarro and He Ye},
-  year          = {2026},
-  eprint        = {2610.02459},
-  archivePrefix = {arXiv},
-  primaryClass  = {cs.RO},
-  url           = {https://arxiv.org/abs/2610.02459}
+  booktitle     = {International Conference on Learning Representations (ICLR)},
+  year          = {2027},
+  url           = {https://openreview.net/forum?id=734ct7UEaP}
 }
 ```
 
