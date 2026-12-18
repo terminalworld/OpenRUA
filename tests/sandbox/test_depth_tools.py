@@ -69,3 +69,45 @@ def test_unsupported_or_broken_message_fails(tool, change):
     image.__dict__.update(change)
     with pytest.raises(ValueError):
         tool.depth_meters(image, 0, 0)
+
+
+def test_px2world_rejects_uncalibrated_camera_info(tool, monkeypatch, capsys):
+    import sys
+
+    class Node:
+        def get_clock(self):
+            return NS(now=lambda: NS(nanoseconds=1_000_000_000))
+
+    class Transform:
+        transform = NS(
+            rotation=NS(x=0, y=0, z=0, w=1),
+            translation=NS(x=0, y=0, z=0),
+        )
+
+    class Buffer:
+        def can_transform(self, *_):
+            return True
+
+        def lookup_transform(self, *_):
+            return Transform()
+
+    node = Node()
+    tool.rclpy = NS(
+        init=lambda: None,
+        create_node=lambda _: node,
+        spin_once=lambda *_args, **_kwargs: None,
+        shutdown=lambda: None,
+        time=NS(Time=lambda: None),
+    )
+    monkeypatch.setattr(tool, "camera_entry", lambda _: ({"depth": "/depth", "info": "/info"}, "world"))
+    monkeypatch.setattr(tool, "_grab", lambda _node, topic, *_args: (
+        message() if topic == "/depth" else
+        NS(k=[0, 0, 0, 0, 0, 0, 0, 0, 0], header=NS(frame_id="camera"))
+    ))
+    monkeypatch.setattr(tool, "Buffer", Buffer)
+    monkeypatch.setattr(tool, "TransformListener", lambda *_: None)
+    monkeypatch.setattr(sys, "argv", ["px2world.py", "camera", "0", "0"])
+
+    with pytest.raises(SystemExit, match="uncalibrated"):
+        tool.main()
+    assert capsys.readouterr().out == ""
