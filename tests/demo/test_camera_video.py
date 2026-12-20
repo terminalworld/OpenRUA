@@ -77,6 +77,24 @@ def test_corrupt_missing_frames_and_partial_index_keep_available_footage(tmp_pat
     assert [t for t, _ in _video_samples(info["file"])] == pytest.approx([0.0, 1.5, 3.0])
 
 
+def test_invalid_utf8_index_line_does_not_discard_surrounding_frames(tmp_path):
+    frames = tmp_path / "frames"
+    _frames(frames, (10.0, 10.5))
+    index = frames / "index.jsonl"
+    first, last = index.read_bytes().splitlines(keepends=True)
+    damaged = first + b'{"t":10.25,"files":["\xff"]}\n' + last
+    index.write_bytes(damaged)
+
+    result = cameras.export_camera_videos(frames, tmp_path / "videos")
+
+    assert result["status"] == "partial"
+    assert len(result["errors"]) == 1 and "Index line 2" in result["errors"][0]
+    info = result["cameras"]["front"]
+    assert info["frame_count"] == 2
+    assert [time for time, _ in _video_samples(info["file"])] == pytest.approx([0, 0.5, 1])
+    assert index.read_bytes() == damaged
+
+
 def test_timestamp_precision_does_not_advertise_an_extreme_h264_level(tmp_path):
     frames = tmp_path / "frames"
     _frames(frames, (100.0, 100.400123, 101.500456), size=(640, 480))

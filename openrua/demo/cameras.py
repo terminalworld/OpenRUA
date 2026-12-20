@@ -25,12 +25,12 @@ def _read_index(index: Path) -> tuple[dict, set[int], list[str]]:
     cameras: dict[str, list[tuple[float, str, int]]] = {}
     ticks: set[int] = set()
     errors: list[str] = []
-    with index.open(encoding="utf-8") as stream:
+    with index.open("rb") as stream:
         for number, line in enumerate(stream, 1):
             if not line.strip():
                 continue
             try:
-                row = json.loads(line)
+                row = json.loads(line.decode("utf-8"))
                 t, files = row["t"], row["files"]
                 if (isinstance(t, bool) or not isinstance(t, (int, float))
                         or not math.isfinite(t) or not isinstance(files, list)):
