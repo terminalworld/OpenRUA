@@ -9,6 +9,8 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- Reject malformed joint trajectories before the simulator steps. A single
+  position could previously move every named joint.
 - Keep simulated gripper commands in order with queued motion. A close or
   open goal could take effect during an earlier move, closing the fingers
   before reaching an object or releasing it during a lift.
