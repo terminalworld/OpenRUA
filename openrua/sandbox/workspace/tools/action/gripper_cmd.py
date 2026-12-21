@@ -10,7 +10,8 @@ a position between the two or on the effort limit. --arm picks the
 gripper of one arm on a multi-arm machine. Absent from the manifest =
 this machine has no gripper. Interrupted (SIGINT, SIGTERM, SIGHUP) while
 the gripper moves, it cancels the goal before exiting, as `ros2 action
-send_goal` does on Ctrl-C.
+send_goal` does on Ctrl-C. Exits nonzero if the action fails or its
+result is unavailable. A stall alone does not mean the action failed.
 """
 import argparse
 import signal
@@ -20,11 +21,12 @@ from pathlib import Path
 
 import rclpy
 import yaml
+from action_msgs.msg import GoalStatus
 from control_msgs.action import GripperCommand
 from rclpy.action import ActionClient
 
 
-def main() -> None:
+def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("target", help="open, closed, or a position in the entry's unit")
@@ -49,13 +51,20 @@ def main() -> None:
         position = float(args.target)
     rclpy.init()
     node = rclpy.create_node("gripper_cmd")
+    try:
+        return send_goal(node, entry, position, args.effort)
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+def send_goal(node, entry: dict, position: float, effort: float | None) -> int:
     client = ActionClient(node, GripperCommand, entry["port"])
     if not client.wait_for_server(timeout_sec=10.0):
         raise SystemExit(f"no action server at {entry['port']}")
     goal = GripperCommand.Goal()
     goal.command.position = position
-    goal.command.max_effort = float(args.effort if args.effort is not None
-                                    else entry["max_effort"])
+    goal.command.max_effort = float(effort if effort is not None else entry["max_effort"])
     fut = client.send_goal_async(goal)
     rclpy.spin_until_future_complete(node, fut, timeout_sec=30)
     handle = fut.result()
@@ -77,15 +86,24 @@ def main() -> None:
         print("interrupted: gripper goal "
               + ("canceled" if answer is not None and answer.goals_canceling
                  else "cancel not confirmed"), file=sys.stderr)
-        raise SystemExit(128 + stop[0])
+        return 128 + stop[0]
     if not res_fut.done():
         raise SystemExit("no result within 120 s")
-    res = res_fut.result().result
+    outcome = res_fut.result()
+    if outcome is None:
+        print(f"gripper result unavailable from {entry['port']}; outcome unknown", file=sys.stderr)
+        return 1
+    res = outcome.result
     unit = entry.get("unit", "")
     print(f"position={res.position:.4f} {unit} reached_goal={res.reached_goal} "
-          f"stalled={res.stalled} (status {res_fut.result().status})")
-    rclpy.shutdown()
+          f"stalled={res.stalled} (status {outcome.status})")
+    if outcome.status != GoalStatus.STATUS_SUCCEEDED:
+        reason = {GoalStatus.STATUS_CANCELED: "canceled",
+                  GoalStatus.STATUS_ABORTED: "aborted"}.get(outcome.status, "failed")
+        print(f"gripper goal {reason}: status={outcome.status}", file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
