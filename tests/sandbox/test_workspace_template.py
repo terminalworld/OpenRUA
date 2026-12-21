@@ -16,7 +16,8 @@ from openrua.sandbox import workspace
 # number and says "canceled" for a goal canceled elsewhere.
 # Camera snapshots create output directories and report image write failures.
 # The approach, grasp, verify guide heading uses commas instead of dash punctuation.
-PINNED = "d88c274b5a9a8f73b40e5c7b308cc80c8d3441cfb566ff230d9e12b44e336da7"
+# Camera tools subscribe with the ROS sensor data profile.
+PINNED = "dee5fd6ed89ce894d699f27bd0b71d5a040da34a43a59b0fb11fbdbe11c0f5e0"
 
 
 def test_workspace_template_hash_is_unchanged():
