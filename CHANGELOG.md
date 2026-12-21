@@ -14,6 +14,8 @@ Unreleased until a release is cut, and the release decides its number.
   before reaching an object or releasing it during a lift.
 - Use unbuffered output in the installer cancellation test so an interrupt
   during startup cannot hide the cleanup error it checks.
+- Make `gripper_cmd.py` exit nonzero for canceled, aborted or unavailable
+  action results. A successful grasp can still report a stall.
 
 ## 0.33.3
 
