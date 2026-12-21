@@ -69,6 +69,10 @@ section: what → port → CLI → rclpy → tool → notes.
 - A `camera_set` entry instead gives a topic pattern and a command that
   lists the cameras the scene has.
 
+For images and camera info, `cam_snap.py` and `px2world.py` use
+`rclpy.qos.qos_profile_sensor_data` to receive messages from both
+best-effort and reliable publishers.
+
 ### B2. Grab a color frame
 
 - **Tool**: `python3 tools/perception/cam_snap.py <name>` → `<name>.png`,

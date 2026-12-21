@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 import rclpy
+from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import CameraInfo, Image
 from tf2_ros import Buffer, TransformListener
 
@@ -44,7 +45,7 @@ def depth_meters(image, u, v):
 def _grab(node, topic, msg_type, timeout=15.0):
     got = {}
     sub = node.create_subscription(msg_type, topic,
-                                   lambda m: got.setdefault("m", m), 1)
+                                   lambda m: got.setdefault("m", m), qos_profile_sensor_data)
     end = node.get_clock().now().nanoseconds / 1e9 + timeout
     while "m" not in got and node.get_clock().now().nanoseconds / 1e9 < end:
         rclpy.spin_once(node, timeout_sec=0.2)
