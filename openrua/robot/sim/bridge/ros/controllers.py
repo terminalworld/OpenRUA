@@ -70,6 +70,29 @@ class _ArmUnit:
                          lambda gh, a=self: owner._on_traj_goal(a, gh))
 
 
+def _trajectory_error(arm: _ArmUnit, traj) -> tuple[int, str] | None:
+    """Check the whole goal before queuing any motion."""
+    result = FollowJointTrajectory.Result
+    names = traj.joint_names
+    if not names or any(not name for name in names):
+        return result.INVALID_JOINTS, "trajectory requires nonempty joint names"
+    if len(set(names)) != len(names):
+        return result.INVALID_JOINTS, f"duplicate joint names in {names}"
+    foreign = [name for name in names if name not in arm.arm_names]
+    if foreign:
+        return result.INVALID_JOINTS, (f"joints {foreign} are not on this arm; "
+                                      f"this port drives {arm.arm_names}")
+    if not traj.points:
+        return result.INVALID_GOAL, "trajectory requires at least one point"
+    for i, point in enumerate(traj.points):
+        count = len(point.positions)
+        if count != len(names):
+            return result.INVALID_GOAL, f"point {i} has {count} positions for {len(names)} joints"
+        if not np.isfinite(point.positions).all():
+            return result.INVALID_GOAL, f"point {i} has non-finite positions"
+    return None
+
+
 class CommandPorts:
     def __init__(self, node, engine, cfg: dict, on_step, sim=None):
         self._engine = engine
@@ -258,8 +281,13 @@ class CommandPorts:
 
     # ------------------------------------------------------------ trajectory
     def _on_traj_goal(self, arm: _ArmUnit, goal_handle):
-        traj = goal_handle.request.trajectory
         result = FollowJointTrajectory.Result()
+        traj = goal_handle.request.trajectory
+        error = _trajectory_error(arm, traj)
+        if error:
+            goal_handle.abort()
+            result.error_code, result.error_string = error
+            return result
         try:
             err = self._runner.submit(
                 lambda: self._exec_traj(arm, traj), wait=True)
@@ -287,11 +315,6 @@ class CommandPorts:
             f"names={list(traj.joint_names)} pts={len(traj.points)}",
             file=sys.stderr, flush=True,
         )
-        foreign = [n for n in traj.joint_names if n not in arm.arm_names]
-        if foreign:
-            raise ValueError(
-                f"joints {foreign} are not on this arm; this port drives "
-                f"{arm.arm_names}")
         qadrs = np.array([self._jmap[n][0] for n in traj.joint_names])
         pts = sorted(
             traj.points,
