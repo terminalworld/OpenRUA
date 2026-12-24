@@ -12,6 +12,7 @@ prompt text and the code root are handed in by the runner.
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import os
@@ -428,6 +429,13 @@ def write_run_summary(run_dir: Path) -> Path | None:
     if not cfg_file.is_file():
         return None
     prov = json.loads(cfg_file.read_text())
+    # Lock before scanning so an older snapshot cannot replace a newer one.
+    with (run_dir / ".summary.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return _write_run_summary_locked(run_dir, prov)
+
+
+def _write_run_summary_locked(run_dir: Path, prov: dict) -> Path:
     rows = []
     for result in sorted(run_dir.glob("trials/*/seed*/result.json")):
         try:
