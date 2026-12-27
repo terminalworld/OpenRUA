@@ -14,7 +14,11 @@ from openrua.sandbox import workspace
 def camera(monkeypatch):
     image = np.ones((2, 3), dtype=np.float32)
     message = NS(encoding='bgr8', width=3, height=2, header=NS(frame_id='camera'))
-    node = NS(create_subscription=lambda kind, topic, receive, qos: receive(message),
+    sensor_qos = object()
+    def subscribe(kind, topic, receive, qos):
+        assert qos is sensor_qos
+        receive(message)
+    node = NS(create_subscription=subscribe,
               get_clock=lambda: NS(now=lambda: NS(nanoseconds=0)), destroy_node=lambda: None)
     def write_image(path, pixels):
         try: Path(path).write_bytes(b'saved-image')
@@ -22,6 +26,7 @@ def camera(monkeypatch):
         return True
     for name, value in {
         'rclpy': NS(init=lambda: None, create_node=lambda name: node, shutdown=lambda: None),
+        'rclpy.qos': NS(qos_profile_sensor_data=sensor_qos),
         'sensor_msgs.msg': NS(Image=NS),
         'cv_bridge': NS(CvBridge=lambda: NS(imgmsg_to_cv2=lambda *a, **kw: image)),
         'cv2': NS(imwrite=write_image),

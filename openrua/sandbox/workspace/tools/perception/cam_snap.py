@@ -15,6 +15,7 @@ from pathlib import Path
 import rclpy
 import yaml
 from cv_bridge import CvBridge
+from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image
 
 import cv2
@@ -54,7 +55,7 @@ def main() -> None:
     rclpy.init()
     node = rclpy.create_node("cam_snap")
     got: list = []
-    node.create_subscription(Image, topic, got.append, 1)
+    node.create_subscription(Image, topic, got.append, qos_profile_sensor_data)
     end = node.get_clock().now().nanoseconds / 1e9 + args.timeout
     while not got and node.get_clock().now().nanoseconds / 1e9 < end:
         rclpy.spin_once(node, timeout_sec=0.5)

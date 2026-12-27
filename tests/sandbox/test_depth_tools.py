@@ -13,7 +13,8 @@ from openrua.sandbox import workspace
 @pytest.fixture
 def tool(monkeypatch):
     for name, value in {
-        'rclpy': NS(), 'sensor_msgs.msg': NS(CameraInfo=NS, Image=NS),
+        'rclpy': NS(), 'rclpy.qos': NS(qos_profile_sensor_data=object()),
+        'sensor_msgs.msg': NS(CameraInfo=object(), Image=object()),
         'tf2_ros': NS(Buffer=NS, TransformListener=NS),
     }.items():
         monkeypatch.setitem(sys.modules, name, value)
@@ -22,6 +23,17 @@ def tool(monkeypatch):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+@pytest.mark.parametrize('kind', ['Image', 'CameraInfo'])
+def test_grab_uses_sensor_qos(tool, kind):
+    message = object()
+    def subscribe(msg_type, topic, receive, qos):
+        assert qos is sys.modules['rclpy.qos'].qos_profile_sensor_data
+        receive(message)
+    node = NS(create_subscription=subscribe, destroy_subscription=lambda sub: None,
+              get_clock=lambda: NS(now=lambda: NS(nanoseconds=0)))
+    assert tool._grab(node, '/camera', getattr(tool, kind)) is message
 
 
 def message(encoding='32FC1', big=False, padding=b''):

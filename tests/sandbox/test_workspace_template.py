@@ -18,7 +18,8 @@ from openrua.sandbox import workspace
 # Camera snapshots create output directories and report image write failures.
 # The approach, grasp, verify guide heading uses commas instead of dash punctuation.
 # Gripper commands report action failures through their exit status.
-PINNED = "d0839896a759aafb43ccac44bbead3faa848b6571b8ca6dc0c04eb6ea1dd0f8f"
+# Camera tools subscribe with the ROS sensor data profile.
+PINNED = "44cc0015d07e3014b8746689d3c32cd99a9b189230d248438c7068849c5b0bd1"
 
 
 def test_workspace_template_hash_is_unchanged():
