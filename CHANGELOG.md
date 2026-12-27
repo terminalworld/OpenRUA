@@ -9,6 +9,8 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- Report a missing `docker` command as a sandbox error before creating the
+  workspace. The missing image test now runs without Docker installed.
 - Keep simulated gripper commands in order with queued motion. A close or
   open goal could take effect during an earlier move, closing the fingers
   before reaching an object or releasing it during a lift.
