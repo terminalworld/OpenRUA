@@ -9,6 +9,8 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- Report uncalibrated camera intrinsics clearly when converting a depth pixel
+  to world coordinates.
 - Send interactive simulation interrupts through the bridge's running
   ROS node. Starting a new ROS command for each port could take longer
   than the motion. Older bridges still use the sandbox commands.
