@@ -9,6 +9,9 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- Serialize updates to `SUMMARY.md` when trials share a run directory.
+  Concurrent updates could omit completed trials or fail while replacing
+  the summary.
 - Report uncalibrated camera intrinsics clearly when converting a depth pixel
   to world coordinates.
 - Send interactive simulation interrupts through the bridge's running

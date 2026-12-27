@@ -153,6 +153,10 @@ Recording adds rendering time to the run.
     attempts/                 earlier attempts of the same trial, moved aside
 ```
 
+When trials share a run directory, only one runner at a time rebuilds
+`SUMMARY.md`. The empty `.summary.lock` file stays in place between updates.
+Its presence does not mean a trial is running.
+
 The tree above is for `bench`. A project `exec` run has the same record files
 under `.openrua/runs/<run id>/` (or the explicit `--runs-root` location), plus
 the opening `prompt.txt` template. Its `/workspace` is the project directory,
