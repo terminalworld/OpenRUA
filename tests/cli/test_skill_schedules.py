@@ -238,6 +238,57 @@ def test_actual_detached_scheduler_survives_client_and_coalesces_empty_project(s
         wait(lambda: not runtime.status(home)['running'])
 
 
+def test_status_probe_cannot_turn_away_a_starting_scheduler(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    import threading
+
+    root = runtime.directory(tmp_path)
+    root.mkdir()
+    lock = root / 'owner.lock'
+    lock.write_text('previous')
+    probing, release = threading.Event(), threading.Event()
+    starter = threading.current_thread()
+    flock = runtime.fcntl.flock
+
+    def overlap(file, flags):
+        # Hold the status probe until startup either waits for it or tries
+        # the nonblocking owner lock. No scheduler owns the file yet.
+        if threading.current_thread() is starter:
+            if not flags & runtime.fcntl.LOCK_NB: release.set()
+            try: return flock(file, flags)
+            finally: release.set()
+        flock(file, flags)
+        if getattr(file, 'name', None) == str(lock):
+            probing.set()
+            assert release.wait(5)
+
+    monkeypatch.setattr(runtime.fcntl, 'flock', overlap)
+    with ThreadPoolExecutor(1) as pool:
+        reader = pool.submit(runtime.status, tmp_path)
+        assert probing.wait(5)
+        runtime.serve(tmp_path, stopped=lambda: True)
+        assert not reader.result()['running']
+    assert lock.read_text() != 'previous'
+
+
+def test_replaced_snapshot_keeps_a_live_owner_without_stale_details(tmp_path, monkeypatch):
+    from openrua.artifacts import FileChangedError
+
+    root = runtime.directory(tmp_path)
+    root.mkdir()
+    def replaced(self, path): raise FileChangedError('status changed during the read')
+    monkeypatch.setattr(runtime.WorkspaceFiles, 'read_json', replaced)
+    with (root / 'owner.lock').open('w') as owner:
+        runtime.fcntl.flock(owner, runtime.fcntl.LOCK_EX)
+        owner.write('live')
+        owner.flush()
+        status = runtime.status(tmp_path)
+        assert status['running'] and status['state'] == 'starting'
+        assert 'pid' not in status
+        runtime.serve(tmp_path, stopped=lambda: True)
+        assert (root / 'owner.lock').read_text() == 'live'
+
+
 def test_normal_start_restores_after_owner_exit_without_system_service(setup):
     import subprocess
     import sys
