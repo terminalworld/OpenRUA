@@ -41,6 +41,11 @@ robots, a robot knows neither.
   run on robosuite 1.5 under Humble; RoboCasa's assets bring the
   `panda-omron` body robosuite's own lack.
 
+A simulated arm accepts a trajectory for any subset of its joints. Name
+each joint once. Supply at least one point, with one finite position per
+named joint in each point. The bridge aborts invalid goals before stepping
+the simulator. Repeated timestamps from MoveIt are supported.
+
 The robot type says how its gripper is addressed (`unit`, `open`,
 `closed`, `max_effort`); the embodiment says what the bridge does with a
 goal (`holds_partway`, `effort_honoured`): every bundled bridge reads a

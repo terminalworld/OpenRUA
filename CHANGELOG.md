@@ -9,6 +9,8 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- Reject malformed joint trajectories before the simulator steps. A single
+  position could previously move every named joint.
 - Report a missing `docker` command as a sandbox error before creating the
   workspace. The missing image test now runs without Docker installed.
 - Serialize updates to `SUMMARY.md` when trials share a run directory.

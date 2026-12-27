@@ -21,6 +21,7 @@ def bridge(monkeypatch):
     class Result(NS):
         SUCCESSFUL = 0
         INVALID_GOAL = -1
+        INVALID_JOINTS = -2
         GOAL_TOLERANCE_VIOLATED = -5
 
     monkeypatch.setitem(sys.modules, "rclpy.action", NS(
@@ -72,7 +73,8 @@ def bridge(monkeypatch):
     published = []
     ports(node, engine, {"machine": machine}, on_step=lambda: published.append(len(steps)),
           sim=NS(submit=submit))
-    return NS(callbacks=callbacks, cancels=cancels, steps=steps, published=published, execute=execute)
+    return NS(callbacks=callbacks, cancels=cancels, steps=steps, published=published,
+              execute=execute, engine=engine)
 
 
 def test_queued_moves_keep_their_gripper_state(bridge):
@@ -86,12 +88,14 @@ def test_queued_moves_keep_their_gripper_state(bridge):
 
 def test_sim_error_reaches_the_trajectory_goal(bridge):
     outcomes = []
-    goal = NS(request=NS(trajectory=NS(joint_names=["other_arm"], points=[])),
+    point = NS(positions=[.02], time_from_start=NS(sec=0, nanosec=100_000_000))
+    goal = NS(request=NS(trajectory=NS(joint_names=["panda_joint1"], points=[point])),
               is_cancel_requested=False, abort=lambda: outcomes.append("aborted"))
+    bridge.engine.qpos = lambda: (_ for _ in ()).throw(RuntimeError("sim step failed"))
     result = bridge.callbacks["/move"](goal)
     assert outcomes == ["aborted"]
     assert result.error_code == result.INVALID_GOAL
-    assert "other_arm" in result.error_string
+    assert "sim step failed" in result.error_string
     assert not bridge.steps
 
 
