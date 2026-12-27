@@ -58,6 +58,8 @@ CLI → rclpy → tool → notes.
 - **Port**: `machine.yaml → actuators[kind=gripper]`
   (`control_msgs/action/GripperCommand`).
 - **Tool**: `python3 tools/action/gripper_cmd.py <open|closed|position> [--arm LABEL]`
+  exits nonzero if the action is canceled, aborted or has no result.
+  A stall alone does not change the exit status.
 - **CLI** (fill `<port>`, a position between `open` and `closed`, and
   `max_effort` from the manifest entry):
   `ros2 action send_goal <port> control_msgs/action/GripperCommand \

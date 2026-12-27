@@ -41,12 +41,23 @@ robots, a robot knows neither.
   run on robosuite 1.5 under Humble; RoboCasa's assets bring the
   `panda-omron` body robosuite's own lack.
 
+A simulated arm accepts a trajectory for any subset of its joints. Name
+each joint once. Supply at least one point, with one finite position per
+named joint in each point. The bridge aborts invalid goals before stepping
+the simulator. Repeated timestamps from MoveIt are supported.
+
 The robot type says how its gripper is addressed (`unit`, `open`,
 `closed`, `max_effort`); the embodiment says what the bridge does with a
 goal (`holds_partway`, `effort_honoured`): every bundled bridge reads a
 goal as open or closed, whichever is nearer, and sets no force limit.
 The gripper setting changes when the simulator runs the goal. Moves
 already ahead of it in the queue use the previous setting.
+
+Canceling a queued trajectory or gripper goal leaves the simulation
+unchanged. For a running goal the bridge finishes the current control
+tick, skips the remaining ticks and publishes the state it reached.
+A gripper that has already started keeps its last open or closed
+setting on later ticks. It cannot hold a partial opening.
 
 Cameras named by a bare name are the bridge's own type, `openrua-sim`
 (`configs/cameras/openrua-sim.yaml`), which says where their streams

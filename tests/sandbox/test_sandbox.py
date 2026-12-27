@@ -100,11 +100,27 @@ def test_build_rejects_double_quotes_and_multiline():
         hbuild.build(preinstall="line1\nline2")
 
 
-def test_up_refuses_missing_image(tmp_path):
-    from openrua.sandbox import up as hup
-    with pytest.raises(Exception) as e:
-        hup.up(_cfg(), tmp_path / "ws", image="openrua-definitely-missing-image")
-    assert "up never builds" in str(e.value)
+def test_up_refuses_missing_image(tmp_path, monkeypatch):
+    from subprocess import CompletedProcess
+    from openrua.sandbox import SandboxError, up as hup
+
+    def inspect(cmd, **kwargs):
+        assert cmd == ["docker", "image", "inspect", "missing-image"]
+        return CompletedProcess(cmd, 1)
+
+    monkeypatch.setattr(hup.subprocess, "run", inspect)
+    with pytest.raises(SandboxError, match="up never builds"):
+        hup.up(_cfg(), tmp_path / "ws", image="missing-image")
+
+
+def test_up_reports_missing_docker(tmp_path, monkeypatch):
+    from openrua.sandbox import SandboxError, up as hup
+
+    monkeypatch.setenv("PATH", str(tmp_path))
+    with pytest.raises(SandboxError, match="docker") as error:
+        hup.up(_cfg(), tmp_path / "ws", image="test-image")
+    assert error.value.exit_code == 69
+    assert not (tmp_path / "ws").exists()
 
 
 # --------------------------------------------------------------- package

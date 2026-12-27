@@ -1,6 +1,11 @@
 """SUMMARY.md is a view over the run's artifacts, regenerated each time."""
 
+import fcntl
 import json
+import multiprocessing
+from pathlib import Path
+
+import pytest
 
 from openrua.runner.record import write_run_summary
 
@@ -39,3 +44,56 @@ def test_summary_lists_trials_and_totals(tmp_path):
     assert "preflight failed: tf_flow" in text
     assert "claude-code 2.1.226 (Claude Code)" in text and "claude-opus-5" in text
     assert not (run / ".SUMMARY.md.tmp").exists()
+
+
+@pytest.mark.parametrize("pause_at", ["read_text", "replace"])
+def test_concurrent_summaries_match_serial_rebuild(tmp_path, monkeypatch, pause_at):
+    (tmp_path / "config.json").write_text("{}")
+    _trial(tmp_path, "lift", 0, 0, success=True, termination="self_finished")
+    context = multiprocessing.get_context("fork")
+    paused, resume = context.Event(), context.Event()
+
+    def first_writer():
+        original = getattr(Path, pause_at)
+
+        def pause(path, *args, **kwargs):
+            if pause_at == "replace" or path.name == "result.json":
+                paused.set()
+                assert resume.wait(10)
+            return original(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, pause_at, pause)
+        write_run_summary(tmp_path)
+
+    # Resume the first writer when the second waits for it or publishes first.
+    flock = fcntl.flock
+
+    def notify_on_contention(file, flags):
+        try:
+            flock(file, flags | fcntl.LOCK_NB)
+        except BlockingIOError:
+            resume.set()
+            flock(file, flags)
+
+    first = context.Process(target=first_writer)
+    first.start()
+    try:
+        assert paused.wait(5)
+        _trial(tmp_path, "lift", 0, 1, success=False, termination="wall_clock_cap")
+        with monkeypatch.context() as m:
+            m.setattr(fcntl, "flock", notify_on_contention)
+            write_run_summary(tmp_path)
+    finally:
+        resume.set()
+        first.join(5)
+        if first.is_alive():
+            first.kill()
+            first.join(5)
+    assert first.exitcode == 0
+    out = tmp_path / "SUMMARY.md"
+    parallel = out.read_bytes()
+    assert b"2 recorded; 1/2 succeeded" in parallel
+    assert b"| lift | 0 | 0 | yes | self_finished |" in parallel
+    assert b"| lift | 0 | 1 | no | wall_clock_cap |" in parallel
+    write_run_summary(tmp_path)
+    assert out.read_bytes() == parallel

@@ -13,11 +13,13 @@ from openrua.sandbox import workspace
 # any agent at README.md and machine.yaml, and says /workspace is the one
 # place kept after the session; the motion tools cancel their goal when
 # interrupted; fjt_send takes a position list that starts with a negative
-# number and says "canceled" for a goal canceled elsewhere.
+# number and says "canceled" for a goal canceled elsewhere; px2world
+# reports missing camera calibration before projecting a depth pixel.
 # Camera snapshots create output directories and report image write failures.
 # The approach, grasp, verify guide heading uses commas instead of dash punctuation.
+# Gripper commands report action failures through their exit status.
 # Camera tools subscribe with the ROS sensor data profile.
-PINNED = "dee5fd6ed89ce894d699f27bd0b71d5a040da34a43a59b0fb11fbdbe11c0f5e0"
+PINNED = "44cc0015d07e3014b8746689d3c32cd99a9b189230d248438c7068849c5b0bd1"
 
 
 def test_workspace_template_hash_is_unchanged():

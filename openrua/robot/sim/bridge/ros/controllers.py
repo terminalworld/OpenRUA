@@ -22,10 +22,13 @@ Commands serialize through the sim thread in arrival order.
 
 from __future__ import annotations
 
+from functools import partial
+
 import numpy as np
 from control_msgs.action import FollowJointTrajectory, GripperCommand
 from geometry_msgs.msg import TwistStamped
-from rclpy.action import ActionServer
+from rclpy.action import ActionServer, CancelResponse
+from rclpy.task import Future
 
 from .arms import arm_specs, closes
 from .joints import build_joint_map
@@ -63,11 +66,36 @@ class _ArmUnit:
                 raise ValueError(f"arm {self.label or 0} serves {ports['gripper']} "
                                  "but its gripper declares no open/closed positions")
             ActionServer(node, GripperCommand, ports["gripper"],
-                         lambda gh, a=self: owner._on_gripper_goal(a, gh))
+                         partial(owner._on_gripper_goal, self),
+                         cancel_callback=lambda gh: CancelResponse.ACCEPT)
         # FollowJointTrajectory (L3): native joint-space tracking.
         if ports.get("trajectory"):
             ActionServer(node, FollowJointTrajectory, ports["trajectory"],
-                         lambda gh, a=self: owner._on_traj_goal(a, gh))
+                         partial(owner._on_traj_goal, self),
+                         cancel_callback=lambda gh: CancelResponse.ACCEPT)
+
+
+def _trajectory_error(arm: _ArmUnit, traj) -> tuple[int, str] | None:
+    """Check the whole goal before queuing any motion."""
+    result = FollowJointTrajectory.Result
+    names = traj.joint_names
+    if not names or any(not name for name in names):
+        return result.INVALID_JOINTS, "trajectory requires nonempty joint names"
+    if len(set(names)) != len(names):
+        return result.INVALID_JOINTS, f"duplicate joint names in {names}"
+    foreign = [name for name in names if name not in arm.arm_names]
+    if foreign:
+        return result.INVALID_JOINTS, (f"joints {foreign} are not on this arm; "
+                                      f"this port drives {arm.arm_names}")
+    if not traj.points:
+        return result.INVALID_GOAL, "trajectory requires at least one point"
+    for i, point in enumerate(traj.points):
+        count = len(point.positions)
+        if count != len(names):
+            return result.INVALID_GOAL, f"point {i} has {count} positions for {len(names)} joints"
+        if not np.isfinite(point.positions).all():
+            return result.INVALID_GOAL, f"point {i} has non-finite positions"
+    return None
 
 
 class CommandPorts:
@@ -233,40 +261,69 @@ class CommandPorts:
             )
         return jac
 
+    async def _sim_goal(self, job):
+        # Blocking an executor thread per goal can leave no thread to
+        # handle CancelGoal. Yield to rclpy while the sim runs the job.
+        result = Future()
+
+        def run():
+            try:
+                result.set_result(job())
+            except Exception as exc:  # noqa: BLE001
+                result.set_exception(exc)
+
+        self._runner.submit(run, wait=False)
+        return await result
+
     # --------------------------------------------------------------- gripper
-    def set_gripper(self, arm: _ArmUnit, close: bool) -> None:
+    def set_gripper(self, arm: _ArmUnit, close: bool, *, canceled=lambda: False) -> None:
         if not arm.has_gripper:
             return
 
         def job():
+            if canceled():
+                return
             # Earlier moves in the sim queue must keep the previous grip.
             arm.grip = 1.0 if close else -1.0
             for _ in range(self._settle_steps):
                 self._tick(arm, np.zeros(len(arm.qadrs)))
+                if canceled():
+                    break  # keep the last applied open/closed setting
             self._on_step()
 
         self._runner.submit(job, wait=True)
 
-    def _on_gripper_goal(self, arm: _ArmUnit, goal_handle):
+    async def _on_gripper_goal(self, arm: _ArmUnit, goal_handle):
         close = closes(goal_handle.request.command.position, arm.gripper)
-        self.set_gripper(arm, close)
-        goal_handle.succeed()
+        await self._sim_goal(lambda: self.set_gripper(
+            arm, close, canceled=lambda: goal_handle.is_cancel_requested))
         result = GripperCommand.Result()
+        if goal_handle.is_cancel_requested:
+            goal_handle.canceled()
+            return result
+        goal_handle.succeed()
         result.reached_goal = True
         result.stalled = False
         return result
 
     # ------------------------------------------------------------ trajectory
-    def _on_traj_goal(self, arm: _ArmUnit, goal_handle):
-        traj = goal_handle.request.trajectory
+    async def _on_traj_goal(self, arm: _ArmUnit, goal_handle):
         result = FollowJointTrajectory.Result()
+        traj = goal_handle.request.trajectory
+        error = _trajectory_error(arm, traj)
+        if error:
+            goal_handle.abort()
+            result.error_code, result.error_string = error
+            return result
         try:
-            err = self._runner.submit(
-                lambda: self._exec_traj(arm, traj), wait=True)
+            err = await self._sim_goal(lambda: self._exec_traj(arm, goal_handle))
         except Exception as exc:  # noqa: BLE001
             goal_handle.abort()
             result.error_code = FollowJointTrajectory.Result.INVALID_GOAL
             result.error_string = f"{type(exc).__name__}: {exc}"
+            return result
+        if err is None or goal_handle.is_cancel_requested:
+            goal_handle.canceled()
             return result
         if err <= self._traj_tol_rad:
             goal_handle.succeed()
@@ -277,21 +334,19 @@ class CommandPorts:
         result.error_string = f"final max joint error {err:.4f} rad"
         return result
 
-    def _exec_traj(self, arm: _ArmUnit, traj) -> float:
-        """Run on the sim thread. Returns the final max joint error (rad)."""
+    def _exec_traj(self, arm: _ArmUnit, goal_handle) -> float | None:
+        """Run on the sim thread. Return the final max joint error (rad) or None on cancel."""
         import sys
 
+        if goal_handle.is_cancel_requested:
+            return None
+        traj = goal_handle.request.trajectory
         qpos = self._engine.qpos  # read anew before every use: an engine may hand out copies
         print(
             f"[fjt{':' + arm.label if arm.label else ''}] "
             f"names={list(traj.joint_names)} pts={len(traj.points)}",
             file=sys.stderr, flush=True,
         )
-        foreign = [n for n in traj.joint_names if n not in arm.arm_names]
-        if foreign:
-            raise ValueError(
-                f"joints {foreign} are not on this arm; this port drives "
-                f"{arm.arm_names}")
         qadrs = np.array([self._jmap[n][0] for n in traj.joint_names])
         pts = sorted(
             traj.points,
@@ -315,7 +370,7 @@ class CommandPorts:
 
         t = self._control_dt
         end = float(times[-1])
-        while t <= end:
+        while t <= end and not goal_handle.is_cancel_requested:
             i = int(np.searchsorted(times, t, side="right")) - 1
             i = min(i, len(times) - 2)
             # clamp: duplicate timestamps (MoveIt emits them) would blow the
@@ -324,8 +379,12 @@ class CommandPorts:
             tick(qs[i] + a * (qs[i + 1] - qs[i]))
             t += self._control_dt
         for _ in range(self._traj_settle):  # converge on the final point
+            if goal_handle.is_cancel_requested:
+                break
             tick(qs[-1])
         self._on_step()
+        if goal_handle.is_cancel_requested:
+            return None
         err_vec = qpos()[qadrs] - qs[-1]
         print(
             f"[fjt] times[0..2]={times[:3]} times[-3:]={times[-3:]}\n"
