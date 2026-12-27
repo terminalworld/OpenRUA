@@ -48,6 +48,12 @@ goal as open or closed, whichever is nearer, and sets no force limit.
 The gripper setting changes when the simulator runs the goal. Moves
 already ahead of it in the queue use the previous setting.
 
+Canceling a queued trajectory or gripper goal leaves the simulation
+unchanged. For a running goal the bridge finishes the current control
+tick, skips the remaining ticks and publishes the state it reached.
+A gripper that has already started keeps its last open or closed
+setting on later ticks. It cannot hold a partial opening.
+
 Cameras named by a bare name are the bridge's own type, `openrua-sim`
 (`configs/cameras/openrua-sim.yaml`), which says where their streams
 are. A simulated machine's `machine.yaml` carries a `simulation:`

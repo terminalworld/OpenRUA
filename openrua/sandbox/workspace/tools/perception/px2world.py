@@ -11,6 +11,7 @@ TF has no path from the camera to the world frame. Supports 32FC1 meters
 and 16UC1 millimeters per ROS REP 118. Pure geometry; which pixel is
 worth asking about is your call.
 """
+import math
 import struct
 import sys
 from pathlib import Path
@@ -97,6 +98,9 @@ def main() -> None:
 
     fx, fy = info.k[0], info.k[4]
     cx, cy = info.k[2], info.k[5]
+    if not math.isfinite(fx) or not math.isfinite(fy) or fx <= 0 or fy <= 0:
+        raise SystemExit("camera is uncalibrated or has invalid intrinsics: CameraInfo.k[0] "
+                         "and k[4] must be finite and positive; check the camera_info topic")
     p_cam = np.array([(u - cx) * z / fx, (v - cy) * z / fy, z, 1.0])
 
     frame = info.header.frame_id
