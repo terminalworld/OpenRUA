@@ -131,6 +131,11 @@ class Connection:
         return camera_topics(self.resolved.cfg) if self.machine is not None else ({}, None)
 
     def stop_motion(self):
-        if self.machine is None:
+        machine = self.machine
+        if machine is None:
             return {}
-        return cancel_motion(self.sandbox, motion_actions(self.resolved.cfg['machine']))
+        actions = motion_actions(self.resolved.cfg['machine'])
+        if not actions:
+            return {}
+        outcome = machine.try_cancel_motion(actions)
+        return cancel_motion(self.sandbox, actions) if outcome is None else outcome
