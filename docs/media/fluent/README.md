@@ -20,3 +20,4 @@ The artwork is unchanged; display sizes are set in the main README.
 | [joystick.svg](joystick.svg) | [Joystick](https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Joystick/Color/joystick_color.svg) |
 | [memo.svg](memo.svg) | [Memo](https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Memo/Color/memo_color.svg) |
 | [scroll.svg](scroll.svg) | [Scroll](https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Scroll/Color/scroll_color.svg) |
+| [handshake.svg](handshake.svg) | [Handshake](https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Handshake/Color/handshake_color.svg) |

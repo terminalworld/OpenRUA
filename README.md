@@ -6,7 +6,7 @@
 
 *Through the standard ROS&nbsp;2 CLI and client library, without relying on any VLA model.*
 
-[Website (openrua.sh)](https://openrua.sh) · [Paper (ICLR 2027, arXiv:2610.02459)](https://arxiv.org/abs/2610.02459) · [PyPI](https://pypi.org/project/openrua/) · [Docs](docs/README.md) · [Terminal World Labs](https://terminalworld.ai)
+[Website (openrua.sh)](https://openrua.sh) · [Paper (ICLR 2027)](https://arxiv.org/abs/2610.02459) · [PyPI](https://pypi.org/project/openrua/) · [Docs](docs/README.md) · [Terminal World Labs](https://terminalworld.ai)
 
 [![ICLR 2027](https://img.shields.io/badge/ICLR-2027-4b44ce.svg)](https://arxiv.org/abs/2610.02459)
 [![Website](https://img.shields.io/badge/website-openrua.sh-4b6543)](https://openrua.sh)
@@ -246,6 +246,14 @@ in [GitHub Issues](https://github.com/terminalworld/OpenRUA/issues).
 If something fails, include your OpenRUA version, agent, environment, and the
 command or steps that led to it. Please remove credentials and private data
 from any logs you share.
+
+## <img src="docs/media/fluent/handshake.svg" width="30" height="24" alt="">Contributors
+
+Thanks to everyone who has contributed to OpenRUA! See [CONTRIBUTING.md](CONTRIBUTING.md) if you would like to join in.
+
+<a href="https://github.com/terminalworld/OpenRUA/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=terminalworld/OpenRUA" alt="OpenRUA contributors" />
+</a>
 
 ## <img src="docs/media/fluent/sparkles.svg" width="30" height="24" alt="">Star History
 
