@@ -32,6 +32,23 @@ def test_every_action_is_asked_to_cancel_all_its_goals_at_once(monkeypatch):
     assert "/arm/fjt/_action/cancel_goal action_msgs/srv/CancelGoal '{}'" in started[0][-1]
 
 
+def test_use_the_live_graph_or_ask_from_the_sandbox_once(monkeypatch):
+    from openrua.runner import connection
+
+    calls = []
+    cfg = {"machine": {"arms": [{"ports": {"trajectory": "/arm", "gripper": "/grip"}}]}}
+    robot = SimpleNamespace(sandbox="box", resolved=SimpleNamespace(cfg=cfg), machine=None)
+    monkeypatch.setattr(connection, "cancel_motion",
+                        lambda box, actions: calls.append((box, actions)) or dict.fromkeys(actions, True))
+    assert connection.Connection.stop_motion(robot) == {}
+    robot.machine = SimpleNamespace(try_cancel_motion=lambda actions: {"/arm": True, "/grip": False})
+    assert connection.Connection.stop_motion(robot) == {"/arm": True, "/grip": False}
+    assert not calls
+    robot.machine = SimpleNamespace(try_cancel_motion=lambda actions: None)
+    assert connection.Connection.stop_motion(robot) == {"/arm": True, "/grip": True}
+    assert calls == [("box", ["/arm", "/grip"])]
+
+
 def test_an_interrupt_cancels_motion_and_says_so(tmp_path):
     async def run():
         store, session, native, execution = await setup(tmp_path)

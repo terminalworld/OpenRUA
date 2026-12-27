@@ -24,6 +24,10 @@ class Handle:
         pending startup request through the optional predicate."""
         raise NotImplementedError
 
+    def try_cancel_motion(self, actions: list[str]) -> dict[str, bool] | None:
+        """Use an existing connection if available. None leaves cancellation to the sandbox."""
+        return None
+
     def shutdown(self) -> None:
         """Stop owned robot resources; report any unconfirmed shutdown."""
         raise NotImplementedError
