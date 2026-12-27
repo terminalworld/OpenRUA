@@ -1,39 +1,140 @@
-"""A gripper goal takes effect in the same queue as the moves around it."""
+"""Command ordering and cancellation on the simulator's paused clock."""
 
+import asyncio
 import runpy
 import sys
 from types import SimpleNamespace as NS
 
+import numpy as np
+import pytest
 
-def test_queued_moves_keep_their_gripper_state(monkeypatch):
-    callbacks = {}
+
+@pytest.fixture
+def bridge(monkeypatch):
+    callbacks, actions, cancels = {}, {}, {}
+
+    def server(node, kind, port, callback, *, cancel_callback=None):
+        actions[port] = callback
+        callbacks[port] = lambda goal: asyncio.run(execute([(port, goal)]))[0]
+        cancels[port] = cancel_callback
+
+    class Result(NS):
+        SUCCESSFUL = 0
+        INVALID_GOAL = -1
+        GOAL_TOLERANCE_VIOLATED = -5
+
     monkeypatch.setitem(sys.modules, "rclpy.action", NS(
-        ActionServer=lambda node, kind, port, callback: callbacks.update({port: callback})))
+        ActionServer=server, CancelResponse=NS(ACCEPT=1)))
+    monkeypatch.setitem(sys.modules, "rclpy.task", NS(Future=asyncio.Future))
     monkeypatch.setitem(sys.modules, "control_msgs.action", NS(
-        FollowJointTrajectory=object, GripperCommand=NS(Result=NS)))
+        FollowJointTrajectory=NS(Result=Result), GripperCommand=NS(Result=NS)))
     monkeypatch.setitem(sys.modules, "geometry_msgs.msg", NS(Twist=object, TwistStamped=object))
     ports = runpy.run_module("openrua.robot.sim.bridge.ros.controllers")["CommandPorts"]
     node = NS(create_subscription=lambda kind, port, callback, depth: callbacks.update({port: callback}))
 
     pending, steps = [], []
+    on_sim = False
 
     def submit(job, wait):
-        # Hold the base tick until the following gripper goal has queued.
-        pending.append(job)
+        if on_sim:
+            return job()
         if wait:
+            pytest.fail("a goal must leave the ROS executor free to handle cancellation")
+        pending.append(job)
+
+    async def execute(goals, interrupt=None):
+        nonlocal on_sim
+        # Give all callbacks one turn on the same executor before the sim advances.
+        before = len(pending)
+        tasks = [asyncio.create_task(actions[port](goal)) for port, goal in goals]
+        await asyncio.sleep(0)
+        assert len(pending) == before + len(tasks)
+        assert not any(task.done() for task in tasks)
+        if interrupt:
+            interrupt()
+        on_sim = True
+        try:
             while pending:
                 pending.pop(0)()
+        finally:
+            on_sim = False
+        return await asyncio.gather(*tasks)
 
     engine = NS(control_dt=lambda: .05, joints=lambda: [("robot0_joint1", 0, 0)],
+                qpos=lambda: np.zeros(1),
                 bind_arms=lambda arms: None, has_gripper=lambda i: True, mobile=lambda: True,
                 action=lambda i, dq, grips, base: (base[0], grips[0]), step=steps.append)
-    arm = {"joints": ["panda_joint1"], "hand_body": "hand", "ports": {"gripper": "/grip"},
+    arm = {"joints": ["panda_joint1"], "hand_body": "hand",
+           "ports": {"gripper": "/grip", "trajectory": "/move"},
            "gripper": {"open": .04, "closed": 0.}}
     machine = {"arms": [arm], "ports": {"base_twist": "/cmd_vel"},
-               "control": {"gripper": {"settle_steps": 2}}}
-    ports(node, engine, {"machine": machine}, on_step=lambda: None, sim=NS(submit=submit))
+               "control": {"gripper": {"settle_steps": 2}, "trajectory": {"settle_steps": 2}}}
+    published = []
+    ports(node, engine, {"machine": machine}, on_step=lambda: published.append(len(steps)),
+          sim=NS(submit=submit))
+    return NS(callbacks=callbacks, cancels=cancels, steps=steps, published=published, execute=execute)
 
+
+def test_queued_moves_keep_their_gripper_state(bridge):
+    callbacks = bridge.callbacks
     for position in (0., .04):
         callbacks["/cmd_vel"](NS(linear=NS(x=.1, y=0.), angular=NS(z=0.)))
-        callbacks["/grip"](NS(request=NS(command=NS(position=position)), succeed=lambda: None))
-    assert steps == [(.1, -1), (0, 1), (0, 1), (.1, 1), (0, -1), (0, -1)]
+        callbacks["/grip"](NS(request=NS(command=NS(position=position)),
+                              is_cancel_requested=False, succeed=lambda: None))
+    assert bridge.steps == [(.1, -1), (0, 1), (0, 1), (.1, 1), (0, -1), (0, -1)]
+
+
+def test_sim_error_reaches_the_trajectory_goal(bridge):
+    outcomes = []
+    goal = NS(request=NS(trajectory=NS(joint_names=["other_arm"], points=[])),
+              is_cancel_requested=False, abort=lambda: outcomes.append("aborted"))
+    result = bridge.callbacks["/move"](goal)
+    assert outcomes == ["aborted"]
+    assert result.error_code == result.INVALID_GOAL
+    assert "other_arm" in result.error_string
+    assert not bridge.steps
+
+
+def test_interrupt_reaches_both_queued_goals_on_one_executor(bridge):
+    canceled = []
+    point = NS(positions=[.02], time_from_start=NS(sec=1, nanosec=0))
+    request = NS(command=NS(position=0.), trajectory=NS(joint_names=["panda_joint1"], points=[point]))
+    goals = [(port, NS(request=request, is_cancel_requested=False,
+                       canceled=lambda p=port: canceled.append(p))) for port in ("/move", "/grip")]
+
+    def interrupt():
+        for port, goal in goals:
+            assert bridge.cancels[port](goal) == 1
+            goal.is_cancel_requested = True
+
+    asyncio.run(bridge.execute(goals, interrupt))
+    assert canceled == ["/move", "/grip"]
+    assert not bridge.steps and not bridge.published
+
+
+@pytest.mark.parametrize("port,after", [
+    ("/grip", 0), ("/grip", 1), ("/move", 0), ("/move", 1), ("/move", 3),
+])
+def test_cancel_stops_queued_running_and_settling_goals(bridge, port, after):
+    point = NS(positions=[.02], time_from_start=NS(sec=0, nanosec=100_000_000))
+    request = NS(command=NS(position=0.),
+                 trajectory=NS(joint_names=["panda_joint1"], points=[point]))
+    outcomes = []
+
+    class Goal(NS):
+        @property
+        def is_cancel_requested(self):
+            return len(bridge.steps) >= after
+
+    goal = Goal(request=request, canceled=lambda: outcomes.append("canceled"),
+                succeed=lambda: outcomes.append("succeeded"))
+    assert bridge.cancels[port](goal) == 1
+    bridge.callbacks[port](goal)
+    assert outcomes == ["canceled"]
+    assert len(bridge.steps) == after
+    assert bridge.published == ([after] if after else [])
+
+    # Only a close that already ran can affect the next command.
+    bridge.callbacks["/move"](NS(request=request, is_cancel_requested=False, succeed=goal.succeed))
+    assert outcomes == ["canceled", "succeeded"]
+    assert bridge.steps[after][1] == (1 if port == "/grip" and after else -1)

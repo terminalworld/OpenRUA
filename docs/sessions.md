@@ -299,6 +299,13 @@ The selected plugin supplies its native permission default: Claude Code Auto
 or Codex automatic review. `/permissions` lists that agent's supported choices.
 A native request for manual approval arrives as a question.
 
+In an interactive simulation the bridge can send cancellation requests
+from its running ROS node. This avoids starting a command and discovering
+the graph while a short move is already in progress. A busy control line,
+an older bridge or a real robot uses the sandbox commands as before.
+A reply tells you the action server answered. Check the action result
+to see whether the goal was canceled or had already finished.
+
 An interrupt stops the agent's turn through its own CLI and asks the robot's
 motion actions (each arm's trajectory and gripper ports, the planner's move
 action) to cancel every goal, so a motion stops whatever started it; the

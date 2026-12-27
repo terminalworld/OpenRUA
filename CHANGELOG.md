@@ -11,11 +11,24 @@ Unreleased until a release is cut, and the release decides its number.
 
 - Report a missing `docker` command as a sandbox error before creating the
   workspace. The missing image test now runs without Docker installed.
+- Serialize updates to `SUMMARY.md` when trials share a run directory.
+  Concurrent updates could omit completed trials or fail while replacing
+  the summary.
+- Report uncalibrated camera intrinsics clearly when converting a depth pixel
+  to world coordinates.
+- Send interactive simulation interrupts through the bridge's running
+  ROS node. Starting a new ROS command for each port could take longer
+  than the motion. Older bridges still use the sandbox commands.
 - Keep simulated gripper commands in order with queued motion. A close or
   open goal could take effect during an earlier move, closing the fingers
   before reaching an object or releasing it during a lift.
+- Keep status checks from blocking a review scheduler restart. A check
+  could briefly hold the owner lock and make the new process exit.
 - Use unbuffered output in the installer cancellation test so an interrupt
   during startup cannot hide the cleanup error it checks.
+- Honor ROS 2 cancellation of simulated trajectories and gripper goals.
+  Queued goals no longer run after cancellation, and running goals stop
+  advancing the simulation after the current control tick.
 
 ## 0.33.3
 
