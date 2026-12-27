@@ -216,3 +216,38 @@ def test_an_interrupted_trajectory_cancels_its_goal(monkeypatch, capsys):
     assert module.main() == 128 + signals.SIGINT
     assert canceled == [True]
     assert 'trajectory goal canceled' in capsys.readouterr().err
+
+
+@pytest.mark.parametrize('status,expected', [(4, 0), (5, 1), (6, 1), (None, 1)])
+def test_gripper_exit_reflects_action_status_even_when_stalled(monkeypatch, tmp_path, capsys,
+                                                              status, expected):
+    result = NS(position=.012, reached_goal=False, stalled=True)
+    outcome = NS(status=status, result=result) if status is not None else None
+    handle = NS(accepted=True, get_result_async=lambda: NS(done=lambda: True, result=lambda: outcome))
+    client = NS(wait_for_server=lambda **kw: True,
+                send_goal_async=lambda goal: NS(result=lambda: handle))
+    cleanup = []
+    node = NS(destroy_node=lambda: cleanup.append('destroy'))
+    for name, value in {
+        'rclpy': NS(init=lambda: None, create_node=lambda _: node,
+                    spin_until_future_complete=lambda *a, **kw: None,
+                    shutdown=lambda: cleanup.append('shutdown')),
+        'rclpy.action': NS(ActionClient=lambda *a: client),
+        'action_msgs.msg': NS(GoalStatus=NS(STATUS_SUCCEEDED=4, STATUS_CANCELED=5, STATUS_ABORTED=6)),
+        'control_msgs.action': NS(GripperCommand=NS(Goal=lambda: NS(command=NS()))),
+    }.items():
+        monkeypatch.setitem(sys.modules, name, value)
+    module = tool('gripper_cmd')
+    monkeypatch.setattr(module.signal, 'signal', lambda *a: None)
+    monkeypatch.setattr(sys, 'argv', ['gripper_cmd.py', 'closed'])
+    module.__file__ = str(tmp_path / 'tools/action/gripper_cmd.py')
+    (tmp_path / 'machine.yaml').write_text(
+        'actuators: [{kind: gripper, port: /grip, closed: 0, unit: m, max_effort: 5}]')
+    assert module.main() == expected
+    assert cleanup == ['destroy', 'shutdown']
+    output = capsys.readouterr()
+    if status is None:
+        assert 'result unavailable' in output.err
+    else:
+        assert f'position=0.0120 m reached_goal=False stalled=True (status {status})' in output.out
+        assert bool(output.err) == bool(expected)

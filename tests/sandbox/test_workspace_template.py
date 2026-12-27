@@ -17,7 +17,8 @@ from openrua.sandbox import workspace
 # reports missing camera calibration before projecting a depth pixel.
 # Camera snapshots create output directories and report image write failures.
 # The approach, grasp, verify guide heading uses commas instead of dash punctuation.
-PINNED = "51c2c2ddbf99af4adb866812a8007da3b17f7fb70305a35b689f3312f3f4ba5b"
+# Gripper commands report action failures through their exit status.
+PINNED = "d0839896a759aafb43ccac44bbead3faa848b6571b8ca6dc0c04eb6ea1dd0f8f"
 
 
 def test_workspace_template_hash_is_unchanged():
