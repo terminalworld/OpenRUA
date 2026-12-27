@@ -1,5 +1,6 @@
 """The trajectory port checks every point before moving the arm."""
 
+import asyncio
 import runpy
 import sys
 from types import SimpleNamespace as NS
@@ -19,7 +20,9 @@ class Result:
 def bridge(monkeypatch):
     callbacks = {}
     monkeypatch.setitem(sys.modules, "rclpy.action", NS(
-        ActionServer=lambda node, kind, port, callback: callbacks.update({port: callback})))
+        ActionServer=lambda node, kind, port, callback, **kw: callbacks.update({port: callback}),
+        CancelResponse=NS(ACCEPT=1)))
+    monkeypatch.setitem(sys.modules, "rclpy.task", NS(Future=asyncio.Future))
     monkeypatch.setitem(sys.modules, "control_msgs.action", NS(
         FollowJointTrajectory=NS(Result=Result), GripperCommand=object))
     monkeypatch.setitem(sys.modules, "geometry_msgs.msg", NS(TwistStamped=object))
@@ -41,9 +44,10 @@ def bridge(monkeypatch):
     def send(names, positions, nanosec=0):
         points = [NS(positions=p, time_from_start=NS(sec=0, nanosec=nanosec)) for p in positions]
         trajectory = NS(joint_names=names, points=points)
-        goal = NS(request=NS(trajectory=trajectory), abort=lambda: outcomes.append("aborted"),
+        goal = NS(request=NS(trajectory=trajectory), is_cancel_requested=False,
+                  abort=lambda: outcomes.append("aborted"),
                   succeed=lambda: outcomes.append("succeeded"))
-        return callbacks["/move"](goal)
+        return asyncio.run(callbacks["/move"](goal))
 
     outcomes = []
     return NS(send=send, steps=steps, outcomes=outcomes)
