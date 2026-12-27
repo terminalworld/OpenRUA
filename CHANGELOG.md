@@ -9,6 +9,8 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- Report a missing `docker` command as a sandbox error before creating the
+  workspace. The missing image test now runs without Docker installed.
 - Serialize updates to `SUMMARY.md` when trials share a run directory.
   Concurrent updates could omit completed trials or fail while replacing
   the summary.
