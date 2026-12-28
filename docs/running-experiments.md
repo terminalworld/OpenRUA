@@ -25,7 +25,7 @@ libero_pro` and the sandbox of its ROS distro.
 
 `openrua exec` gives the agent one task and lets it work on its own, as
 `codex exec` or `claude -p` do: the robot comes up, the agent works until
-it is done or a budget ends, the robot powers off, and the run is
+it is done or a budget ends, the runner releases its resources, and the run is
 recorded as one trial. A benchmark scene supplies a default task and judges
 success. An explicit sentence is the agent's task; the scene's success
 predicate stays the same. A simulator's own scene judges success too;
@@ -47,9 +47,13 @@ the simulator's native scene instead.
 
 While the agent works, `exec` shows what it says and each command or tool
 it runs, with whether it worked and how long it took; the outputs stay in
-the transcript. Ctrl-C stops the agent, cancels a real robot's motions,
-judges a simulated scene as it stands, powers the robot off and records
-the run as `stopped`.
+the transcript. Ctrl-C stops the agent and records the run as `stopped`.
+Interrupted real runs and runs cut short by a budget skip the verdict
+prompt so cleanup can proceed immediately. A simulation is judged as it stands. For a task using drivers launched by
+OpenRUA, the runner also requests cancellation on the configured motion
+ports. Read `motion_cancellation` in the result for each reply. Acceptance
+can precede the final goal state. Check the physical robot directly.
+Services you started separately stay running.
 
 The run lands under the project's `.openrua/runs/<run id>/`; the run id is
 `--run-id` or `exec-<UTC time>`, with a suffix when already taken.
@@ -60,6 +64,31 @@ This changes the record location, not the working directory.
 `--ros-domain`, `--runs-root`, `--record` and the limit flags work as they
 do for `bench`; the rest of the protocol comes from the benchmark's config,
 else its defaults.
+
+### If the real robot's exec process disappears
+
+From another terminal on the same host, use the directory printed by
+`exec` and the same OpenRUA home. For example, for a run named `pickup`:
+
+```bash
+openrua ps --run .openrua/runs/pickup
+openrua down --run .openrua/runs/pickup
+```
+
+Use Ctrl-C in the original terminal while the runner is alive. After a
+crash, `down --run` stops the sandbox, asks the original driver launcher
+to release the robot, then checks the remaining containers. Only containers
+explicitly labeled for this run are eligible for cleanup. See
+[driver setup](your-own-robot.md#bringing-it-up). An older launcher can
+still receive an interrupt if its identity is known, but you must check
+its unlabelled drivers independently. Runs created before this feature
+have no host recovery record.
+
+Both commands accept `--json`. A nonzero exit means that resources remain
+or cleanup could not be verified. A released run says nothing about physical
+motion or power. Recovery cannot infer an end time or a verdict. After a crash,
+`result.json` may be missing or contain only the last snapshot. The host
+record under `~/.openrua/exec/` keeps recovery separate from project files.
 
 ## A benchmark's task set
 
@@ -225,8 +254,9 @@ is still attempted.
 | `success_at` | step and time of the first success |
 | `steps_total` | simulator steps since reset |
 | `end_state` | the world when the operator was done: `objects` (every object's position and quaternion, by the simulator's own names) and `hand` (the hand's position and the grasp point); what a failed trial is measured against later |
-| `termination` | `self_finished`, `max_turns`, `wall_clock_cap`, `quota_limit`, `sandbox_lost`, `launcher_failed`, `operator_done`, `anomaly`, or `stopped`: a person stopped the run (Ctrl-C, or the terminal closed); the agent was ended, a real robot's motions cancelled, a simulated robot judged as it stood, and the command exits 130 |
+| `termination` | `self_finished`, `max_turns`, `wall_clock_cap`, `quota_limit`, `sandbox_lost`, `launcher_failed`, `operator_done`, `anomaly`, or `stopped`: a person stopped the run (Ctrl-C, or the terminal closed); the agent was ended, a simulated robot is judged as it stood, and the command exits 130 |
 | `anomaly`, `anomaly_traceback` | a harness failure (preflight red, sim stall, bring-up error); the trial does not count |
+| `motion_cancellation` | replies from owned motion ports after an interruption. An accepted request can still be waiting for a final goal status. |
 | `verdict_error` | an error while requesting a human verdict; execution remains complete and success stays unknown |
 | `cleanup` | `status` is `pending`, `completed` or `failed`; `errors` lists each failed step with its error and traceback. This is independent of task success and termination. |
 | `interrupted` | when present and true, the runner was stopped after the operator had already ended; the operator's termination is preserved and the command exits 130 |

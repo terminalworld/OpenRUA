@@ -208,7 +208,38 @@ manipulator adds `base:` (its `cmd_vel` and `odom` topics) so the
 workspace docs describe driving as well as reaching. Every key and its
 meaning is in [config.md](config.md#machine).
 
+### Direct joint moves
+
+The bundled `fjt_send.py` and `ik_move.py` send one timed position endpoint.
+On hardware they require the selected arm's joint limits and a `single_point`
+block in `machine.arm` or its entry in `machine.arms`. Use the controller
+configuration and measured behavior to verify these settings.
+
+| Field | What to verify |
+|---|---|
+| `interpolates` | Set to `true` only if the controller interpolates from the current pose to one timed position target. |
+| `max_delta_rad` | Maximum change of any joint for a direct move. |
+| `max_mean_speed_rad_s` | Maximum displacement of any joint divided by the requested duration. |
+| `goal_tolerance_rad` | Largest permitted joint error when confirming arrival or checking the starting pose after IK. |
+
+Leave the block out if these values are unknown or the controller requires
+a planned trajectory. Use the project's native program in that case.
+The tools expect complete, timestamped arm states on the same clock as
+the client. They check endpoints and measured arrival. They do not check
+the entire path for collisions, peak speeds or acceleration. Recheck the
+settings after changing controllers and reconnect to refresh the manifest.
+
 ## Bringing it up
+
+When a host launcher starts driver containers, pass it the literal slot
+`{run_label}`, for example `launch: python3 driver/up.py --label {run_label}`.
+Have the script pass that argument as `docker run --label LABEL` to every
+container it owns. Keep the launcher in the foreground and handle SIGINT
+by releasing the controllers and stopping the drivers in the required order.
+After a runner crash, a label authorizes [explicit cleanup](running-experiments.md#if-the-real-robots-exec-process-disappears)
+of remaining containers once the launcher exits. Use it only for drivers
+that can then handle a Docker stop. OpenRUA labels a direct `backend.image`
+container itself. External services stay under their existing owner.
 
 To open OpenRUA's shared terminal chat with your completed profile:
 

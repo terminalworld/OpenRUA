@@ -1158,7 +1158,7 @@ test('what the session means is read the same way by every client', async () => 
   assert.equal(parseCommand('/compact', state).kind, 'agent');
   assert.equal(parseCommand('/nope', state).kind, 'unknown');
   assert.equal(parseCommand('lift the cube', state), null);
-  assert.equal(notice({kind: 'motion_canceled', data: {canceled: ['/fjt'], failed: []}}), 'Motion canceled: /fjt');
+  assert.equal(notice({kind: 'motion_canceled', data: {canceled: ['/fjt'], failed: []}}), 'Cancellation acknowledged: /fjt');
   assert.match(notice({kind: 'agent_event', data: {kind: 'setting_rejected',
     data: {setting: 'model', value: 'x', reason: 'unknown model'}}}), /could not change model to x: unknown model/);
   assert.equal(notice({kind: 'agent_event', data: {kind: 'item'}}), null);

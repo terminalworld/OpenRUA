@@ -11,7 +11,7 @@ exit loudly with the MoveIt error code; no solution means NO MOTION
 happened. Approach direction, grasp logic, verification stay yours.
 """
 import argparse
-import sys
+import math
 from pathlib import Path
 
 import numpy as np
@@ -42,8 +42,12 @@ def main(argv=None) -> None:
     at_tcp = args.at == "tcp"
 
     m = manifest()
-    traj_entry = next(a for a in m["actuators"]
-                      if a["kind"] == "joint_trajectory")
+    if not all(map(math.isfinite, (x, y, z, qx, qy, qz, qw))):
+        raise SystemExit("pose must be finite")
+    norm = math.hypot(qx, qy, qz, qw)
+    if not math.isclose(norm, 1.0, abs_tol=1e-3):
+        raise SystemExit("expected a unit quaternion, no motion sent")
+    qx, qy, qz, qw = (v / norm for v in (qx, qy, qz, qw))
     planning = m.get("planning", {})
     if not planning.get("group"):
         raise SystemExit("machine.yaml names no planning group (planning.group); "
@@ -59,20 +63,19 @@ def main(argv=None) -> None:
         R = _quat_to_R(qx, qy, qz, qw)
         x, y, z = np.array([x, y, z]) - off * R[:, 2]
 
+    from fjt_send import manifest_entry, move
+    entry = manifest_entry(None, m)
+    raise SystemExit(move(entry, seconds, lambda node, current: solve(
+        node, m, entry["joints"], current, (x, y, z, qx, qy, qz, qw))))
+
+
+def solve(node, m, joints, current, target):
     from moveit_msgs.srv import GetPositionIK
     from sensor_msgs.msg import JointState
     import rclpy
-    rclpy.init()
-    node = rclpy.create_node("ik_move")
-    js = {}
-    node.create_subscription(JointState, "/joint_states",
-                             lambda msg: js.setdefault("m", msg), 1)
-    end = node.get_clock().now().nanoseconds / 1e9 + 10
-    while "m" not in js and node.get_clock().now().nanoseconds / 1e9 < end:
-        rclpy.spin_once(node, timeout_sec=0.2)
-    if "m" not in js:
-        raise SystemExit("no /joint_states")
 
+    x, y, z, qx, qy, qz, qw = target
+    planning = m["planning"]
     cli = node.create_client(GetPositionIK, planning.get("ik_service",
                                                          "/compute_ik"))
     if not cli.wait_for_service(timeout_sec=10):
@@ -90,11 +93,8 @@ def main(argv=None) -> None:
     # seed with the arm's joints only: the IK request is about the arm,
     # and some planners stall on joints outside the group
     seed = JointState()
-    arm = set(traj_entry["joints"])
-    for n_, p_ in zip(js["m"].name, js["m"].position):
-        if n_ in arm:
-            seed.name.append(n_)
-            seed.position.append(p_)
+    seed.name = joints
+    seed.position = current
     req.ik_request.robot_state.joint_state = seed
     fut = cli.call_async(req)
     rclpy.spin_until_future_complete(node, fut, timeout_sec=60)
@@ -106,18 +106,11 @@ def main(argv=None) -> None:
         raise SystemExit(f"IK FAILED (error_code={res.error_code.val}) "
                          "; no motion sent")
 
-    sol = dict(zip(res.solution.joint_state.name,
-                   res.solution.joint_state.position))
-    joints = traj_entry["joints"]
-    positions = ",".join(f"{sol[j]:.6f}" for j in joints)
-    rclpy.shutdown()
-    # execute through the standard trajectory tool (same act path you
-    # would use by hand)
-    import subprocess
-    r = subprocess.run([sys.executable,
-                        str(Path(__file__).parent / "fjt_send.py"),
-                        positions, str(seconds)])
-    sys.exit(r.returncode)
+    state = res.solution.joint_state
+    sol = dict(zip(state.name, state.position))
+    if len(sol) != len(state.name) or len(sol) != len(state.position) or not set(joints) <= sol.keys():
+        raise SystemExit("invalid or incomplete IK solution, no motion sent")
+    return [sol[j] for j in joints]
 
 
 def _quat_to_R(x, y, z, w):

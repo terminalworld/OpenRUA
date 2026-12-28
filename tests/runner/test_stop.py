@@ -1,6 +1,8 @@
 """A person stops a run (Ctrl-C, or the terminal closing): the agent is
-ended, a real robot's motions are cancelled, the robot is powered off,
+ended, owned motion ports receive cancellation requests,
 and the record says it was stopped, not that something broke."""
+
+import pytest
 
 from openrua.runner import session as R
 from openrua.runner import trial
@@ -28,15 +30,23 @@ def test_ctrl_c_during_the_agent_ends_its_segment_as_stopped(tmp_path, monkeypat
 
 
 def test_a_stopped_real_robot_has_its_motions_cancelled_and_is_recorded_stopped(
-        monkeypatch, tmp_path, proxy_address):
+        monkeypatch, tmp_path, proxy_address, capsys):
     handle, cfg, token = _harness(monkeypatch, tmp_path)
+    cfg["machine"]["backend"]["launch"] = "driver"
+    handle.stopped = lambda: None
+    def shutdown():
+        assert "/arm cancellation: rejected" in capsys.readouterr().out
+        handle.calls.append("shutdown")
+    handle.shutdown = shutdown
     cancelled, ended = [], []
-    monkeypatch.setattr(trial, "cancel_motion", lambda sandbox, actions: cancelled.append(sandbox))
+    monkeypatch.setattr(trial, "request_cancellation", lambda sandbox, actions: cancelled.append(sandbox) or {"/arm": "rejected"})
     monkeypatch.setattr(trial, "stop_processes", ended.append)
     rec = trial.run_trial(cfg, tmp_path / "bench.yaml", tmp_path / "runs" / "r1", "suite", 0, 0,
                           lambda ctx: {"operator": "agent", "termination": "stopped"}, 1.0,
-                          token_file=str(token), task="open the drawer", home=tmp_path / "home")
+                          token_file=str(token), task="open the drawer", home=tmp_path / "home",
+                          judge=lambda _: pytest.fail("stop must not wait for a verdict"))
     assert rec["termination"] == "stopped" and rec["anomaly"] is None
+    assert rec["motion_cancellation"] == {"/arm": "rejected"}
     assert len(cancelled) == 1 and ended == []   # the operator already ended the agent
     assert handle.calls[-1] == "shutdown"
 
@@ -53,3 +63,18 @@ def test_ctrl_c_during_bring_up_is_a_stop_not_an_anomaly(monkeypatch, tmp_path, 
                           task="open the drawer", home=tmp_path / "home")
     assert rec["termination"] == "stopped" and rec["anomaly"] is None
     assert rec["success"] is None
+
+
+@pytest.mark.parametrize("reason", ["wall_clock_cap", "launcher_failed", "max_turns", "quota_limit"])
+def test_forced_exit_stops_producers_without_judgment_and_leaves_external_goals_alone(
+        monkeypatch, tmp_path, proxy_address, reason):
+    _, cfg, token = _harness(monkeypatch, tmp_path)
+    events = []
+    monkeypatch.setattr(trial, "request_cancellation", lambda *args: events.append("cancel all"))
+    monkeypatch.setattr(trial, "stop_processes", lambda name: events.append("stop"))
+    rec = trial.run_trial(cfg, tmp_path / "robot.yaml", tmp_path / "runs/r1", "suite", 0, 0,
+                          lambda ctx: {"operator": "agent", "termination": reason}, 1.0,
+                          token_file=str(token), task="inspect", home=tmp_path / "home",
+                          judge=lambda words: events.append("judge"))
+    assert rec["termination"] == reason
+    assert events == ["stop"]

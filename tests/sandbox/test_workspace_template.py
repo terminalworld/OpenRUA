@@ -19,7 +19,8 @@ from openrua.sandbox import workspace
 # The approach, grasp, verify guide heading uses commas instead of dash punctuation.
 # Gripper commands report action failures through their exit status.
 # Camera tools subscribe with the ROS sensor data profile.
-PINNED = "44cc0015d07e3014b8746689d3c32cd99a9b189230d248438c7068849c5b0bd1"
+# Direct motion uses per-arm bounds and requires measured arrival.
+PINNED = "a553b2616e97a43c3cff617d6e9a393b921cf18da81008c4331c20ee8c512907"
 
 
 def test_workspace_template_hash_is_unchanged():

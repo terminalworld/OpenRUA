@@ -3,16 +3,17 @@
 As a coding agent's own non-interactive command runs it without its
 terminal, this works in the current project: the robot comes up (simulated or real),
 the agent gets the task and works until it is done or a budget ends, the
-robot powers off, and records land under ``.openrua/runs/<run id>/``
+run releases its resources, and records land under ``.openrua/runs/<run id>/``
 (transcript, result, provenance; ``openrua demo`` renders a simulated
 one; a real robot's cameras are recorded too, unless --no-record).
 While the agent works, what it says and each command it runs show
-as they happen; Ctrl-C stops it and powers the robot off. A benchmark
-scene supplies a default task and judges success; an explicit sentence is
+as they happen. Ctrl-C stops the task and requests cancellation on motion
+ports of drivers started by the run. External services keep running.
+A benchmark scene supplies a default task and judges success. An explicit sentence is
 the agent's task, without changing the scene's success predicate. A real
-robot's task is the sentence given, and at the end you are asked whether
-it was done (your answer is the result; the agent's last words are kept
-beside it). Like ``openrua bench``, which runs every task and seed of a
+robot's task is the sentence given. When the agent finishes normally,
+you can record a verdict alongside its last words. Interrupted runs skip
+this prompt. Like ``openrua bench``, which runs every task and seed of a
 benchmark this way, the agent may reach only its model service unless
 the limit flags say otherwise.
 """

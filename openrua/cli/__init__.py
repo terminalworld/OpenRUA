@@ -11,7 +11,7 @@
     openrua up                             a live robot (real or simulated) with
                                            a sandbox terminal on its ROS 2 graph
     openrua agent                          open a coding agent on that terminal
-    openrua down                           power everything off
+    openrua down                           release session resources
     openrua bench --config libero_pro ...  run a benchmark
     openrua demo <trial>                   a video of a recorded trial
     openrua probe --host                   draft a profile from a live graph

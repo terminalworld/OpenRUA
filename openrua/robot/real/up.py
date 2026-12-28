@@ -93,12 +93,16 @@ class RealHandle(Handle):
         return None if code is None else f"the launch command exited with {code}"
 
 
-def launch_argv(name: str, launch: str, image: str | None, ros_domain: int = 0) -> list[str]:
+def launch_argv(name: str, launch: str, image: str | None, ros_domain: int = 0,
+                run_label: str | None = None) -> list[str]:
     """The process that runs the launch command: on the host, or inside
     ``image`` on the host network so the driver's ROS release need not
     match the sandbox's."""
+    if "{run_label}" in launch:
+        launch = launch.replace("{run_label}", run_label or f"openrua.session={name}")
     if image:
-        return ["docker", "run", "--rm", "--network", "host",
+        label = ["--label", run_label] if run_label else []
+        return ["docker", "run", *label, "--rm", "--network", "host",
                 "--name", container_name(name), "--env", f"ROS_DOMAIN_ID={ros_domain}",
                 image, "bash", "-lc", launch]
     return ["bash", "-lc", launch]
@@ -123,17 +127,18 @@ def failed_checks(checks: list[dict], cwd: str | None = None,
 def up(name: str, launch: str | None, log_path: Path | None = None,
        probe_argv: list[str] | None = None, image: str | None = None,
        ros_domain: int = 0, cwd: str | None = None,
-       stop_timeout_s: float = 30.0) -> RealHandle:
+       stop_timeout_s: float = 30.0, run_label: str | None = None) -> RealHandle:
     """Start ``launch`` if given (on the host in ``cwd``, or in ``image``),
     its output streaming into ``log_path``; return the handle.
     ``probe_argv`` is what ``wait_ready`` polls; ``stop_timeout_s`` is how
     long shutdown waits after each signal."""
     proc = None
     if launch:
+        argv = launch_argv(name, launch, image, ros_domain, run_label)
         if image:
             subprocess.run(["docker", "rm", "-f", container_name(name)], capture_output=True)
         proc = subprocess.Popen(
-            launch_argv(name, launch, image, ros_domain), stdin=subprocess.DEVNULL,
+            argv, stdin=subprocess.DEVNULL,
             env={**os.environ, "ROS_DOMAIN_ID": str(ros_domain)},
             stdout=(open(log_path, "w") if log_path else subprocess.DEVNULL),
             stderr=subprocess.STDOUT, start_new_session=True,

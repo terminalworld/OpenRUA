@@ -246,6 +246,7 @@ def write_machine_manifest(cfg: dict, out: Path) -> None:
              "type": "control_msgs/action/FollowJointTrajectory",
              "joints": arm.get("joints", []),
              "limits_rad": arm.get("limits_rad", []), **tag,
+             **({"single_point": arm["single_point"]} if arm.get("single_point") else {}),
              # Each arm's own frames; one arm's are the machine's frames.
              **({"base_frame": arm.get("base_frame"), "hand_frame": arm.get("hand_frame")}
                 if tag else {})},

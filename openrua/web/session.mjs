@@ -139,8 +139,8 @@ export function notice(record) {
   if (record?.kind === 'session_reopened') return data.note ?? 'The robot connection has restarted. Check the scene before continuing. Earlier instructions will not run again automatically.';
   if (record?.kind === 'motion_canceled') {
     const {canceled = [], failed = []} = data;
-    return [canceled.length ? `Motion canceled: ${canceled.join(', ')}` : '',
-      failed.length ? `No answer from ${failed.join(', ')}: use the emergency stop if it still moves` : '']
+    return [canceled.length ? `Cancellation acknowledged: ${canceled.join(', ')}` : '',
+      failed.length ? `Cancellation unconfirmed for ${failed.join(', ')}: use the emergency stop if it still moves` : '']
       .filter(Boolean).join('\n') || null;
   }
   if (record?.kind === 'handed_over') return 'Updating the environment used by this session. This conversation stays open.'

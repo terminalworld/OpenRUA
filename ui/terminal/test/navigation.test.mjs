@@ -134,7 +134,7 @@ test('restoring settings stays quiet while a recorded motion-cancellation failur
   assert.deepEqual(messages, []);
   chat.transcript.event({kind: 'motion_canceled', data: {canceled: [], failed: ['/arm/move']}}, {replay: true});
   assert.equal(messages.length, 1);
-  assert.match(messages[0], /No answer from \/arm\/move/);
+  assert.match(messages[0], /Cancellation unconfirmed for \/arm\/move/);
 });
 
 test('an active response keeps one model field when native metadata resolves an alias', async t => {

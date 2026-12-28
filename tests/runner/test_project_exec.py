@@ -35,6 +35,7 @@ def apparatus(monkeypatch, tmp_path):
         prompts.append(kw['prompt'])
         return {'prompt_sha256': hashlib.sha256(kw['prompt'].encode()).hexdigest(),
                 'workspace_template_sha256': kw['template_hash']}
+    monkeypatch.setattr(trial.recovery, '_engine', lambda: 'test-engine')
     monkeypatch.setattr(trial, 'bring_up', bring_up)
     monkeypatch.setattr(trial, 'run_preflight', preflight)
     monkeypatch.setattr(main, 'not_ready', lambda backend: [])

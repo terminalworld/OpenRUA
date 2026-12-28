@@ -1,17 +1,22 @@
-"""``openrua down``: power a robot and its terminal off from outside."""
+"""``openrua down``: release owned session or run resources."""
 
 from __future__ import annotations
 
 from openrua import robot
 from openrua.config import paths
 from openrua.sessions.client import Client
-from openrua.errors import UnavailableError
+from openrua.errors import UnavailableError, UsageError
 from openrua.cli import state
 from openrua.cli.state import DEFAULT_NAME
 from openrua.sandbox.down import down as sandbox_down
 
 
 def run(args) -> int:
+    if getattr(args, "run", None) is not None:
+        from openrua.cli.commands.ps import show_run
+        return show_run(args, stop=True)
+    if getattr(args, "json", False):
+        raise UsageError("Use --json with --run DIR.")
     directory = paths.sandbox_dir(args.name, args.home)
     endpoint = directory / "endpoint.json"
     if not endpoint.exists():
@@ -42,6 +47,10 @@ def run(args) -> int:
 
 
 def add_parser(sub) -> None:
-    p = sub.add_parser("down", help="power a robot and its terminal off, retaining session files")
-    p.add_argument("--name", default=DEFAULT_NAME, help=f"the robot's handle (default: {DEFAULT_NAME})")
+    p = sub.add_parser("down", help="stop owned resources and keep project files")
+    from openrua.cli.output import add_json
+    add_json(p)
+    target = p.add_mutually_exclusive_group()
+    target.add_argument("--run", metavar="DIR", help="release a real exec run's resources after its runner exits")
+    target.add_argument("--name", default=DEFAULT_NAME, help=f"the robot's handle (default: {DEFAULT_NAME})")
     p.set_defaults(fn=run)

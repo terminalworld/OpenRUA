@@ -99,7 +99,7 @@ start or reconnect (without a subcommand):
 | `serve` | own a robot and shared native conversation for local clients |
 | `session` | inspect, queue messages, pause/resume or end a shared session |
 | `agent` | your coding agent's own terminal, on a robot |
-| `down` | power a robot and its terminal off, retaining session files |
+| `down` | stop owned resources and keep project files |
 | `bench` | run a benchmark: one trial per task and seed |
 | `ps` | list the attempts running under a runs root (--all: stale claims too) |
 | `demo` | export camera videos or a terminal and camera demo from a recorded trial |
@@ -313,18 +313,19 @@ usage: openrua exec [-h] [--robot ROBOT] [-C WORKSPACE] [--trust-workspace]
 ``openrua exec``: the agent does one task on its own, and the run is recorded.
 As a coding agent's own non-interactive command runs it without its terminal,
 this works in the current project: the robot comes up (simulated or real), the
-agent gets the task and works until it is done or a budget ends, the robot
-powers off, and records land under ``.openrua/runs/<run id>/`` (transcript,
-result, provenance; ``openrua demo`` renders a simulated one; a real robot's
-cameras are recorded too, unless --no-record). While the agent works, what it
-says and each command it runs show as they happen; Ctrl-C stops it and powers
-the robot off. A benchmark scene supplies a default task and judges success;
-an explicit sentence is the agent's task, without changing the scene's success
-predicate. A real robot's task is the sentence given, and at the end you are
-asked whether it was done (your answer is the result; the agent's last words
-are kept beside it). Like ``openrua bench``, which runs every task and seed of
-a benchmark this way, the agent may reach only its model service unless the
-limit flags say otherwise.
+agent gets the task and works until it is done or a budget ends, the run
+releases its resources, and records land under ``.openrua/runs/<run id>/``
+(transcript, result, provenance; ``openrua demo`` renders a simulated one; a
+real robot's cameras are recorded too, unless --no-record). While the agent
+works, what it says and each command it runs show as they happen. Ctrl-C stops
+the task and requests cancellation on motion ports of drivers started by the
+run. External services keep running. A benchmark scene supplies a default task
+and judges success. An explicit sentence is the agent's task, without changing
+the scene's success predicate. A real robot's task is the sentence given. When
+the agent finishes normally, you can record a verdict alongside its last
+words. Interrupted runs skip this prompt. Like ``openrua bench``, which runs
+every task and seed of a benchmark this way, the agent may reach only its
+model service unless the limit flags say otherwise.
 
 positional arguments:
   task_or_robot         task sentence, or a robot name/file followed by its
@@ -403,9 +404,9 @@ usage: openrua up [-h] [--sim SIM] [--bench BENCH] [--task-suite TASK_SUITE]
                   [robot]
 
 Bring a robot up (simulated: boot its container; real: join its graph) with a
-sandbox terminal on it, then stay in the foreground; Ctrl-C powers it off.
-Open a second terminal for `openrua agent`, the coding agent's own terminal on
-it.
+sandbox terminal on it, then stay in the foreground; Ctrl-C releases owned
+resources. Open a second terminal for `openrua agent`, the coding agent's own
+terminal on it.
 
 positional arguments:
   robot                 robot: a type or your robot's file (openrua robots),
@@ -804,10 +805,12 @@ options:
 ## openrua down
 
 ```
-usage: openrua down [-h] [--name NAME]
+usage: openrua down [-h] [--json] [--run DIR | --name NAME]
 
 options:
   -h, --help   show this help message and exit
+  --json       machine-readable output
+  --run DIR    release a real exec run's resources after its runner exits
   --name NAME  the robot's handle (default: openrua)
 ```
 
@@ -917,7 +920,7 @@ options:
 ## openrua ps
 
 ```
-usage: openrua ps [-h] [--all] [--runs-root RUNS_ROOT] [--json]
+usage: openrua ps [-h] [--run DIR] [--all] [--runs-root RUNS_ROOT] [--json]
 
 Every trial directory that carries an attempt's claim: the process, when it
 started, whether it is still working (process alive, or its containers
@@ -928,6 +931,7 @@ next run.
 
 options:
   -h, --help            show this help message and exit
+  --run DIR             inspect a real exec run by its recorded directory
   --all, -a             also list stale claims (crashed attempts, and claims
                         archived under attempts/)
   --runs-root RUNS_ROOT
