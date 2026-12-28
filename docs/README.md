@@ -20,6 +20,7 @@ For hardware, use [connect a real robot](connect.md).
 | [docs/terminal.md](terminal.md) | TUI shortcuts, expandable panels, and current limitations |
 | [docs/sessions.md](sessions.md) | shared-session operations, API, architecture and validation scope |
 | [docs/projects.md](projects.md) | persistent project files, workspace trust and project-scoped conversations |
+| [docs/philosophy.md](philosophy.md) | why OpenRUA starts with a workspace and how your project grows across conversations |
 | [docs/connect.md](connect.md) | connecting a real robot with your coding agent, and what each step checks |
 | [docs/your-own-robot.md](your-own-robot.md) | describing your robot in one profile |
 | [examples/real-robot.md](../examples/real-robot.md) | the same flow on a real ROS&nbsp;2 arm |

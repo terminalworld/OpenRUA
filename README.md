@@ -134,7 +134,8 @@ See [connect a real robot](docs/connect.md) for the walkthrough.
 
 The agent decides when to observe, what program to write and how to check the
 result. It works through the robot's native interfaces. See
-[how the pieces fit together](docs/architecture.md).
+[how the pieces fit together](docs/architecture.md) and
+[why we chose a coding project](docs/philosophy.md).
 
 ## <img src="docs/media/fluent/laptop.svg" width="30" height="24" alt="">Supported agents
 
