@@ -44,7 +44,8 @@ uses execution feedback to continue the task.
 ## <img src="docs/media/fluent/sparkles.svg" width="30" height="24" alt="">News
 
 - **2026-12-17:** 🎉 **Our paper, *OpenRUA: Robot-Use Agents Are Zero-Shot Visuomotor Policies*, has been accepted to ICLR 2027!**
-  ([arXiv:2610.02459](https://arxiv.org/abs/2610.02459))
+  ([arXiv:2610.02459](https://arxiv.org/abs/2610.02459),
+  [real-robot trials](https://anon-openrua.github.io/))
 - **2026-11-30:** **The OpenRUA website is live at [openrua.sh](https://openrua.sh)**,
   featuring the launch film, an interactive ROS&nbsp;2 studio, and a selector
   for supported agents, robots, simulators and benchmarks.
@@ -162,12 +163,12 @@ Robot setup, programs and observations belong to your coding project.
 | AgileX Cobot Magic, two ARX X5 arms (`aloha-agilex`) | RoboTwin |
 | **Any ROS 2 robot** | Bring your own ROS 2 drivers via [`openrua connect`](docs/connect.md) or [`openrua probe`](docs/your-own-robot.md) |
 
-Because OpenRUA talks only to standard ROS 2 interfaces (`FollowJointTrajectory`,
-`GripperCommand`, `Twist`, RGB-D topics, and TF) rather than vendor-specific SDKs,
-any robot with a ROS 2 stack (arms such as UR, xArm, AgileX Piper, or SO-101,
-as well as mobile bases, quadrupeds, and humanoids) can be onboarded with
-`openrua connect` or `openrua probe`. Running OpenRUA on another robot?
-Tested robot configs and demos are welcome via
+OpenRUA builds directly on standard ROS 2 interfaces (`FollowJointTrajectory`,
+`GripperCommand`, `Twist`, RGB-D topics, and TF) rather than vendor-specific
+SDKs, so any robot with a ROS 2 stack (arms such as UR, xArm, AgileX Piper,
+or SO-101, as well as mobile bases, quadrupeds, and humanoids) can be
+onboarded with `openrua connect` or `openrua probe`. Running OpenRUA on
+another robot? Tested robot configs and demos are welcome via
 [GitHub Issues](https://github.com/terminalworld/OpenRUA/issues) or PRs.
 
 ## <img src="docs/media/fluent/joystick.svg" width="30" height="24" alt="">Simulation
