@@ -150,16 +150,25 @@ explain authentication and feature limits. You can also
 
 ## <img src="docs/media/fluent/robot.svg" width="30" height="24" alt="">Supported robots
 
-Start with a bundled simulation robot or connect your own ROS 2 hardware.
+Start with a bundled simulation robot or connect any ROS 2 hardware.
 Robot setup, programs and observations belong to your coding project.
 
 | Robot | Environment |
 |---|---|
-| Franka Emika Panda (`panda`) | robosuite, ManiSkill, CALVIN, VLABench |
+| Franka Emika Panda (`panda`) | Real hardware; robosuite, ManiSkill, CALVIN, VLABench |
+| OpenArm (bimanual) | Real hardware via `openrua connect` |
 | Panda on an Omron mobile base (`panda-omron`) | robosuite through RoboCasa and RoboCasa365 |
 | Trossen WidowX 250S (`widowx`) | ManiSkill through SimplerEnv |
 | AgileX Cobot Magic, two ARX X5 arms (`aloha-agilex`) | RoboTwin |
-| **Your ROS 2 robot** | Your ROS 2 drivers; [connect](docs/connect.md) or [describe it yourself](docs/your-own-robot.md) |
+| **Any ROS 2 robot** | Bring your own ROS 2 drivers via [`openrua connect`](docs/connect.md) or [`openrua probe`](docs/your-own-robot.md) |
+
+Because OpenRUA talks only to standard ROS 2 interfaces (`FollowJointTrajectory`,
+`GripperCommand`, `Twist`, RGB-D topics, and TF) rather than vendor-specific SDKs,
+any robot with a ROS 2 stack (arms such as UR, xArm, AgileX Piper, or SO-101,
+as well as mobile bases, quadrupeds, and humanoids) can be onboarded with
+`openrua connect` or `openrua probe`. Running OpenRUA on another robot?
+Tested robot configs and demos are welcome via
+[GitHub Issues](https://github.com/terminalworld/OpenRUA/issues) or PRs.
 
 ## <img src="docs/media/fluent/joystick.svg" width="30" height="24" alt="">Simulation
 
