@@ -5,7 +5,9 @@ stopped (Ctrl-C during ``openrua exec`` or ``bench``)."""
 
 from __future__ import annotations
 
+import json
 import subprocess
+from pathlib import Path
 
 
 def motion_actions(machine: dict) -> list[str]:
@@ -23,20 +25,26 @@ def motion_actions(machine: dict) -> list[str]:
     return names
 
 
+def request_cancellation(sandbox: str, actions: list[str], timeout_s: float = 10) -> dict[str, str]:
+    """Ask in parallel from one ROS node. A lost response leaves the outcome unknown."""
+    if not actions:
+        return {}
+    unknown = dict.fromkeys(actions, "unknown")
+    script = Path(__file__).with_name("cancel_goals.py").read_text()
+    try:
+        result = subprocess.run(
+            ["docker", "exec", "-i", sandbox, "bash", "-c", 'exec python3 -I - "$@"',
+             "cancel", str(timeout_s), *actions], input=script, text=True,
+            capture_output=True, timeout=timeout_s + 5)
+        if result.returncode == 0:
+            replies = json.loads(result.stdout.splitlines()[-1])
+            return {a: replies.get(a, "unknown") for a in actions}
+    except (OSError, subprocess.TimeoutExpired, ValueError, IndexError, AttributeError):
+        pass
+    return unknown
+
+
 def cancel_motion(sandbox: str, actions: list[str], timeout_s: float = 10) -> dict[str, bool]:
-    """Ask each action server, from the sandbox and all at once, to cancel
-    every goal it holds (CancelGoal with a zero goal ID and stamp means
-    all of them). A controller that cancels holds where it is."""
-    calls = {action: subprocess.Popen(
-        ["docker", "exec", sandbox, "bash", "-c",
-         f"timeout {timeout_s:g} ros2 service call {action}/_action/cancel_goal "
-         "action_msgs/srv/CancelGoal '{}'"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for action in actions}
-    outcome = {}
-    for action, call in calls.items():
-        try:
-            outcome[action] = call.wait(timeout=timeout_s + 5) == 0
-        except subprocess.TimeoutExpired:
-            call.kill()
-            outcome[action] = False
-    return outcome
+    """The existing session interface reports which servers answered successfully."""
+    return {a: status in ("accepted", "canceled", "no matching goals")
+            for a, status in request_cancellation(sandbox, actions, timeout_s).items()}

@@ -13,6 +13,10 @@ from openrua.sandbox import workspace
 TOOLS = Path(workspace.__file__).parent / 'workspace/tools/action'
 
 
+BOUNDS = dict(interpolates=True, max_delta_rad=1., max_mean_speed_rad_s=.5, goal_tolerance_rad=.02)
+ARM = dict(joints=['a', 'b'], port='/trajectory', limits_rad=[[-2, 2], [-1, 1]], single_point=BOUNDS)
+
+
 def tool(name):
     spec = importlib.util.spec_from_file_location(name, TOOLS / (name + '.py'))
     module = importlib.util.module_from_spec(spec)
@@ -42,7 +46,8 @@ def test_ik_rejects_invalid_options_before_ros(options):
     (True, 4, 0, 0), (True, 4, -5, 1),
     (True, 6, 0, 1), (True, 5, 0, 1), (False, None, None, 1),
 ])
-def test_trajectory_exit_reflects_native_result(monkeypatch, capsys, accepted, status, code, expected):
+@pytest.mark.parametrize('actual', [[.1, -.2], [.7716, -.2], None])
+def test_trajectory_exit_reflects_native_result(monkeypatch, capsys, accepted, status, code, expected, actual):
     module = tool('fjt_send')
     calls = []
     outcome = NS(status=status, result=NS(error_code=code, error_string='native diagnostic'))
@@ -60,11 +65,9 @@ def test_trajectory_exit_reflects_native_result(monkeypatch, capsys, accepted, s
         def send_goal_async(self, goal):
             calls.append(goal)
             return NS(result=Handle)
-    def subscribe(_type, topic, callback, _depth):
-        # the arm ended where it was sent
-        callback(NS(name=['a', 'b'], position=[.1, -.2]))
-    node = NS(destroy_node=lambda: calls.append('destroy'), create_subscription=subscribe,
-              get_clock=lambda: NS(now=lambda: NS(nanoseconds=0)))
+    node = NS(destroy_node=lambda: calls.append('destroy'))
+    states = iter([[0., 0.], actual])
+    monkeypatch.setattr(module, 'read_joints', lambda *a, **kw: next(states))
     modules = {
         'rclpy': NS(init=lambda: None, create_node=lambda _: node,
                     spin_until_future_complete=lambda *a, **kw: None,
@@ -80,22 +83,27 @@ def test_trajectory_exit_reflects_native_result(monkeypatch, capsys, accepted, s
     for name, value in modules.items():
         monkeypatch.setitem(sys.modules, name, value)
     monkeypatch.setattr(sys, 'argv', ['fjt_send.py', '0.1,-0.2', '2'])
-    monkeypatch.setattr(module, 'manifest_entry', lambda arm: {'joints': ['a', 'b'], 'port': '/trajectory'})
-    assert module.main() == expected
+    monkeypatch.setattr(module, 'manifest_entry', lambda arm: ARM)
+    assert module.main() == (expected or int(actual != [.1, -.2]))
     assert calls[0].trajectory.joint_names == ['a', 'b']
     assert calls[0].trajectory.points[0].positions == [.1, -.2]
     assert calls[-2:] == ['destroy', 'shutdown']
     output = capsys.readouterr()
-    if accepted:   # it reads where the arm ended up, whatever the result said
-        assert 'largest gap to target: 0.0000 rad' in output.out
+    if accepted and actual:
+        gap = '0.0000' if actual[0] == .1 else '0.6716'
+        assert f'largest gap to target: {gap} rad' in output.out
+    elif accepted:
+        assert 'arrival unknown' in output.err
     if not accepted:
         assert 'rejected' in output.err
     elif expected:
         assert 'native diagnostic' in output.err
-    else:
+    elif actual == [.1, -.2]:
         assert not output.err
+    elif actual:
+        assert 'target not reached' in output.err
     if accepted:   # the goal's fate leads: a canceled goal is not "done"
-        assert output.out.startswith({4: 'done', 5: 'canceled', 6: 'aborted'}[status])
+        assert {4: 'controller succeeded', 5: 'canceled', 6: 'aborted'}[status] in output.out
 
 
 def test_a_position_list_may_start_with_a_negative_number():
@@ -140,8 +148,11 @@ def test_ik_requests_the_manifest_hand_link(monkeypatch, point, expected_z):
     monkeypatch.setitem(sys.modules, 'moveit_msgs.srv', NS(GetPositionIK=NS(Request=request)))
     monkeypatch.setitem(sys.modules, 'sensor_msgs.msg', NS(JointState=lambda: NS(name=[], position=[])))
     monkeypatch.setattr(module, 'manifest', lambda: manifest)
-    import subprocess
-    monkeypatch.setattr(subprocess, 'run', lambda *a, **kw: NS(returncode=0))
+    def move(entry, seconds, solve):
+        assert solve(Node(), [.5]) == [.5]
+        assert requests[0].ik_request.robot_state.joint_state.position == [.5]
+        return 0
+    monkeypatch.setitem(sys.modules, 'fjt_send', NS(manifest_entry=lambda arm, m: m['actuators'][0], move=move))
     with pytest.raises(SystemExit) as error:
         module.main(['.1', '.2', '.3', '0', '0', '0', '1', '--at', point])
     assert error.value.code == 0
@@ -173,9 +184,8 @@ def test_ik_at_tcp_refuses_to_guess_the_offset(monkeypatch):
         module.main(['0', '0', '0', '0', '0', '0', '1', '--at', 'tcp'])
 
 
-def test_an_interrupted_trajectory_cancels_its_goal(monkeypatch, capsys):
-    """Like `ros2 action send_goal` on Ctrl-C: the goal is canceled before
-    the tool exits, so the controller does not finish the motion alone."""
+@pytest.mark.parametrize("before_send", [False, True])
+def test_an_interruption_prevents_dispatch_or_requests_cancellation(monkeypatch, capsys, before_send):
     import signal as signals
     module = tool('fjt_send')
     handlers, canceled = {}, []
@@ -192,6 +202,7 @@ def test_an_interrupted_trajectory_cancels_its_goal(monkeypatch, capsys):
         def wait_for_server(self, **kwargs):
             return True
         def send_goal_async(self, goal):
+            assert not before_send
             return NS(result=Handle)
     def spin(*args, **kwargs):
         # the signal arrives while the arm moves
@@ -212,10 +223,19 @@ def test_an_interrupted_trajectory_cancels_its_goal(monkeypatch, capsys):
         monkeypatch.setitem(sys.modules, name, value)
     monkeypatch.setattr(module.signal, 'signal', lambda sig, handler: handlers.__setitem__(sig, handler))
     monkeypatch.setattr(sys, 'argv', ['fjt_send.py', '0.1,-0.2', '2'])
-    monkeypatch.setattr(module, 'manifest_entry', lambda arm: {'joints': ['a', 'b'], 'port': '/trajectory'})
+    monkeypatch.setattr(module, 'manifest_entry', lambda arm: ARM)
+    monkeypatch.setattr(module, 'read_joints', lambda *a, **kw: [0., 0.])
+    if before_send:
+        def output(message, **kwargs):
+            if message == "sending trajectory":
+                handlers[signals.SIGTERM](signals.SIGTERM, None)
+        monkeypatch.setattr(module, "print", output, raising=False)
+        assert module.main() == 128 + signals.SIGTERM
+        assert not canceled
+        return
     assert module.main() == 128 + signals.SIGINT
     assert canceled == [True]
-    assert 'trajectory goal canceled' in capsys.readouterr().err
+    assert 'cancellation accepted, motion unconfirmed' in capsys.readouterr().err
 
 
 @pytest.mark.parametrize('status,expected', [(4, 0), (5, 1), (6, 1), (None, 1)])
@@ -251,3 +271,55 @@ def test_gripper_exit_reflects_action_status_even_when_stalled(monkeypatch, tmp_
     else:
         assert f'position=0.0120 m reached_goal=False stalled=True (status {status})' in output.out
         assert bool(output.err) == bool(expected)
+
+
+@pytest.mark.parametrize('point,seconds', [([1.8038, 0.], 10), ([.8, 0.], 1),
+                                           ([0., 1.1], 5), ([float('nan'), 0.], 1)])
+def test_direct_move_rejects_joint_jump_speed_travel_or_bad_number(point, seconds):
+    module = tool('fjt_send')
+    with pytest.raises(SystemExit, match='no motion sent'):
+        module.check_target(ARM, [0., .5], point, seconds)
+    module.check_target(ARM, [0., .5], [.9, -.4], 2)
+
+
+@pytest.mark.parametrize('bounds', [None, {**BOUNDS, 'interpolates': False}])
+def test_unverified_or_step_controller_never_receives_an_endpoint(bounds):
+    with pytest.raises(SystemExit, match='single_point'):
+        tool('fjt_send').move({**ARM, 'single_point': bounds}, 5, [0., -.7])
+
+
+def test_joint_sample_rejects_stale_partial_and_invalid_data(monkeypatch):
+    module = tool('fjt_send')
+    def state(sec, names, positions):
+        return NS(header=NS(stamp=NS(sec=sec, nanosec=0)), name=names, position=positions)
+    samples = iter([state(2, ['a','b'], [5., 5.]), state(3, ['a'], [.1]),
+                    state(3, ['b'], [.2]), state(3, ['a','b'], [0., float('nan')]),
+                    state(3, ['b','a'], [.4, .3])])
+    callbacks = []
+    node = NS(get_clock=lambda: NS(now=lambda: NS(nanoseconds=3_000_000_000)),
+              create_subscription=lambda t, n, cb, q: callbacks.append(cb),
+              destroy_subscription=lambda sub: callbacks.clear())
+    monkeypatch.setitem(sys.modules, 'rclpy', NS(spin_once=lambda *a, **kw: callbacks[0](next(samples))))
+    monkeypatch.setitem(sys.modules, 'rclpy.qos', NS(qos_profile_sensor_data=object()))
+    monkeypatch.setitem(sys.modules, 'sensor_msgs.msg', NS(JointState=object))
+    assert module.read_joints(node, ['a','b'], hardware=True) == [.3, .4]
+    assert module.read_joints(node, ['a','b'], hardware=True, timeout=0) is None
+
+
+def test_project_direct_move_settings_survive_normalization_and_manifest(tmp_path):
+    from openrua.config.loader import normalize_arms
+    from openrua.config.schema import Arm
+    import yaml
+    arm = Arm(joints=ARM['joints'], limits_rad=ARM['limits_rad'], single_point=BOUNDS)
+    cfg = normalize_arms({'machine': {'arm': arm.model_dump(), 'ports': {'trajectory': '/arm'},
+                                      'backend': {'kind': 'real'}, 'cameras': {'list': []}}})
+    workspace.write_machine_manifest(cfg, tmp_path / 'machine.yaml')
+    m = yaml.safe_load((tmp_path / 'machine.yaml').read_text())
+    assert tool('fjt_send').manifest_entry(None, m)['single_point'] == BOUNDS
+
+
+@pytest.mark.parametrize('value', [True, 0, -1, float('nan'), float('inf')])
+def test_single_point_limits_require_positive_finite_numbers(value):
+    from openrua.config.schema import SinglePoint
+    with pytest.raises(ValueError):
+        SinglePoint(**{**BOUNDS, 'max_delta_rad': value})

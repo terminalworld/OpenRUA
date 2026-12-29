@@ -342,10 +342,10 @@ def write_config(trial_dir: Path, cfg: dict) -> Path:
 
 def write_result(trial_dir: Path, record: dict) -> None:
     """Replace a result only after the complete new record is durable."""
-    _write_json(trial_dir / 'result.json', record)
+    write_json(trial_dir / 'result.json', record)
 
 
-def _write_json(path: Path, record: dict, *, replace: bool = True) -> None:
+def write_json(path: Path, record: dict, *, replace: bool = True) -> None:
     """Publish a complete, durable record, optionally only if absent."""
     data = json.dumps(record, indent=2) + "\n"
     fd, temporary = tempfile.mkstemp(prefix=f'.{path.stem}-', dir=path.parent)
@@ -410,14 +410,14 @@ def session_provenance(robot_file: Path | None, cfg: dict, code_root: Path,
 
 
 def write_trial_provenance(trial_dir: Path, prov: dict) -> None:
-    _write_json(trial_dir / 'provenance.json', prov)
+    write_json(trial_dir / 'provenance.json', prov)
 
 
 def write_run_config(run_dir: Path, prov: dict) -> None:
     """Run-level config.json is write-once (concurrent single-trial
     runners must not rewrite each other's copy); the per-execution record
     is each trial's provenance.json."""
-    _write_json(run_dir / 'config.json', prov, replace=False)
+    write_json(run_dir / 'config.json', prov, replace=False)
 
 
 def write_run_summary(run_dir: Path) -> Path | None:

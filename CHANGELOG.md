@@ -9,6 +9,18 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- Require measured joint arrival for `fjt_send.py` and `ik_move.py`.
+  **Hardware upgrade**: verify the selected arm's [single point settings](docs/your-own-robot.md#direct-joint-moves)
+  and reconnect, or use the project's motion program. Without verified
+  settings these two tools decline direct moves on real robots.
+- Inspect and release a crashed real `exec` run with `ps --run DIR` and
+  `down --run DIR`. New runs record ownership on the host. For multi-container
+  launchers, pass the [run label](docs/your-own-robot.md#bringing-it-up) to
+  owned containers. Existing drivers without labels need separate checks.
+- Report motion cancellation responses separately from physical motion.
+  Interrupted hardware runs skip the verdict prompt and proceed to cleanup.
+  Tests cover simulated controller responses and local process loss with
+  a simulated Docker inventory. Hardware validation remains outstanding.
 - [Why a coding project?](docs/philosophy.md) explains Vibe Roboting and
   Workspace as Harness through a camera project you can try in two conversations.
 

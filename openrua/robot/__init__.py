@@ -40,7 +40,7 @@ def up(backend: dict, *, name: str, config_path: str, task_suite: str,
        peers_xml: str | None = None, moveit_log: str | None = None,
        probe_argv: list[str] | None = None, record: str | None = None,
        record_cameras: tuple[str, ...] = (), record_every: int = 1,
-       record_size: str | None = None) -> Handle:
+       record_size: str | None = None, run_label: str | None = None) -> Handle:
     """Bring the robot up and return its handle (not yet waited for).
 
     ``probe_argv`` is the real backend's (a command that succeeds once
@@ -63,7 +63,7 @@ def up(backend: dict, *, name: str, config_path: str, task_suite: str,
     if kind == "real":
         return real_up(name=name, launch=backend.get("launch"), log_path=log_path,
                        probe_argv=probe_argv, image=backend.get("image"), ros_domain=ros_domain,
-                       cwd=backend.get("cwd"), stop_timeout_s=backend.get("stop_timeout_s", 30.0))
+                       cwd=backend.get("cwd"), run_label=run_label, stop_timeout_s=backend.get("stop_timeout_s", 30.0))
     raise ConfigError(f"machine.backend.kind must be one of {KINDS}, got {kind!r}")
 
 

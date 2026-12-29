@@ -49,7 +49,7 @@ class Session(LiveRobot):
      openrua agent --name {self.name}            # your coding agent, on the robot
      docker exec -it -u robot -w /workspace {self.sandbox} bash   # or you
 
-     Ctrl-C here powers the robot off and keeps the workspace."""
+     Ctrl-C releases this session's resources and keeps the workspace."""
 
 
 def notice_update(args) -> None:
@@ -170,7 +170,7 @@ def add_parser(sub) -> None:
     p = sub.add_parser("up", help="bring a robot up with a sandbox terminal on it",
                        description="Bring a robot up (simulated: boot its container; "
                        "real: join its graph) with a sandbox terminal on it, then stay "
-                       "in the foreground; Ctrl-C powers it off. Open a second terminal "
+                       "in the foreground; Ctrl-C releases owned resources. Open a second terminal "
                        "for `openrua agent`, the coding agent's own terminal on it.")
     p.add_argument("robot", nargs="?", default=None,
                    help="robot: a type or your robot's file (openrua robots), by name "

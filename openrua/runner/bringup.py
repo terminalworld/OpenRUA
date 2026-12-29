@@ -290,8 +290,8 @@ def bring_up(cfg: dict, dest: Path, sim_name: str, sandbox_name: str,
              home: Path | None = None,
              record_cameras: tuple[str, ...] | None = None,
              record_every: int = 1, record_size: str | None = None,
-             workspace: Path | None = None, seed_workspace: bool = True
-             ) -> tuple[Path, robot.Handle, int]:
+             workspace: Path | None = None, seed_workspace: bool = True,
+             recovery=None) -> tuple[Path, robot.Handle, int]:
     """Write the config, start the sandbox, then the robot.
 
     Sandbox first: the robot's ROS_STATIC_PEERS must resolve the
@@ -317,10 +317,12 @@ def bring_up(cfg: dict, dest: Path, sim_name: str, sandbox_name: str,
     """
     resolve_robot_files(cfg, dest, home)
     config_path, domain = prepare_sandbox(cfg, dest, sim_name, sandbox_name, network,
-                                          internet, mounts, ros_domain, workspace, seed_workspace)
+                                          internet, mounts, ros_domain, workspace, seed_workspace,
+                                          extra_args=("--label", recovery.label) if recovery else ())
     try:
         machine = start_robot(cfg, config_path, sim_name, sandbox_name, task_suite, task_id,
-                              network, domain, robot_log, record_cameras, record_every, record_size)
+                              network, domain, robot_log, record_cameras, record_every, record_size,
+                              recovery=recovery)
     except BaseException:
         sandbox_down(sandbox_name)
         raise
@@ -330,8 +332,8 @@ def bring_up(cfg: dict, dest: Path, sim_name: str, sandbox_name: str,
 def prepare_sandbox(cfg: dict, dest: Path, sim_name: str, sandbox_name: str,
                     network: str, internet: str, mounts: tuple[str, ...],
                     ros_domain: int | None,
-                    workspace: Path | None = None, seed_workspace: bool = True
-                    ) -> tuple[Path, int]:
+                    workspace: Path | None = None, seed_workspace: bool = True,
+                    extra_args: tuple[str, ...] = ()) -> tuple[Path, int]:
     """Prepare the agent environment without starting or waiting for a robot."""
     config_path = record.write_config(dest, cfg)
     backend = cfg.get("machine", {}).get("backend", {})
@@ -348,7 +350,7 @@ def prepare_sandbox(cfg: dict, dest: Path, sim_name: str, sandbox_name: str,
             cfg,
             workspace if workspace is not None else dest / "workspace",
             image=backend["sandbox_image"],
-            run_args=tuple(cfg.get("sandbox", {}).get("run_args", [])),
+            run_args=tuple(cfg.get("sandbox", {}).get("run_args", [])) + extra_args,
             ros_domain=domain,
             name=sandbox_name,
             mounts=mounts,
@@ -369,7 +371,7 @@ def start_robot(cfg: dict, config_path: Path, sim_name: str, sandbox_name: str,
                 ros_domain: int, robot_log: Path,
                 record_cameras: tuple[str, ...] | None = None,
                 record_every: int = 1, record_size: str | None = None,
-                wait_ready: bool = True) -> robot.Handle:
+                wait_ready: bool = True, recovery=None) -> robot.Handle:
     """Start a robot against an existing sandbox; leave that sandbox on failure."""
     backend = cfg.get("machine", {}).get("backend", {})
     dest = config_path.parent
@@ -399,7 +401,10 @@ def start_robot(cfg: dict, config_path: Path, sim_name: str, sandbox_name: str,
             record_cameras=record_cameras or (),
             record_every=record_every,
             record_size=record_size,
+            run_label=recovery.label if recovery else None,
         )
+        if recovery:
+            recovery.started(machine.proc)
         if by_address:
             sandbox_peers(sandbox_name, peers_profile([address_on(sim_name, network)]))
         if wait_ready:

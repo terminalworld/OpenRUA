@@ -26,7 +26,7 @@ from openrua.runner.limits import add_limit_options, limit_overrides
 from openrua.runner.live import not_ready_hint, not_ready_message
 from openrua.runner import record
 from openrua.runner.operators import OPERATORS
-from openrua.runner.trial import REAL_RECORD_FPS, run_trial
+from openrua.runner.trial import REAL_RECORD_FPS, run_trial, say as _say
 from openrua.sandbox import project, workspace
 
 # Benchmark data lands under the caller's working directory by default
@@ -180,13 +180,6 @@ def stops_like_ctrl_c():
     finally:
         for sig, handler in before.items():
             signal.signal(sig, handler)
-
-
-def _say(text: str) -> None:
-    try:
-        print(text, flush=True)
-    except OSError:   # the terminal is gone (a hangup)
-        pass
 
 
 def run_set(cfg: dict, cfg_path: Path, args: argparse.Namespace, home: Path,

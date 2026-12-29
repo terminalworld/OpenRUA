@@ -65,8 +65,20 @@ The TF frames the workspace docs refer to.
 
 | key | type | default | meaning |
 |---|---|---|---|
+| `single_point` | [SinglePoint](#singlepoint) \| null | None | verified settings for fjt_send and ik_move on hardware. Omit when a project planner is required |
 | `joints` | list[str] | **required** | joint names in the order the trajectory port expects them |
 | `limits_rad` | list[list[float]] | **required** | travel per joint as [min, max], radians |
+
+## SinglePoint
+
+Verified bounds for one timed joint endpoint on this arm.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `interpolates` | bool | **required** | the controller interpolates from the current state to one timed position target |
+| `max_delta_rad` | float | **required** | largest permitted joint change in one direct move, radians |
+| `max_mean_speed_rad_s` | float | **required** | largest permitted joint displacement divided by duration |
+| `goal_tolerance_rad` | float | **required** | maximum measured joint error for the tool to confirm arrival |
 
 ## ArmSpec
 
@@ -75,6 +87,7 @@ One arm of a multi-arm machine (machine.arms); single-arm profiles are normalise
 | key | type | default | meaning |
 |---|---|---|---|
 | `label` | str | '' | how the docs name this arm (left, right); empty on a single arm |
+| `single_point` | [SinglePoint](#singlepoint) \| null | None | verified settings for fjt_send and ik_move on hardware. Omit when a project planner is required |
 | `joints` | list[str] | [] | joint names in the order the trajectory port expects them |
 | `limits_rad` | list[list[float]] | [] | travel per joint as [min, max], radians |
 | `gripper` | [Gripper](#gripper) \| null | None | this arm's gripper; null = a tool with no gripper |
@@ -198,7 +211,7 @@ A real robot: its ROS 2 graph is already there or a launch command starts it.
 |---|---|---|---|
 | `kind` | 'real' | **required** | a real robot |
 | `ros_distro` | 'jazzy' \| 'humble' | 'jazzy' | the ROS 2 distro the robot runs; the sandbox image is named after it |
-| `launch` | str \| null | None | command that brings the robot's ROS 2 graph up; null = already running |
+| `launch` | str \| null | None | command that brings the robot's ROS 2 graph up. Use {run_label} for the Docker label of owned containers. Omit launch for external services |
 | `image` | str \| null | None | docker image the launch command runs in, on the host network (a vendor driver pinned to its own ROS release); null = run it on the host |
 | `discovery` | [Discovery](#discovery) | **required** | how the sandbox reaches the graph |
 | `build` | dict[str, str] | {} | images the launch command uses that are built from a directory here: image name -> directory holding its Dockerfile, relative to this file (as docker compose's build:). A missing one is built before a session starts; openrua build driver --robot <this file> rebuilds them |

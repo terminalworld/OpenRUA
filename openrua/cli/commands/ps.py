@@ -3,15 +3,47 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import time
 from pathlib import Path
 
 from openrua.cli.output import add_json
-from openrua.runner import lock
+from openrua.errors import UnavailableError
+from openrua.runner import lock, recovery
 from openrua.runner.main import RUNS_ROOT
 
 
+def show_run(args, *, stop=False):
+    if not args.run.strip():
+        raise UnavailableError("Specify the recorded directory after --run.")
+    directory = Path(args.run).expanduser()
+    try:
+        report = recovery.inspect_run(args.home, directory, stop=stop)
+    except (ValueError, OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
+        raise UnavailableError(f"Could not verify run resources. {exc}") from exc
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        print(f"{directory}: {report['state']}")
+        if report.get("launcher"):
+            print("Driver launcher still running.")
+        for name, state in report.get("containers", {}).items():
+            print(f"{name}: {state}")
+        for problem in report.get("problems", []):
+            print(problem)
+        if report["driver"] == "external":
+            print("External robot services are managed separately.")
+        if report["state"] == "orphaned":
+            print("The runner exited. Check the driver logs for remaining resources." if stop else
+                  "The runner exited. Inspect the robot and use openrua down --run DIR to release resources.")
+        if stop:
+            print("Check physical motion on the robot before starting another task.")
+    return int(report["state"] in ("unconfirmed", "orphaned"))
+
+
 def run(args) -> int:
+    if args.run is not None:
+        return show_run(args)
     root = Path(args.runs_root).expanduser() if args.runs_root else RUNS_ROOT
     rows = lock.holders(root) if root.is_dir() else []
     if not args.all:
@@ -40,6 +72,7 @@ def add_parser(sub) -> None:
         "restarting anything that launches trials; a live attempt is run over if a "
         "second writer starts on its directory. A stale claim is a crashed attempt "
         "and is taken over by the next run.")
+    p.add_argument("--run", metavar="DIR", help="inspect a real exec run by its recorded directory")
     p.add_argument("--all", "-a", action="store_true",
                    help="also list stale claims (crashed attempts, and claims archived under attempts/)")
     p.add_argument("--runs-root", default=None,

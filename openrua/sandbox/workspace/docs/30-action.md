@@ -11,11 +11,19 @@ CLI → rclpy → tool → notes.
 - **Port**: `machine.yaml → actuators[kind=joint_trajectory]` gives the
   action name, the joint names (in order) and their limits.
 - **Tool**: `python3 tools/action/fjt_send.py <p1,...,pN> <seconds> [--arm LABEL]`
-  (prints the result and the largest gap between target and joint state)
+  sends one timed endpoint. Exit zero requires controller success and a
+  fresh joint measurement within the declared tolerance. If the result is
+  uncertain, check current state before trying again.
+- **Hardware**: use the project's verified motion program. Direct endpoints
+  require `single_point` on the selected arm in robot.yaml. A controller
+  with interpolation disabled can hold still until the deadline and then
+  jump to the endpoint. Never enable this tool by guessing settings.
+  Endpoint and mean speed checks cannot establish peak speed, acceleration,
+  clearance or collision freedom.
 - **rclpy**: `ActionClient` (`control_msgs/action/FollowJointTrajectory`)
   sending a trajectory whose points have `positions` (one per joint,
-  manifest order) and `time_from_start`; several points = one smooth
-  pass (see `fjt_send.py` for the skeleton).
+  manifest order) and `time_from_start`. The controller determines how
+  motion between points is generated.
 - **CLI**: possible via `ros2 action send_goal`, but the YAML is
   unwieldy; prefer the tool/rclpy.
 - **Notes**:
@@ -130,7 +138,7 @@ CLI → rclpy → tool → notes.
   anything on it.
 - IK can fail silently (no error, no motion) and non-monotonically
   (nearby poses flip feasibility). Seed requests with the current
-  configuration to keep branch continuity, and verify motion actually
-  happened from `/joint_states`.
+  configuration. The solution can still be far from that seed. Inspect
+  the joint change and plan a path when direct execution is unsuitable.
 - This machine's own planner observations are under `notes.planning`
   in machine.yaml.

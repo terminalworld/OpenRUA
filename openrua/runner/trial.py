@@ -29,11 +29,11 @@ from openrua import agents
 from openrua.config import paths
 from openrua.proxy.up import ensure as ensure_proxy
 from openrua.robot.cameras import CameraTap, camera_topics
-from openrua.runner import lock
+from openrua.runner import lock, recovery
 from openrua.runner import record
 from openrua.runner.bringup import (agent_proxy_url, bring_up, ensure_internal_network,
                                     internet_access, start_episode)
-from openrua.runner.motion import cancel_motion, motion_actions
+from openrua.runner.motion import request_cancellation, motion_actions
 from openrua.runner.preflight import run_preflight
 from openrua.runner.session import last_words
 from openrua.sandbox import project, workspace
@@ -192,17 +192,21 @@ def record_cameras_of(cfg: dict, sandbox: str, frames: Path, names: tuple[str, .
     return tap
 
 
+def say(text: str) -> None:
+    try:
+        print(text, flush=True)
+    except OSError:   # the terminal is gone (a hangup)
+        pass
+
+
 @contextmanager
 def held_interrupts():
-    """While a robot is being stopped and powered off, a further Ctrl-C,
+    """While a run is being stopped, a further Ctrl-C,
     hangup or terminate is noted, not obeyed: stopping half way would
     leave it running. (Signals belong to the main thread; elsewhere this
     holds nothing.)"""
     def note(*_):
-        try:
-            print("[trial] stopping the robot; it powers off in a moment", flush=True)
-        except OSError:   # the terminal is gone (a hangup)
-            pass
+        say("[trial] Waiting for the run to release its resources.")
     held = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
     main = threading.current_thread() is threading.main_thread()
     before = {sig: signal.signal(sig, note) for sig in held} if main else {}
@@ -213,15 +217,19 @@ def held_interrupts():
             signal.signal(sig, handler)
 
 
-def halt(cfg: dict, sandbox_name: str, agent_stopped: bool) -> None:
-    """A person stopped the run: end the agent and everything it started
-    (its motion tools cancel their goals on TERM), then, on a real robot,
-    ask every motion action to cancel what is left, so the arm holds
-    where it is. A simulated robot is judged as it stands."""
-    if not agent_stopped:
-        stop_processes(sandbox_name)
-    if cfg.get("machine", {}).get("backend", {}).get("kind") == "real":
-        cancel_motion(sandbox_name, motion_actions(cfg.get("machine", {})))
+def halt(rec: dict, cfg: dict, sandbox_name: str, agent_stopped: bool, machine) -> None:
+    """End command producers, then request cancellation on owned motion ports."""
+    backend = cfg["machine"]["backend"]
+    try:
+        if not agent_stopped:
+            stop_processes(sandbox_name)
+    finally:
+        if backend.get("kind") == "real" and backend.get("launch") and machine.stopped() is None:
+            rec["motion_cancellation"] = request_cancellation(sandbox_name, motion_actions(cfg["machine"]))
+            for action, status in rec["motion_cancellation"].items():
+                say(f"[trial] {action} cancellation: {status}")
+        if backend.get("kind") == "real":
+            say("[trial] Check the robot directly before restarting.")
 
 
 def score(rec: dict, machine) -> None:
@@ -385,8 +393,10 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
     sandbox_live = False
     machine = None
     tap = None
+    operating = False
     op_meta = None
     recording_check_started = None
+    resources = None
 
     def persist(*, refresh_secrets: bool = True) -> None:
         # Each snapshot states how far the runner got; later scoring or
@@ -452,12 +462,15 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
         # the overrides), written as an artifact by bring_up and read by
         # every party below. bring_up tears its own sandbox down if the
         # robot fails, so sandbox_live flips only on success.
+        if real and project_root is not None:
+            resources = recovery.register(paths.home(home), run_dir, sandbox_name, cfg["machine"], project_root)
         config_path, machine, rec["ros_domain"] = bring_up(
             cfg, trial_dir, sim_name, sandbox_name, task_suite, task_id,
             network, internet_access(proxy_url), mounts,
             ros_domain, robot_log=trial_dir / "bridge.log", home=home,
             record_cameras=None if real else record_cameras, record_every=record_every,
             record_size=record_size,
+            recovery=resources,
             **({'workspace': project_root, 'seed_workspace': False} if project_root is not None else {}))
         sandbox_live = True
         # The CLI version that actually ran: read inside the sandbox.
@@ -490,6 +503,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
                 rec["recording_check"].update(
                     status="passed", elapsed_seconds=round(time.monotonic() - recording_check_started, 3))
                 persist()
+        operating = True
         op_meta = operate(cfg, machine, sandbox_name, operator, {
             "machine": machine,
             "trial_dir": trial_dir,
@@ -512,9 +526,13 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
         rec["success"] = None
         rec["steps_total"] = None
         rec["anomaly"] = None
-        with held_interrupts():
-            if op_meta.get("termination") == "stopped":
-                halt(cfg, sandbox_name, agent_stopped=True)
+        stopped = rec["termination"] == "stopped"
+        if stopped or (real and rec["termination"] not in ("self_finished", "operator_done")):
+            # A timeout may be classified as a launcher failure or a turn limit.
+            # Never wait for a person to score an interrupted hardware run.
+            judge = None
+            with held_interrupts():
+                halt(rec, cfg, sandbox_name, agent_stopped=stopped, machine=machine)
         rec["agent_final_message"] = last_words(trial_dir / "transcript.jsonl", agent)
         if judge is not None and not scored:
             rec["verdict"] = "pending"
@@ -550,8 +568,8 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
         rec.setdefault("success", None)
         rec["anomaly"] = None
         with held_interrupts():
-            if sandbox_live:
-                clean("active motion", lambda: halt(cfg, sandbox_name, agent_stopped=False))
+            if operating and op_meta is None:
+                clean("active motion", lambda: halt(rec, cfg, sandbox_name, False, machine))
     except Exception as exc:  # noqa: BLE001; anomaly ledger, not a crash
         if record_wait is not None and rec["recording_check"]["status"] == "pending":
             rec["recording_check"].update(status="failed", elapsed_seconds=(
@@ -559,6 +577,9 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
         rec.setdefault("success", None)
         if op_meta is None:
             rec["termination"] = "anomaly"
+            if operating and real:
+                with held_interrupts():
+                    clean("active motion", lambda: halt(rec, cfg, sandbox_name, False, machine))
         rec["anomaly"] = f"{type(exc).__name__}: {exc}"
         # The one-liner names the failure; the stack finds it. Host-side
         # errors have no bridge.log to fall back on.
@@ -603,4 +624,6 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
                     record.write_result(trial_dir, record.scrub_value(rec, secrets))
         finally:
             held.release()
+            if resources and rec["cleanup"]["status"] == "completed" and sandbox_live:
+                resources.finished()
     return record.scrub_value(rec, secrets)

@@ -302,16 +302,15 @@ A native request for manual approval arrives as a question.
 In an interactive simulation the bridge can send cancellation requests
 from its running ROS node. This avoids starting a command and discovering
 the graph while a short move is already in progress. A busy control line,
-an older bridge or a real robot uses the sandbox commands as before.
+an older bridge or a real robot uses one ROS client in the sandbox.
 A reply tells you the action server answered. Check the action result
 to see whether the goal was canceled or had already finished.
 
 An interrupt stops the agent's turn through its own CLI and asks the robot's
 motion actions (each arm's trajectory and gripper ports, the planner's move
-action) to cancel every goal, so a motion stops whatever started it; the
-controllers hold where they are. It is not an emergency stop: an action that
-does not answer is named, and a robot that still moves needs the emergency
-stop. After an interrupt the queue goes on; after a failure it stays paused
+action) to cancel every goal. Acknowledgment alone cannot confirm physical
+motion has stopped. If the robot still moves, use the emergency stop.
+After an interrupt the queue continues. After a failure it stays paused
 until explicitly resumed. If execution is unknown, inspect the robot and files
 before recording a reconciliation note:
 

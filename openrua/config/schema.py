@@ -289,7 +289,8 @@ class RealBackend(Strict):
     ros_distro: Distro = Field(default="jazzy", description="the ROS 2 distro the robot "
                                "runs; the sandbox image is named after it")
     launch: str | None = Field(default=None, description="command that brings the "
-                               "robot's ROS 2 graph up; null = already running")
+                               "robot's ROS 2 graph up. Use {run_label} for the Docker label "
+                               "of owned containers. Omit launch for external services")
     image: str | None = Field(default=None, description="docker image the launch "
                               "command runs in, on the host network (a vendor driver "
                               "pinned to its own ROS release); null = run it on the host")
@@ -456,7 +457,21 @@ class Frames(Strict):
                              "commands and IK targets refer to; null = none")
 
 
+class SinglePoint(Strict):
+    """Verified bounds for one timed joint endpoint on this arm."""
+    interpolates: bool = Field(strict=True, description="the controller interpolates from the "
+                               "current state to one timed position target")
+    max_delta_rad: float = Field(gt=0, strict=True, allow_inf_nan=False, description="largest permitted "
+                                 "joint change in one direct move, radians")
+    max_mean_speed_rad_s: float = Field(gt=0, strict=True, allow_inf_nan=False, description="largest "
+                                        "permitted joint displacement divided by duration")
+    goal_tolerance_rad: float = Field(gt=0, strict=True, allow_inf_nan=False, description="maximum measured "
+                                      "joint error for the tool to confirm arrival")
+
+
 class Arm(Strict):
+    single_point: SinglePoint | None = Field(default=None, description="verified settings "
+        "for fjt_send and ik_move on hardware. Omit when a project planner is required")
     joints: list[str] = Field(description="joint names in the order the trajectory "
                               "port expects them")
     limits_rad: list[tuple[float, float]] = Field(description="travel per joint as "
@@ -586,6 +601,8 @@ class ArmSpec(Strict):
     are normalised into this shape by the loader."""
     label: str = Field(default="", description="how the docs name this arm (left, right); "
                        "empty on a single arm")
+    single_point: SinglePoint | None = Field(default=None, description="verified settings "
+        "for fjt_send and ik_move on hardware. Omit when a project planner is required")
     joints: list[str] = Field(default_factory=list, description="joint names in the order "
                               "the trajectory port expects them")
     limits_rad: list[tuple[float, float]] = Field(default_factory=list,

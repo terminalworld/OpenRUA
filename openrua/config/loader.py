@@ -544,6 +544,7 @@ def normalize_arms(cfg: dict) -> dict:
         "label": "",
         "joints": m.get("arm", {}).get("joints", []),
         "limits_rad": m.get("arm", {}).get("limits_rad", []),
+        "single_point": m.get("arm", {}).get("single_point"),
         "gripper": m.get("gripper"),
         "ports": {k: ports[k] for k in
                   ("trajectory", "gripper", "twist", "wrench") if ports.get(k)},

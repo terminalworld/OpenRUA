@@ -78,7 +78,10 @@ is in the project's `.openrua/connect/<session>/<step>.log`.
 4. **Together** (`probe`, then `config`): one command (`backend.launch`)
    starts every driver and stops them all on SIGINT, releasing the arm
    first if its driver needs that; names that collide between drivers are
-   namespaced apart. Set the driver's ROS distro, discovery settings and
+   namespaced apart. For script-owned containers that can be stopped
+   after the launcher exits, pass `--label {run_label}` to the script
+   and forward it to each owned `docker run`. This lets a user recover
+   them after a crash. Never label shared services. Set the driver's ROS distro, discovery settings and
    sandbox dependencies in `backend` first. With the robot up, `probe`
    reads that connection using its sandbox image into `robot.draft.yaml`.
    Other robot facts and camera files may still be incomplete. A successful
@@ -91,6 +94,14 @@ is in the project's `.openrua/connect/<session>/<step>.log`.
    plugged in), each a command run on this computer with what a person
    does when it fails. OpenRUA runs them before every start. `config`
    passes when it loads with no TODO left.
+
+   Record how the controller treats one timed position endpoint. For a
+   verified interpolating controller, set `single_point` under `machine.arm`
+   or each applicable `machine.arms` entry. Verify `interpolates`,
+   `max_delta_rad`, `max_mean_speed_rad_s` and `goal_tolerance_rad` against
+   the actual controller and project limits. If unknown or unsuitable,
+   leave the block out and document the project's native motion program.
+   Recheck these facts when the controller changes.
 5. **The robot from its config** (`robot`): OpenRUA builds what is
    missing, starts the robot from `robot.yaml` twice, stopping it in
    between, and checks the live graph against what `robot.yaml`
