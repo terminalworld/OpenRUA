@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import signal
+import tempfile
 import subprocess
 import time
 from pathlib import Path
@@ -113,14 +114,22 @@ def failed_checks(checks: list[dict], cwd: str | None = None,
     """The startup checks that do not hold (each ``{name, run, fix}``),
     every one run, so a person sees all there is to do at once."""
     failed = []
-    for check in checks:
-        try:
-            ok = subprocess.run(["bash", "-c", check["run"]], cwd=cwd, capture_output=True,
-                                timeout=timeout_s).returncode == 0
-        except subprocess.TimeoutExpired:
-            ok = False
-        if not ok:
-            failed.append(check)
+    for index, check in enumerate(checks):
+        # Some probes print entire device inventories. Only diagnostics
+        # written to stderr belong in the startup failure.
+        with tempfile.TemporaryFile() as errors:
+            try:
+                result = subprocess.run(["bash", "-c", check["run"]], cwd=cwd,
+                                        stdout=subprocess.DEVNULL, stderr=errors, timeout=timeout_s)
+                if result.returncode == 0:
+                    continue
+                reason = f"exit {result.returncode}"
+            except subprocess.TimeoutExpired:
+                reason = f"timed out after {timeout_s:g}s"
+            errors.seek(max(0, errors.tell() - 1024))
+            tail = " ".join(errors.read().decode(errors="replace").split())
+            detail = f"{reason}: {tail}" if tail else reason
+            failed.append(dict(check, index=index, detail=detail))
     return failed
 
 

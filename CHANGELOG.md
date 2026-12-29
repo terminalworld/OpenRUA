@@ -9,6 +9,10 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- Check all named camera streams together and identify missing topics.
+  Startup failures now show the exit status or timeout and a short tail
+  of standard error. Keep secrets out of startup check diagnostics.
+
 - Guide new conversations to existing project programs and checks during
   connection, maintenance and ordinary work. Keep current instructions
   separate from old observations without reorganizing user files.

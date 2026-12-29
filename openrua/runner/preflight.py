@@ -157,12 +157,21 @@ def build_checks(
                        f"[ -n \"$cam\" ] && base=${{cam%{color}}} && "
                        f"ros2 topic echo --no-daemon --once \"$base{depth}\" >/dev/null && "
                        f"ros2 topic echo --no-daemon --once \"$base{info}\" >/dev/null'"))
+    cameras = {}
     for e in entries or []:
         e = {"name": e, "type": "openrua-sim"} if isinstance(e, str) else e
         topics = {**types[e["type"]]["topics"], **(e.get("topics") or {})}
-        streams = [topics[k].replace("{name}", e["name"])
-                   for k in ("color", "depth", "info") if topics.get(k)]
-        checks.append((f"camera_flow_{e['name']}", " && ".join(_arrives(t) for t in streams)))
+        key = f"camera_flow_{e['name']}"
+        if key in cameras:
+            raise ValueError(f"Duplicate camera name: {e['name']}")
+        cameras[key] = {k: topics[k].replace("{name}", e["name"])
+                        for k in ("color", "depth", "info") if topics.get(k)}
+    if cameras:
+        script = Path(__file__).with_name("check_cameras.py").read_text()
+        command = shlex.join(["timeout", "-k", "2", str(_CHECK_TIMEOUT_S + 5),
+                              "python3", "-I", "-c", script, "--report", json.dumps(cameras),
+                              "--timeout", str(_CHECK_TIMEOUT_S)])
+        checks.append((tuple(cameras), command))
     # The workspace tools must actually run: import each tool module
     # (all carry __main__ guards, so an import checks dependencies and
     # syntax without side effects).
@@ -185,8 +194,7 @@ def build_checks(
 def run_preflight(cfg: dict, sandbox_name: str, agent,
                  timeout_s: float | None = None, *, materials_root: str = '/workspace') -> dict:
     """Return individual verdicts and failure reasons from the sandbox."""
-    # The joint and action checks share one command and one time budget.
-    # Other commands still run in sequence.
+    # Motion and named cameras each get one shared deadline per group.
     checks = build_checks(cfg, agent, materials_root=materials_root)
     if timeout_s is None:
         timeout_s = len(checks) * _CHECK_TIMEOUT_S + 60.0
