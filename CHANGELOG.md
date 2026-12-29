@@ -21,6 +21,8 @@ Unreleased until a release is cut, and the release decides its number.
   Interrupted hardware runs skip the verdict prompt and proceed to cleanup.
   Tests cover simulated controller responses and local process loss with
   a simulated Docker inventory. Hardware validation remains outstanding.
+- [Why a coding project?](docs/philosophy.md) explains Vibe Roboting and
+  Workspace as Harness through a camera project you can try in two conversations.
 
 ## 0.33.4
 
