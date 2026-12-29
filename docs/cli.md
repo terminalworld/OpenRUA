@@ -174,6 +174,7 @@ options:
 
 ```
 usage: openrua init [-h] --robot ROBOT [--sim SIM] [--include-simulator]
+                    [--include-discovery]
                     directory
 
 Copy the camera tools and topic declarations into a new directory. No session,
@@ -188,6 +189,8 @@ options:
   --sim SIM            simulator for a robot type
   --include-simulator  include an isolated Docker Compose setup for --robot
                        panda --sim robosuite
+  --include-discovery  include private ROS discovery addresses for a real
+                       robot camera client
 ```
 
 ## openrua build

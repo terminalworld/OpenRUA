@@ -6,6 +6,7 @@ import shutil
 
 import yaml
 
+from openrua.cli import portable
 from openrua.config import compose
 from openrua.errors import UsageError
 from openrua.runner import check_cameras
@@ -21,6 +22,8 @@ def add_parser(sub):
     parser.add_argument('--sim', help='simulator for a robot type')
     parser.add_argument('--include-simulator', action='store_true',
                         help='include an isolated Docker Compose setup for --robot panda --sim robosuite')
+    parser.add_argument('--include-discovery', action='store_true',
+                        help='include private ROS discovery addresses for a real robot camera client')
     parser.set_defaults(fn=run)
 
 
@@ -30,6 +33,8 @@ def run(args):
         raise UsageError('The simulator preview requires --robot panda --sim robosuite.')
     resolved = compose(args.robot, args.sim, home=args.home)
     cfg = resolved.cfg
+    if args.include_discovery and cfg['machine']['backend']['kind'] != 'real':
+        raise UsageError('Use --include-discovery with a real robot configuration.')
     cameras = cfg['machine']['cameras']
     if args.include_simulator and cameras.get('list') is None:
         # Use the scene's default recording views for the quick camera check.
@@ -46,10 +51,15 @@ def run(args):
     except OSError as exc:
         raise UsageError(f'Cannot create the workspace: {exc}') from exc
     try:
-        write_camera_project(dest, sensors, cfg['machine']['backend']['ros_distro'])
+        backend = cfg['machine']['backend']
+        guide = '# Camera workspace\n'
         if args.include_simulator:
-            from openrua.cli.portable import add_simulator
-            add_simulator(dest, resolved)
+            portable.add_simulator(dest, resolved)
+            guide = (portable.TEMPLATES / 'simulation.md').read_text()
+        if args.include_discovery:
+            portable.add_discovery(dest, backend)
+            guide += '\n' + (portable.TEMPLATES / 'discovery.md').read_text()
+        write_camera_project(dest, sensors, backend['ros_distro'], guide)
     except OSError as exc:
         raise UsageError(f'Incomplete workspace in {dest}: {exc}',
                          hint='Check the destination and retry in a new directory.') from exc
@@ -57,7 +67,7 @@ def run(args):
     return 0
 
 
-def write_camera_project(dest, sensors, distro):
+def write_camera_project(dest, sensors, distro, guide):
     tools = dest / 'tools' / 'perception'
     tools.mkdir(parents=True)
     shutil.copyfile(Path(check_cameras.__file__), tools / 'check_cameras.py')
@@ -73,7 +83,15 @@ def write_camera_project(dest, sensors, distro):
     (dest / 'AGENTS.md').write_text(
         'Read README.md and machine.yaml first. Use the intended ROS graph. '
         'The camera tools only observe. Leave existing drivers running.\n\n' + project.WORKFLOW)
-    (dest / 'README.md').write_text(f"""# Camera workspace
+    named = sensors[0]['kind'] == 'camera'
+    check = """Check all named streams at once.
+
+```sh
+python3 tools/perception/check_cameras.py --timeout 10
+```""" if named else 'Use a camera name from a live topic in place of `<name>`.'
+    example = sensors[0]['name'] if named and sensors[0]['name'].isidentifier() else 'NAME'
+    (dest / 'README.md').write_text(f"""{guide}
+## Camera tools in a ROS shell
 
 Use this folder in your editor or open it with your coding agent. Start in
 a ROS 2 {distro.capitalize()} shell with rclpy, sensor_msgs, cv_bridge,
@@ -82,18 +100,13 @@ with the operator. These tools read an existing graph. They do not start
 drivers or install OpenRUA.
 
 Check the topics in machine.yaml against `ros2 topic list --no-daemon`.
-If the scene chooses its cameras, use the name from a live topic in place
-of `<name>`. For named cameras, check all streams at once.
-
-```sh
-python3 tools/perception/check_cameras.py --timeout 10
-```
+{check}
 
 Save a fresh frame using a camera name or an absolute image topic.
 Choose a new output path for each observation you want to keep.
 
 ```sh
-python3 tools/perception/cam_snap.py NAME observations/first/color.png
+python3 tools/perception/cam_snap.py {example} observations/next/color.png
 ```
 
 For depth, pass a camera name and add `--depth`. The PNG shows relative

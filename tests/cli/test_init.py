@@ -117,3 +117,31 @@ def test_project_recovers_by_directory_and_rejects_unrelated_containers(tmp_path
     containers[0][-1] = 'exited'
     assert invoke(first, 'down') == 0
     assert project in calls[1] and calls[1][-1] == 'down'
+
+
+def test_private_discovery_settings_are_opt_in_and_exclude_launch(tmp_path):
+    robot = tmp_path / 'robot.yaml'
+    robot.write_text(REAL.replace('list: []', 'list: [{name: palm, type: ./camera.yaml}]')
+                     .replace('kind: real', 'kind: real\n    launch: echo do-not-copy')
+                     .replace('network: host', 'discovery_server: "192.0.2.10:11811"'))
+    (tmp_path / 'camera.yaml').write_text(
+        'model: stereo\ntopics: {color: "/{name}/rgb", info: "/{name}/info"}\n')
+    args = ['--home', str(tmp_path / 'blank'), 'init']
+    public, private = tmp_path / 'public', tmp_path / 'private'
+    assert main([*args, str(public), '--robot', str(robot)]) == 0
+    assert all('192.0.2.10' not in f.read_text() for f in public.rglob('*') if f.is_file())
+    assert main([*args, str(private), '--robot', 'panda', '--sim', 'robosuite', '--include-discovery']) == 2
+    assert not private.exists()
+    assert main([*args, str(private), '--robot', str(robot), '--include-discovery']) == 0
+    settings = yaml.safe_load((private / 'discovery.yaml').read_text())
+    assert settings['ROS_DISCOVERY_SERVER'] == '192.0.2.10:11811'
+    assert settings['ROS_SUPER_CLIENT'] == 'TRUE'
+    assert 'ROS_DOMAIN_ID' not in settings
+    assert 'do-not-copy' not in (private / 'discovery.yaml').read_text()
+    robot.write_text(robot.read_text().replace('jazzy', 'humble')
+                     .replace('discovery_server: "192.0.2.10:11811"', 'static_peers: ["192.0.2.9"]'))
+    peers = tmp_path / 'peers'
+    assert main([*args, str(peers), '--robot', str(robot), '--include-discovery']) == 0
+    settings = yaml.safe_load((peers / 'discovery.yaml').read_text())
+    assert settings['ROS_STATIC_PEERS'] == '192.0.2.9'
+    assert '192.0.2.9' in (peers / settings['FASTRTPS_DEFAULT_PROFILES_FILE']).read_text()

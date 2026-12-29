@@ -3,7 +3,8 @@
 Open this directory on a Linux host with Python 3 and Docker Compose v2
 with support for `up --wait`. You can use your own coding agent here.
 The first build downloads ROS, robosuite and Python dependencies. Allow
-several minutes and several gigabytes of disk space.
+several minutes and at least 15 GB of free disk space for the images.
+Build caches may need additional space.
 
 ```sh
 python3 sim.py build

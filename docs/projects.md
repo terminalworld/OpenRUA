@@ -99,6 +99,12 @@ session. Check topic names when the setup changes. The folder contains a
 snapshot of camera declarations, without your agent profile or run history.
 Review machine.yaml before sharing device details.
 
+For a private handoff, add `--include-discovery` to the real robot command.
+This includes the configured ROS discovery settings and any Fast DDS profile.
+Check the addresses and domain with the operator before applying them in
+a ROS shell. These settings can identify an internal network. The export
+does not copy driver launch commands or automatically connect to hardware.
+
 ### Start a simulation from the folder
 
 To include a Panda and the robosuite Lift scene, create a new project
@@ -116,7 +122,7 @@ python3 sim.py down
 
 Only the first command requires OpenRUA. You can copy the folder before
 building it. Use a Linux host with Python 3, Docker Compose v2 supporting
-`up --wait`, and internet access for the build. Allow several gigabytes
+`up --wait`, and internet access for the build. Allow at least 15 GB plus build cache space
 for ROS 2 Humble, MoveIt and robosuite. The folder includes the simulation
 bridge source, Dockerfiles and dependency lists. The containers run on
 an isolated network. The camera container can write to the project.
