@@ -163,6 +163,8 @@ def operate(cfg: dict, machine, sandbox_name: str, operator, ctx: dict) -> dict:
         op_meta = operator(ctx)
     finally:
         wd_stop.set()
+        if on_end := ctx.pop("on_execution_end", None):
+            on_end()
     if stall:
         raise RuntimeError(stall["msg"])
     return op_meta
@@ -430,6 +432,8 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
         rec["recording"] = current.status()
         if not stopped:
             rec["recording"]["status"] = "failed"
+        elif rec["recording"]["status"] == "completed":
+            say("[trial] Camera recording stopped. The frames are saved.")
 
     try:
         trial_provenance = {
@@ -498,6 +502,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
         if real and record_cameras is not None:
             tap = record_cameras_of(cfg, sandbox_name, trial_dir / "frames", record_cameras, fps)
             rec["recorded_cameras"] = sorted(tap.cameras)
+            say(f"[trial] Starting camera recording for {', '.join(rec['recorded_cameras'])}.")
             if record_wait is not None:
                 persist()
                 recording_check_started = time.monotonic()
@@ -521,6 +526,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
             "token_file": token_file,
             "home": home,
             "progress": progress,
+            "on_execution_end": (lambda: clean("camera stop request", tap.request_stop)) if tap else None,
             **({'prompt_file': prompt_file} if prompt_file is not None else {}),
         })
         rec["operator_meta"] = op_meta
@@ -558,9 +564,6 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
                 if answer is not None:
                     rec["success"] = bool(answer)
     except KeyboardInterrupt:
-        if record_wait is not None and rec["recording_check"]["status"] == "pending":
-            rec["recording_check"].update(status="canceled", elapsed_seconds=(
-                round(time.monotonic() - recording_check_started, 3) if recording_check_started is not None else 0.0))
         # Stopped outside the agent's segment: during bring-up, preflight,
         # a quota wait, or the verdict. No verdict then.
         if op_meta is None:
@@ -573,9 +576,6 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
             if operating and op_meta is None:
                 clean("active motion", lambda: halt(rec, cfg, sandbox_name, False, machine))
     except Exception as exc:  # noqa: BLE001; anomaly ledger, not a crash
-        if record_wait is not None and rec["recording_check"]["status"] == "pending":
-            rec["recording_check"].update(status="failed", elapsed_seconds=(
-                round(time.monotonic() - recording_check_started, 3) if recording_check_started is not None else 0.0))
         rec.setdefault("success", None)
         if op_meta is None:
             rec["termination"] = "anomaly"
@@ -587,6 +587,13 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
         # errors have no bridge.log to fall back on.
         rec["anomaly_traceback"] = traceback.format_exc()
     finally:
+        if record_wait is not None and rec["recording_check"]["status"] == "pending":
+            check = rec["recording_check"]
+            if recording_check_started is None:
+                check["status"] = "skipped"
+            else:
+                check.update(status="canceled" if rec["termination"] == "stopped" else "failed",
+                             elapsed_seconds=round(time.monotonic() - recording_check_started, 3))
         try:
             try:
                 persist()
@@ -611,7 +618,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
                     # read succeeded before artifact collection. Only skip a
                     # reread when we just removed that profile ourselves.
                     persist(refresh_secrets=not profile_removed)
-            if export_video and record_cameras is not None:
+            if export_video and record_cameras is not None and (not real or "recording" in rec):
                 from openrua.runner.video import export_videos
 
                 safe_rec = record.scrub_value(rec, secrets)

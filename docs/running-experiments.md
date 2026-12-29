@@ -393,13 +393,17 @@ pay for; record the replay, not the experiment.
 
 ## Camera recordings and automatic videos
 
-`openrua exec` records a real robot's cameras by default. Use `--no-record`
-to disable capture, or `--record wrist,scene` to select cameras by their
-configured names. Capture starts after preflight, before the task, and
-stops when execution ends, before the human verdict prompt. It also stops
-on failure or interruption. The execution result is saved before the
-recorder is stopped, so a recording cleanup failure cannot erase a
-completed task.
+`openrua exec` records all configured cameras on a real robot by default.
+Use `--record wrist,scene` to select cameras or `--no-record` to skip both
+camera recording and MP4 export for this run. The transcript and task
+result are still saved. Simulation records cameras only with `--record`.
+
+Capture starts after preflight. If preflight fails, OpenRUA skips the
+camera check and video export. When execution ends, OpenRUA asks the
+recorder to stop sampling. On interruption, task cancellation can proceed
+while the recorder finishes writing the last frames. OpenRUA saves the
+task result before waiting for the recorder to exit. The verdict prompt
+and MP4 encoding both happen after recording stops.
 
 The recorder samples the cameras' ROS topics at two frames per second by
 default. Use `--record-fps 10` to request ten frames per second from each
@@ -459,8 +463,14 @@ they do not turn sparse images into a continuous measurement of the scene.
 The final frame has no following timestamp, so its display duration is
 inferred and recorded in `result.json` under `video_export`.
 
-Video export errors are reported separately from the task result. To retry
-encoding, or export a previous recording, use:
+Each camera's `missing_tick_count` counts sampling times when another
+camera supplied an image and this one did not. The MP4 can still contain
+every saved frame. For real robots, automatic export reports the longest
+gap for each camera if it exceeds both one second and twice the requested
+sample interval. Exporting again cannot fill a gap in the recording.
+
+If encoding fails, you can retry it from the saved frames. The same
+command also exports a previous recording.
 
 ```bash
 openrua demo <trial-directory> --camera-only

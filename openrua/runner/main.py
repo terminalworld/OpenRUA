@@ -261,7 +261,9 @@ def _run_set(cfg: dict, cfg_path: Path, args: argparse.Namespace, home: Path,
         project_root = Path(project_root).resolve()
         records = Path(args.runs_root).expanduser().resolve() / label if args.runs_root else None
         run_dir = project.run_directory(project_root, args.run_id, records=records)
-        _say(f"[exec] recorded under {run_dir}")
+        _say(f"[exec] Run files will be saved in {run_dir}")
+        if cfg["machine"]["backend"].get("kind") == "real" and record_cameras is None:
+            _say("[exec] Camera recording is off.")
     else:
         runs_root = Path(args.runs_root).expanduser() if args.runs_root else RUNS_ROOT
         run_dir = runs_root.resolve() / label / args.run_id

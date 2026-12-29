@@ -129,7 +129,7 @@ def _encode(frames: Path, samples: list, output: Path, info: dict,
             raise RuntimeError("FFmpeg did not produce a video")
         os.replace(encoded, output)
         info.update(
-            status="partial" if info["errors"] or info["missing_tick_count"] else "completed",
+            status="partial" if info["errors"] else "completed",
             file=str(output),
             first_t=first, last_t=valid[-1][0],
             duration_s=(positions[-1] + final + 1) / _TIME_BASE,

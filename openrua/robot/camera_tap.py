@@ -23,8 +23,9 @@ import io
 import json
 import os
 import re
+import select
+import signal
 import sys
-import threading
 import time
 
 
@@ -98,9 +99,19 @@ def main() -> int:
     out = protocol_output()
     import rclpy
     from rclpy.qos import qos_profile_sensor_data
+    from rclpy.signals import SignalHandlerOptions
     from sensor_msgs.msg import CompressedImage, Image
 
-    rclpy.init()
+    # A sandbox stop can send TERM while the owner closes stdin. Let the
+    # spin loop finish its current callback before tearing down ROS.
+    stopping = False
+
+    def terminate(*_):
+        nonlocal stopping
+        stopping = True
+
+    signal.signal(signal.SIGTERM, terminate)
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = rclpy.create_node("openrua_camera_tap")
     cameras = dict(c.split("=", 1) for c in args.camera)
     if args.pattern:
@@ -113,12 +124,10 @@ def main() -> int:
         return 0
     published = {t for t, _ in node.get_topic_names_and_types()}
     latest: dict[str, tuple[str, object]] = {}
-    lock = threading.Lock()
 
     def keep(name, kind):
         def take(msg):
-            with lock:
-                latest[name] = (kind, msg)
+            latest[name] = (kind, msg)
         return take
 
     for name, topic in cameras.items():
@@ -128,14 +137,13 @@ def main() -> int:
         else:
             node.create_subscription(Image, topic, keep(name, "raw"), qos_profile_sensor_data)
 
-    gone = threading.Event()
-    # The reader closing stdin is the signal to stop: no orphan grabbers.
-    threading.Thread(target=lambda: (sys.stdin.buffer.read(), gone.set()), daemon=True).start()
-
     def tick():
-        with lock:
-            taken = dict(latest)
-            latest.clear()
+        nonlocal stopping
+        if stopping:
+            return
+        # Subscriptions and timer callbacks run serially in spin_once.
+        taken = latest.copy()
+        latest.clear()
         frames, blobs = [], []
         for name, (kind, msg) in sorted(taken.items()):
             try:
@@ -157,14 +165,16 @@ def main() -> int:
                 out.write(blob)
             out.flush()
         except (BrokenPipeError, OSError):
-            gone.set()
+            stopping = True
 
     node.create_timer(1.0 / args.fps, tick)
     # The first record names the cameras, frames or not.
     out.write((json.dumps({"t": time.time(), "cameras": cameras, "frames": []}) + "\n").encode())
     out.flush()
     try:
-        while rclpy.ok() and not gone.is_set():
+        # The owner never sends input. A readable pipe means it closed
+        # its end, including when the owner disappeared.
+        while rclpy.ok() and not stopping and not select.select([sys.stdin], [], [], 0)[0]:
             rclpy.spin_once(node, timeout_sec=0.1)
     finally:
         node.destroy_node()

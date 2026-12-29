@@ -26,7 +26,13 @@ def export_videos(trial_dir: Path, rec: dict, *, secrets=()) -> None:
         rec["video_export"] = {"status": "skipped", "errors": [
             "Resources could not be fully stopped. Export the saved frames after cleanup."]}
         record.write_result(trial_dir, rec)
-        _say(f"[trial] Video export skipped until cleanup finishes. Then run: {retry}")
+        _say(f"[trial] Cleanup is incomplete. Once it finishes, export any saved frames with {retry}")
+        return
+    recording = rec.get("recording")
+    if recording is not None and not any(c["count"] for c in recording["cameras"].values()):
+        rec["video_export"] = {"status": "empty", "errors": []}
+        record.write_result(trial_dir, rec)
+        _say("[trial] No camera frames were saved. There is no video to export.")
         return
     rec["video_export"] = {"status": "exporting"}
     record.write_result(trial_dir, rec)
@@ -35,18 +41,29 @@ def export_videos(trial_dir: Path, rec: dict, *, secrets=()) -> None:
         rec["video_export"] = export_camera_videos(trial_dir / "frames", trial_dir / "videos")
     except KeyboardInterrupt:
         rec["video_export"] = {"status": "canceled", "errors": ["Video export was interrupted."]}
-        _say(f"[trial] Video export stopped. Your task result and recorded frames are saved. Retry: {retry}")
+        _say(f"[trial] Video export stopped. Your task result and recorded frames are saved. To retry, run {retry}")
         raise
     except Exception as exc:
         rec["video_export"] = {"status": "failed", "errors": [str(exc)]}
     finally:
         rec["video_export"] = record.scrub_value(rec["video_export"], secrets)
         record.write_result(trial_dir, rec)
-    if rec["video_export"]["status"] == "completed":
-        _say(f"[trial] Camera videos saved in {trial_dir / 'videos'}")
-    else:
-        _say("[trial] Camera video export is incomplete. The task result and recorded frames are saved.")
-        for error in rec["video_export"].get("errors", []):
+    report = rec["video_export"]
+    saved = {name: info for name, info in report.get("cameras", {}).items() if info.get("file")}
+    if saved:
+        noun = "video" if len(saved) == 1 else "videos"
+        _say(f"[trial] {len(saved)} {noun} saved in {trial_dir / 'videos'}")
+        for name, info in saved.items():
+            gap = info["max_frame_interval_s"]
+            if rec.get("record_fps") and gap > max(1, 2 / rec["record_fps"]):
+                _say(f"[trial] {name} had a {gap:.1f}s gap between frames.")
+    if report["status"] == "empty":
+        _say("[trial] No camera frames were saved. There is no video to export.")
+    elif report["status"] != "completed":
+        _say("[trial] Some frames could not be exported. The original recording is still available."
+             if saved else "[trial] Video export failed. Check the recording and the error below.")
+        for error in report.get("errors", []):
             _say(f"[trial] {error}")
-        _say(f"[trial] Inspect video_export in {trial_dir / 'result.json'} for details.")
-        _say(f"[trial] Retry video export: {retry}")
+        _say(f"[trial] See {trial_dir / 'result.json'} for details.")
+        if report["status"] == "failed" or any(not c.get("file") for c in report["cameras"].values()):
+            _say(f"[trial] To retry video export, run {retry}")

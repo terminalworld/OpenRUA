@@ -89,6 +89,9 @@ def test_recording_check_and_video_flags_reach_the_runner(tmp_path, ran):
     execute.run(parse(tmp_path, str(file), 'inspect'))
     assert ran[-1][2].record_wait is None and ran[-1][2].no_video is False
     assert ran[-1][2].record_fps is None
+    assert ran[-1][2].record == ()
+    execute.run(parse(tmp_path, str(file), 'inspect', '--no-record'))
+    assert ran[-1][2].record is None
 
 
 def test_explicit_agent_uses_its_own_model_in_an_existing_project(tmp_path, project_root, ran, monkeypatch):

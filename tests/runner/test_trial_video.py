@@ -85,3 +85,31 @@ def test_video_export_waits_for_confirmed_resource_cleanup(monkeypatch, tmp_path
     assert rec['cleanup']['status'] == 'failed'
     assert rec['termination'] == 'self_finished'
     assert lock.holder(directory) is None
+
+
+def test_empty_capture_never_suggests_reencoding(monkeypatch, tmp_path, capsys):
+    rec = {"recording": {"status": "failed", "cameras": {}}}
+    monkeypatch.setattr(video, "export_camera_videos", lambda *a: pytest.fail("nothing to encode"))
+    video.export_videos(tmp_path, rec)
+    assert rec["video_export"]["status"] == "empty"
+    out = capsys.readouterr().out
+    assert "No camera frames" in out and "openrua demo" not in out
+
+
+def test_sampling_gap_is_reported_separately_from_successful_video_export(tmp_path, capsys):
+    from PIL import Image
+
+    frames = tmp_path / "frames"
+    frames.mkdir()
+    rows = []
+    for i, t in enumerate([0, 0.1, 3.6]):
+        name = f"{i:06d}_side.png"
+        Image.new("RGB", (16, 16)).save(frames / name)
+        rows.append(json.dumps({"t": t, "files": [name]}))
+    (frames / "index.jsonl").write_text("\n".join(rows))
+    rec = {"record_fps": 10, "termination": "stopped"}
+    video.export_videos(tmp_path, rec)
+    assert rec["video_export"]["status"] == "completed"
+    out = capsys.readouterr().out
+    assert "1 video saved" in out and "side had a 3.5s gap" in out
+    assert "retry" not in out.lower() and "openrua demo" not in out

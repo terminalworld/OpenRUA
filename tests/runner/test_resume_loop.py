@@ -38,7 +38,7 @@ def harness(tmp_path, monkeypatch):
     monkeypatch.setattr(R.time, "sleep", lambda s: slept.append(s))
     monkeypatch.setattr(R, "_container_running", lambda name: True)
 
-    def build(segments, wait_min=1.0, **protocol):
+    def build(segments, wait_min=1.0, on_end=None, **protocol):
         """segments: list of record-lists, one per launcher invocation."""
         transcript = tmp_path / "transcript.jsonl"
         pending = list(segments)
@@ -77,6 +77,10 @@ def harness(tmp_path, monkeypatch):
                           "account_connectors": False},
                "sim": "rc-x-sim",
                "active_wall_clock_min": 240}
+        if on_end:
+            from openrua.runner.trial import operate
+            ctx["on_execution_end"] = on_end
+            return operate(cfg, None, ctx["sandbox"], R.agent_operator, ctx)
         return R.agent_operator(ctx)
 
     build.slept = slept
@@ -85,8 +89,10 @@ def harness(tmp_path, monkeypatch):
 
 
 def test_wall_suspends_and_the_same_session_resumes(harness):
+    finished = []
     meta = harness([[INIT, WALL, _result(4, "error_during_execution")],
-                    [INIT, _result(6)]])
+                    [INIT, _result(6)]], on_end=lambda: finished.append(len(harness.launched)))
+    assert finished == [2]
     assert meta["segments"] == 2 and meta["resumes"] == 1
     assert meta["termination"] == "self_finished"
     # the whole point: a waited-out wall does not void the trial

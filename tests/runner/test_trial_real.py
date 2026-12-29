@@ -208,7 +208,7 @@ def test_cleanup_failures_preserve_verdict_and_attempt_remaining_cleanup(monkeyp
         raise RuntimeError(f'{step} unavailable: {secret}')
 
     monkeypatch.setattr(trial, 'record_cameras_of', lambda *_: SimpleNamespace(
-        cameras={'front': '/camera'}, stop=lambda: fail('camera'),
+        cameras={'front': '/camera'}, request_stop=lambda: None, stop=lambda: fail('camera'),
         status=lambda: {'status': 'recording'}))
     handle.shutdown = lambda: fail('robot')
     monkeypatch.setattr(trial, 'sandbox_down', lambda _: fail('sandbox'))
