@@ -123,10 +123,10 @@ def test_cameras_with_missing_ticks_keep_their_own_start_times(tmp_path):
 
     result = cameras.export_camera_videos(frames, tmp_path / "videos")
 
-    assert result["status"] == "partial"
+    assert result["status"] == "completed"
     assert result["cameras"]["front"]["status"] == "completed"
     info = result["cameras"]["wrist_camera"]
-    assert info["status"] == "partial"
+    assert info["status"] == "completed"
     assert info["missing_tick_count"] == 2
     assert info["first_t"] == info["last_t"] == 100.4
     assert info["frame_count"] == 1

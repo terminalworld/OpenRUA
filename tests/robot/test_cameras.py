@@ -221,6 +221,22 @@ def test_normal_camera_stop_reports_missing_frames_without_changing_task_policy(
     assert status['stopped_at'] >= status['started_at']
 
 
+def test_stop_request_closes_input_without_waiting_and_drains_the_last_frame(monkeypatch, tmp_path):
+    stream = _stream((2.0, [('wrist', b'last')]))
+    tap = _local_tap(monkeypatch, tmp_path,
+                     f'import sys\nsys.stdin.buffer.read()\nsys.stdout.buffer.write({stream!r})\n')
+    tap.start()
+    with monkeypatch.context() as patch:
+        patch.setattr(tap._proc, 'wait', lambda **kw: pytest.fail('must not wait for exit'))
+        tap.request_stop()
+        tap.request_stop()
+        assert tap._proc.stdin.closed
+        assert tap.status()['status'] == 'stopping'
+    tap.stop()
+    assert tap.status()['status'] == 'completed'
+    assert (tmp_path / 'frames/000000_wrist.jpg').read_bytes() == b'last'
+
+
 def test_clean_camera_stop_retains_per_camera_first_and_last_frame_times(monkeypatch, tmp_path):
     import time
 

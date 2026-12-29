@@ -9,6 +9,9 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- Stop real robot camera capture when task execution ends, including on
+  interruption. Skip automatic export when preflight prevents recording.
+  Report long gaps between samples separately from MP4 export failures.
 - Fix Codex experiment resumes that failed because the CLI rejected `-C`.
   A failed launch with no new output now preserves earlier trial totals
   without counting a restored session as new work.

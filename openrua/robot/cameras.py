@@ -209,6 +209,8 @@ class CameraTap:
             state = "failed"
         elif self._stopped is not None:
             state = "incomplete" if missing else "completed"
+        elif self._stopping:
+            state = "stopping"
         else:
             state = "recording"
         result = {"status": state, "started_at": self._started, "stopped_at": self._stopped,
@@ -219,18 +221,30 @@ class CameraTap:
             result["log"] = str(self.record / "camera.log")
         return result
 
-    def stop(self) -> None:
-        """Close the tap's stdin (it exits on its own) and wait for it."""
+    def request_stop(self) -> None:
+        """Tell the tap to stop sampling without waiting for saved frames."""
         proc = self._proc
         if proc is None:
             return
         with self._changed:
+            if self._stopping:
+                return
             self._stopping = True
             self._changed.notify_all()
+        try:
+            proc.stdin.close()
+        except OSError as exc:
+            self._fail(f"Could not close the camera process input: {exc}")
+
+    def stop(self) -> None:
+        """Stop sampling and wait for the process and its readers to finish."""
+        proc = self._proc
+        if proc is None:
+            return
+        self.request_stop()
         shutdown_errors = []
         exited = False
         try:
-            proc.stdin.close()
             proc.wait(timeout=10)
             exited = True
         except (OSError, subprocess.TimeoutExpired):

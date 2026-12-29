@@ -279,17 +279,20 @@ def agent_operator(ctx: dict) -> dict:
             viewer.start()
         try:
             t0, t1, timed_out = run_segment(cmd, trial_dir, env, remaining_s, meta)
+            stopped = meta["termination"] == "stopped"
+            # Release capture before draining progress or parsing large logs.
+            # A resumable segment can still be followed by another prompt.
+            if not resume_on_wall or timed_out or stopped:
+                if on_end := ctx.pop("on_execution_end", None):
+                    on_end()
+            if stopped:
+                # The CLI and its tools can outlive the launcher.
+                stop_processes(ctx["sandbox"])
         finally:
             if progress is not None:
                 watching.set()
                 viewer.join(5)
         active_s += t1 - t0
-        stopped = meta["termination"] == "stopped"
-        if stopped:
-            # The agent CLI runs on in the sandbox after its launcher is
-            # gone: end it and everything it started (its motion tools
-            # cancel their goals on TERM).
-            stop_processes(ctx["sandbox"])
         # Absolute bounds, not just a duration: post-hoc budget judging
         # asks how much active time had passed when a success latched,
         # and only per-segment timestamps can answer that for a
