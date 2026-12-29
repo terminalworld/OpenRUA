@@ -184,3 +184,22 @@ def test_empty_native_conversations_do_not_require_a_persisted_rollout(tmp_path)
     assert store.snapshot()['state']['native_session'] is None
     assert store.snapshot()['state']['messages'] == []
     store.close()
+
+
+def test_existing_project_gets_current_workflow_without_replacing_user_files(tmp_path):
+    from openrua.runner.connect import opening_message
+    from openrua.sandbox.workspace import seed
+
+    root, materials = tmp_path / 'project', tmp_path / 'materials'
+    project.initialize(root)
+    for name in ('AGENTS.md', 'README.md', 'CONNECT.md'):
+        (root / name).write_text('Use our camera program.\n')
+    cfg = compose('panda', 'robosuite', '', tmp_path / 'home').cfg
+    for _ in range(2):
+        project.prepare(cfg, root, materials)
+    assert project.WORKFLOW in opening_message(root, 'host', root)
+    assert (materials / 'README.md').read_text().count(project.WORKFLOW) == 1
+    for name in ('AGENTS.md', 'README.md', 'CONNECT.md'):
+        assert (root / name).read_text() == 'Use our camera program.\n'
+    seed(cfg, tmp_path / 'independent')
+    assert project.WORKFLOW not in (tmp_path / 'independent/README.md').read_text()

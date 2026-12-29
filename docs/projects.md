@@ -89,9 +89,15 @@ robot, simulator, benchmark and agent choices are remembered locally; explicit
 command arguments override them. Authentication stays in OpenRUA's private
 user directory.
 
-The agent is guided to read existing code and notes before working, organize
-files, and record findings, dependencies, checks and next steps. Suggested
-directories are:
+Give a new conversation a short way into your project. For example, if you
+have a camera check, put its command in the project README. Say whether it
+runs on the host or in the sandbox and whether it starts any drivers. Keep
+the details in the program's help. When you change a camera, update the
+check and its assumptions together.
+
+OpenRUA gives the agent this guidance during connection and in the current
+robot materials. It can reuse checks in an existing project without moving
+your files. For a new project, one possible layout is:
 
 ```text
 cup-sorting/

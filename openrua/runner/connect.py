@@ -241,7 +241,8 @@ def opening_message(folder: Path, host: str, project: Path) -> str:
     return (f"We are connecting a robot in this coding project, mounted at /workspace "
             f"({project} on the host). Maintain its adaptation files in /workspace/{relative}. "
             f"Read /workspace/{relative}/CONNECT.md for the steps and files to "
-            "write and how each step is checked. This computer, as OpenRUA found it:\n" + host +
+            "write and how each step is checked.\n" + project_files.WORKFLOW +
+            "\nThis computer, as OpenRUA found it:\n" + host +
             "\nStart by reading this project's existing adaptation and connection notes. "
             "Reuse its drivers, launch commands and checks where they match the current robot. "
             "Continue what you can investigate or prepare independently; ask me only for "

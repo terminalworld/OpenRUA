@@ -9,6 +9,10 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- Guide new conversations to existing project programs and checks during
+  connection, maintenance and ordinary work. Keep current instructions
+  separate from old observations without reorganizing user files.
+
 ## 0.35.0
 
 - **Multi-arm upgrade**. Give each arm a distinct label before running
