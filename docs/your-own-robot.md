@@ -172,10 +172,20 @@ type lives with the robot that uses it.
 Every key is checked against the schema (`openrua config schema`
 prints all of them with their meaning); a misspelled key is an error,
 not a silent no-op. Listed ports describe the robot to the agent through
-`machine.yaml`; list only what the robot actually serves. Benchmark trials
-check declared interfaces through `preflight` before starting the agent.
-Interactive sessions wait for graph visibility, without running the full trial
-gate. Neither check establishes safe physical operation.
+`machine.yaml`. List only what the robot actually serves.
+
+The robot connection check, `exec` and `bench` run preflight from the sandbox.
+OpenRUA waits up to 60 seconds for the declared arm and gripper action servers
+and joint messages together. This part finishes as soon as they are ready.
+Cameras, transforms and other checks have separate time limits.
+
+Once the servers are visible, OpenRUA checks incoming `/joint_states` messages.
+Each arm needs one message with a finite position for every configured joint.
+Arms and grippers can report separately. Use distinct labels for multiple
+arms so each result identifies its arm. If a check fails, compare
+the reported port or joint names with `robot.yaml` and review the driver log.
+Regular interactive startup only waits for graph visibility. Neither check
+establishes safe physical operation.
 
 A real robot lists its cameras, each with its type; `cameras.list: []`
 declares none. This omits camera entries from `machine.yaml` and camera

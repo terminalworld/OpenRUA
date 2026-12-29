@@ -34,7 +34,7 @@ from openrua.runner import record
 from openrua.runner.bringup import (agent_proxy_url, bring_up, ensure_internal_network,
                                     internet_access, start_episode)
 from openrua.runner.motion import request_cancellation, motion_actions
-from openrua.runner.preflight import run_preflight
+from openrua.runner.preflight import failure_summary, run_preflight
 from openrua.runner.session import last_words
 from openrua.sandbox import project, workspace
 from openrua.sandbox.down import down as sandbox_down
@@ -492,7 +492,9 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
                              **({'materials_root': '/robot'} if project_root is not None else {}))
         rec["preflight"] = conf["checks"]
         if not conf["ok"]:
-            raise RuntimeError(f"preflight failed: {','.join(conf['failed'])}")
+            if conf.get("details"):
+                rec["preflight_details"] = conf["details"]
+            raise RuntimeError(f"preflight failed: {failure_summary(conf)}")
         if real and record_cameras is not None:
             tap = record_cameras_of(cfg, sandbox_name, trial_dir / "frames", record_cameras, fps)
             rec["recorded_cameras"] = sorted(tap.cameras)

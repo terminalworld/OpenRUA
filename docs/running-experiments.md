@@ -261,6 +261,7 @@ is still attempted.
 | `cleanup` | `status` is `pending`, `completed` or `failed`; `errors` lists each failed step with its error and traceback. This is independent of task success and termination. |
 | `interrupted` | when present and true, the runner was stopped after the operator had already ended; the operator's termination is preserved and the command exits 130 |
 | `preflight` | every check and its verdict, from the sandbox's own vantage, before the agent started |
+| `preflight_details` | When available on failure, the reason for each failed [joint or action check](your-own-robot.md) or the error that prevented the checks from completing. |
 | `recording_check` | when `--record-wait` is used, the wait limit, elapsed wait and whether every selected camera saved its first complete frame before the task started |
 | `record_fps` | the target sampling rate per camera for a real robot recording, including the default; this is not the measured frame rate |
 | `video_export` | the per-camera video export status, output files and errors; encoding failure does not change the task verdict |

@@ -9,6 +9,13 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- Check arm and gripper action servers and joint states together during robot
+  connection checks, `exec` and `bench`. Late discovery and partial first
+  messages now have time to resolve. Failures identify the missing server or
+  joint data. Each arm must report all its configured positions in one
+  message. Different arms and grippers can publish separately. Give each
+  arm a distinct label in multi-arm configurations.
+
 ## 0.34.0
 
 - Require measured joint arrival for `fjt_send.py` and `ik_move.py`.

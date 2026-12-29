@@ -343,3 +343,25 @@ def test_connect_keeps_the_project_workspace_from_the_first_turn(tmp_path, monke
         assert not (home / 'robots').exists()
     finally:
         resource.power_off()
+
+
+def test_robot_check_reports_the_missing_server_and_stops(tmp_path, monkeypatch):
+    check, _ = checks(tmp_path)
+    monkeypatch.setattr(check, "_images", lambda *args: [])
+    stops = []
+
+    def open_robot(request):
+        request.workspace.mkdir()
+        (request.workspace / "config.yaml").write_text(FAKE_ROBOT)
+        return SimpleNamespace(sandbox="test", power_off=lambda: stops.append(request.name))
+
+    monkeypatch.setattr(connect, "open_robot", open_robot)
+    monkeypatch.setattr(connect, "run_preflight", lambda *args: {
+        "ok": False, "checks": [("trajectory_action", False)], "failed": ["trajectory_action"],
+        "details": {"trajectory_action": "No FollowJointTrajectory server ready at /arm"},
+    })
+    log = io.StringIO()
+    ok, summary = check._robot(log)
+    assert not ok and len(stops) == 1
+    assert "FollowJointTrajectory server ready at /arm" in summary
+    assert "trajectory_action" in log.getvalue()

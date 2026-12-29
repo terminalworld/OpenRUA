@@ -356,7 +356,7 @@ def test_a_machine_of_cameras_alone_lists_no_joint_states(tmp_path):
     workspace.write_machine_manifest(cfg, tmp_path / "m.yaml")
     kinds = {s["kind"] for s in yaml.safe_load((tmp_path / "m.yaml").read_text())["sensors"]}
     assert "joint_state" not in kinds
-    assert "joint_states_flow" not in dict(build_checks(cfg, _Agent()))
+    assert [key for key, _ in build_checks(cfg, _Agent())] == ["shell_sh_provisioned"]
 
 
 def test_the_path_file_for_isolated_python_lists_directories_only():

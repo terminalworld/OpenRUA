@@ -68,6 +68,9 @@ contracts; none is imported by the simulator bridge:
 Resolved configuration and explicit contracts connect the units. Robot and
 simulator components receive validated data; the sandbox seeds its workspace
 from that data. Trial preflight derives its checks from the same configuration.
+For joint states and action servers, `runner/check_motion.py` runs in the
+current sandbox with a single ROS node that exits after the check. It returns
+a separate result for each declared interface without sending any motion goals.
 Native agents communicate through their plugin transports, while the robot
 exposes ROS 2 interfaces. Shared clients use the local HTTP API and durable
 session events; benchmark artifacts remain under `runs/`.
