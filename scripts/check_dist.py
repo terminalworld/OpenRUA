@@ -311,6 +311,12 @@ def check(dist: Path, version: str) -> None:
             subprocess.run([python, *args], cwd=root, check=True)
         run("-m", "pip", "install", str(wheels[0]))
         run("-c", "from openrua import __version__; import sys; assert __version__ == sys.argv[1]", version)
+        run("-m", "openrua", "--home", str(root / "preview-home"), "init", "panda",
+            "--robot", "panda", "--sim", "robosuite", "--include-simulator")
+        for name in ("sim.py", "compose.yaml", "simulation/bridge/main.py",
+                     "simulation/Dockerfile", "environment/Dockerfile", "OpenRUA-LICENSE",
+                     "tools/perception/check_cameras.py", "tools/perception/cam_snap.py"):
+            assert (root / "panda" / name).is_file(), name
         for args in (("--version",), ("--help",), ("session", "--help"), ("update", "--help")):
             subprocess.run([str(environment / "bin" / "openrua"), *args], cwd=root, check=True)
         run("-c", """
