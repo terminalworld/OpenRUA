@@ -35,7 +35,7 @@ from openrua.errors import UnavailableError, UsageError
 from openrua.runner import live_state as state
 from openrua.runner.bringup import host_network_dds
 from openrua.runner.live import LiveRobot, RobotRequest, check_agent_cli, open_robot
-from openrua.runner.preflight import run_preflight
+from openrua.runner.preflight import failure_summary, run_preflight
 from openrua.runner.startup import phase
 from openrua.sandbox.down import down as sandbox_down
 from openrua.sandbox.up import up as sandbox_up
@@ -416,8 +416,8 @@ class Checks:
                         verdict = run_preflight(cfg, live.sandbox, agents.get(self.agent))
                         out.write(json.dumps(verdict, indent=1) + "\n")
                         if not verdict["ok"]:
-                            return False, ("came up, but the graph does not match robot.yaml: "
-                                           + ", ".join(verdict["failed"]) + " (the log has each check)")
+                            return False, ("The robot started, but preflight failed: "
+                                           + failure_summary(verdict) + ". See the robot check log.")
                     notes.append(f"start {attempt}: up")
                 finally:
                     try:

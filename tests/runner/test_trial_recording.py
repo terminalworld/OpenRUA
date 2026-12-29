@@ -112,7 +112,8 @@ def test_recording_problem_does_not_change_a_completed_task(monkeypatch, tmp_pat
 def test_failed_preflight_does_not_start_recording(monkeypatch, tmp_path, proxy_address):
     _, cfg, token = _harness(monkeypatch, tmp_path)
     monkeypatch.setattr(trial, "run_preflight", lambda *a, **kw:
-                        {"ok": False, "checks": [], "failed": ["robot interface"]})
+                        {"ok": False, "checks": [("gripper_action", False)], "failed": ["gripper_action"],
+                         "details": {"gripper_action": "No GripperCommand server ready at /hand"}})
     monkeypatch.setattr(trial, "record_cameras_of", lambda *a:
                         pytest.fail("recording must follow successful preflight"))
     rec = trial.run_trial(cfg, tmp_path / "config.yaml", tmp_path / "run", "suite", 0, 0,
@@ -121,3 +122,6 @@ def test_failed_preflight_does_not_start_recording(monkeypatch, tmp_path, proxy_
                           record_cameras=())
     assert rec["termination"] == "anomaly"
     assert "preflight failed" in rec["anomaly"]
+    assert rec["preflight_details"]["gripper_action"] == "No GripperCommand server ready at /hand"
+    assert rec["preflight_details"]["gripper_action"] in rec["anomaly"]
+    assert rec["preflight"] == [("gripper_action", False)]

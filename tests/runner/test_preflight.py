@@ -28,7 +28,8 @@ def _names(cfg):
 
     from openrua.config import normalize_arms
     view = normalize_arms(copy.deepcopy(cfg))
-    return {name: snippet for name, snippet in build_checks(view, _Agent())}
+    return {name: snippet for names, snippet in build_checks(view, _Agent())
+            for name in ((names,) if isinstance(names, str) else names)}
 
 
 def _camera_types() -> dict:
@@ -68,8 +69,9 @@ def test_every_promised_port_mints_its_check():
                      "camera_depth_intrinsics_flow",
                      "workspace_tools_importable", "moveit_ik_answers"):
         assert expected in checks, expected
-    # the joint-name assertion carries the documented first joint
+    # Check the complete group, including the last joint.
     assert "panda_joint1" in checks["joint_names_match_manual"]
+    assert "panda_joint2" in checks["joint_names_match_manual"]
     assert "/compute_ik" in checks["moveit_ik_answers"]
 
 
@@ -150,7 +152,10 @@ def test_twoarm_view_mints_per_arm_checks():
                           "benchmarks" / "capbench.yaml")
     apply_suite_overrides(cfg, "capbench_twoarm_lift")
     normalize_arms(cfg)
-    names = [n for n, _ in build_checks(cfg, _A())]
+    commands = build_checks(cfg, _A())
+    grouped = [names for names, _ in commands if isinstance(names, tuple)]
+    assert len(grouped) == 1
+    names = _names(cfg)
     for side in ("left", "right"):
         assert f"trajectory_action_{side}" in names
         assert f"gripper_action_{side}" in names
@@ -168,23 +173,22 @@ def test_flow_checks_carry_the_raised_ceiling():
     from openrua.runner.preflight import _CHECK_TIMEOUT_S
     assert _CHECK_TIMEOUT_S >= 60
     checks = _names(_ARM_CFG)
-    for flow in ("joint_states_flow", "tf_flow"):
-        assert f"timeout {_CHECK_TIMEOUT_S} " in checks[flow], flow
+    assert f"timeout {_CHECK_TIMEOUT_S} " in checks["tf_flow"]
+    assert f'"timeout": {_CHECK_TIMEOUT_S}' in checks["joint_states_flow"]
+    assert "timeout -k" in checks["joint_states_flow"]
 
 
-def test_aggregate_budget_scales_with_the_ceiling():
-    # The wrapper budget must cover every per-check ceiling firing in a row;
-    # it is DERIVED (count x ceiling + slack), so raising the ceiling can
-    # never leave the wrapper under-budgeted (a raw TimeoutExpired instead
-    # of a readable red-check list).
-    import copy
+def test_sandbox_timeout_reports_a_failure(monkeypatch):
+    import subprocess
+    from openrua.runner import preflight
 
-    from openrua.runner import preflight as preflight
-    from openrua.config import normalize_arms
-    view = normalize_arms(copy.deepcopy(_ARM_CFG))
-    n = len(preflight.build_checks(view, _Agent()))
-    expected = n * preflight._CHECK_TIMEOUT_S + 60.0
-    assert expected >= n * 60  # ceiling is at least 60 per check
+    def timeout(argv, **kwargs):
+        raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
+
+    monkeypatch.setattr(preflight.subprocess, "run", timeout)
+    result = preflight.run_preflight({}, "sandbox", _Agent(), timeout_s=3)
+    assert not result["ok"]
+    assert "timed out after 3 seconds" in preflight.failure_summary(result)
 
 
 def test_real_gate_does_not_require_a_simulation_clock():
@@ -265,23 +269,6 @@ class ListVerb:
 
 @pytest.mark.parametrize('present', [False, True])
 @pytest.mark.parametrize('exit_code', [0, 7])
-def test_action_checks_use_current_graph_and_require_a_successful_query(tmp_path, present, exit_code):
-    import subprocess
-
-    actions = {'/arm/follow_joint_trajectory': 'control_msgs/action/FollowJointTrajectory',
-               '/hand/gripper_cmd': 'control_msgs/action/GripperCommand'}
-    _write_action_verb(tmp_path, actions if present else {},
-                       {} if present else actions, exit_code)
-    checks = _names({'machine': {'backend': {'kind': 'real'}, 'ports': {
-        'trajectory': '/arm/follow_joint_trajectory', 'gripper': '/hand/gripper_cmd'}}})
-    for name in ('trajectory_action', 'gripper_action'):
-        result = subprocess.run(['bash', '-c', checks[name]], cwd=tmp_path,
-                                capture_output=True, text=True, timeout=10)
-        assert (result.returncode == 0) == (present and exit_code == 0), result.stderr
-
-
-@pytest.mark.parametrize('present', [False, True])
-@pytest.mark.parametrize('exit_code', [0, 7])
 def test_absent_gripper_requires_a_successful_current_graph_query(tmp_path, present, exit_code):
     import subprocess
 
@@ -306,3 +293,86 @@ def test_every_topic_check_bypasses_a_daemon_from_another_connection():
     for cfg in configs:
         for name, command in _names(cfg).items():
             assert not re.search(r'ros2 topic (?:echo|list|info)(?! --no-daemon)', command), name
+
+
+@pytest.mark.parametrize("report,expected", [
+    ('echo \'{"gripper_action":null}\'', None),
+    ('echo \'{"gripper_action":"No server at /hand"}\'', "No server at /hand"),
+    ("echo '{}'", "incomplete"),
+    ("echo invalid", "invalid"),
+    ("echo diagnostics >&2 && echo fail >&2 && false", "fail"),
+    ("(exit 137)", "time limit"),
+    ("(exit 124)", "time limit"),
+    ("true", "incomplete"),
+    ('(echo \'{"gripper_action":null}\' && exit 1)', "status 1"),
+])
+def test_preflight_requires_the_whole_report(monkeypatch, report, expected):
+    import subprocess
+    from openrua.runner import preflight
+
+    run = subprocess.run
+
+    def local(argv, **kwargs):
+        assert argv[:5] == ["docker", "exec", "sandbox", "bash", "-c"]
+        return run(argv[3:], **kwargs)
+
+    monkeypatch.setattr(preflight.subprocess, "run", local)
+    monkeypatch.setattr(preflight, "build_checks", lambda *a, **kw: [
+        ("ordinary", "echo version && true # plugin"), (("gripper_action",), report)])
+    result = preflight.run_preflight({}, "sandbox", _Agent())
+    assert result["ok"] == (expected is None)
+    if expected:
+        assert expected in preflight.failure_summary(result)
+    else:
+        assert result["checks"][-1] == ("gripper_action", True)
+
+
+def test_duplicate_arm_labels_cannot_overwrite_checks():
+    with pytest.raises(ValueError, match="distinct label"):
+        _names({"machine": {"arms": [{"label": "left"}, {"label": "left"}]}})
+
+
+def test_action_only_and_base_only_require_different_checks():
+    action = _names({"machine": {"ports": {"trajectory": "/arm"}}})
+    assert "trajectory_action" in action and "joint_states_flow" not in action
+    base = _names({"machine": {"base": {"type": "mobile"}}})
+    assert "joint_states_flow" in base and "trajectory_action" not in base
+
+
+def test_missing_stream_is_explained_once():
+    from openrua.runner.preflight import failure_summary
+    reason = "No messages received on /joint_states"
+    names = ["joint_states_flow", "joint_names_match_manual", "gripper_joint_reported"]
+    assert failure_summary({"failed": names, "details": dict.fromkeys(names, reason)}) == reason
+
+
+def test_sandbox_report_isolated_from_native_stdout():
+    import json
+    import shlex
+    import subprocess
+    import sys
+
+    from openrua.runner import preflight
+
+    keys, command = preflight._motion_check({"arms": [{"ports": {"trajectory": "/arm"}}]})
+    argv = shlex.split(command)
+    # Run the actual sandbox entry point with a noisy ROS implementation.
+    argv[-2] = """
+import os, sys
+from types import SimpleNamespace
+def init(args):
+    os.write(1, b"Native startup message\\n")
+def client(node, kind, port):
+    assert port == "/arm"
+    return SimpleNamespace(server_is_ready=lambda: True)
+node = SimpleNamespace(destroy_node=lambda: None)
+sys.modules["rclpy"] = SimpleNamespace(init=init, create_node=lambda name: node, shutdown=lambda: None)
+sys.modules["rclpy.action"] = SimpleNamespace(ActionClient=client)
+sys.modules["control_msgs.action"] = SimpleNamespace(FollowJointTrajectory=object, GripperCommand=object)
+sys.modules["rclpy.qos"] = SimpleNamespace(qos_profile_sensor_data=object)
+sys.modules["sensor_msgs.msg"] = SimpleNamespace(JointState=object)
+""" + argv[-2]
+    result = subprocess.run([sys.executable, *argv[argv.index("-I"):]],
+                            capture_output=True, text=True, check=True, timeout=10)
+    assert "Native startup message" in result.stderr
+    assert json.loads(result.stdout) == dict.fromkeys(keys)

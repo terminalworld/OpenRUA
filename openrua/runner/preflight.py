@@ -11,8 +11,10 @@ Leaf: no openrua imports; the agent and container name are explicit inputs.
 
 from __future__ import annotations
 
-import subprocess
+import json
 import shlex
+import subprocess
+from pathlib import Path
 
 # Per-check ceiling for the ROS topic/action/flow probes. A ceiling, not
 # a settle time: `topic echo --once` returns the instant the first
@@ -23,7 +25,7 @@ import shlex
 _CHECK_TIMEOUT_S = 60
 
 
-def _action_list(*, show_types: bool = False) -> str:
+def _action_list() -> str:
     """Use ROS's list verb with direct discovery on both supported distros.
 
     The action CLI does not expose --no-daemon on Humble or Jazzy, but
@@ -32,7 +34,7 @@ def _action_list(*, show_types: bool = False) -> str:
     code = ('from argparse import Namespace; '
             'from ros2action.verb.list import ListVerb; '
             'raise SystemExit(ListVerb().main(args=Namespace('
-            f'no_daemon=True, show_types={show_types}, count_actions=False)))')
+            'no_daemon=True, show_types=True, count_actions=False)))')
     return 'python3 -c ' + shlex.quote(code)
 
 
@@ -47,13 +49,44 @@ def _arrives(topic: str) -> str:
             ">/dev/null 2>&1; do sleep 1; done'")
 
 
-def build_checks(cfg: dict, agent, *, materials_root: str = '/workspace') -> list[tuple[str, str]]:
-    """(name, bash snippet exiting 0 on pass) pairs, from the resolved
-    config after suite overrides, the same source machine.yaml is
-    generated from. The agent is handed in by the runner."""
+def _motion_check(machine: dict) -> tuple[tuple[str, ...], str] | None:
+    """One sandbox process reports every declared action and joint group."""
+    groups, actions = {}, {}
+    arms = machine.get("arms", [])
+    labels = [arm.get("label", "") for arm in arms]
+    if len(set(labels)) != len(labels):
+        raise ValueError("Give each arm a distinct label in the robot configuration.")
+    if machine.get("base") or any(a.get("joints") or a.get("gripper") for a in arms):
+        groups["joint_states_flow"] = []
+    for arm in arms:
+        suffix = f"_{arm['label']}" if arm.get("label") else ""
+        if arm.get("joints"):
+            groups["joint_names_match_manual" + suffix] = arm["joints"]
+        joint = (arm.get("gripper") or {}).get("joint")
+        if joint:
+            groups["gripper_joint_reported" + suffix] = [joint]
+        for kind in ("trajectory", "gripper"):
+            port = arm.get("ports", {}).get(kind)
+            if port:
+                actions[kind + "_action" + suffix] = (kind, port)
+    if not (groups or actions):
+        return None
+    params = json.dumps(dict(groups=groups, actions=actions, timeout=_CHECK_TIMEOUT_S))
+    script = Path(__file__).with_name("check_motion.py").read_text()
+    # Bound startup and shutdown inside the sandbox too. Killing the host
+    # docker client alone can leave the ROS process running.
+    command = shlex.join(["timeout", "-k", "2", str(_CHECK_TIMEOUT_S + 5),
+                          "python3", "-I", "-c", script, params])
+    return (*groups, *actions), command
+
+
+def build_checks(
+    cfg: dict, agent, *, materials_root: str = '/workspace',
+) -> list[tuple[str | tuple[str, ...], str]]:
+    """Pair each command with its check name or the names in its JSON report."""
     m = cfg.get("machine", {})
     ports = m.get("ports", {})
-    checks: list[tuple[str, str]] = [
+    checks = [
         # The workspace docs say ROS is sourced in every shell, /bin/sh
         # included.
         ("shell_sh_provisioned", "sh -c 'command -v ros2'"),
@@ -68,8 +101,9 @@ def build_checks(cfg: dict, agent, *, materials_root: str = '/workspace') -> lis
         checks.append(("clock_topic",
                        f"timeout {_CHECK_TIMEOUT_S} bash -c "
                        "'until ros2 topic list --no-daemon | grep -qx /clock; do sleep 1; done'"))
-    if m.get("base") or any(a.get("joints") or a.get("gripper") for a in m.get("arms", [])):
-        checks.append(("joint_states_flow", _arrives("/joint_states")))
+    motion = _motion_check(m)
+    if motion:
+        checks.append(motion)
     # Declared frames are a promise: the pixel-to-world tool needs the
     # camera/world transform as much as depth and intrinsics, so the
     # transform stream is asserted, not assumed.
@@ -81,35 +115,11 @@ def build_checks(cfg: dict, agent, *, materials_root: str = '/workspace') -> lis
     for arm in m.get("arms", []):
         sfx = f"_{arm['label']}" if arm.get("label") else ""
         aports = arm.get("ports", {})
-        # The documented joint names must be the ones actually flowing: a
-        # joint_name_map slip would have the agent commanding panda_joint1
-        # while the robot publishes robot0_joint1.
-        joints = arm.get("joints", [])
-        if joints:
-            checks.append((f"joint_names_match_manual{sfx}",
-                           f"timeout {_CHECK_TIMEOUT_S} bash -c \"ros2 topic echo --no-daemon --once "
-                           f"/joint_states | grep -q '{joints[0]}'\""))
-        if aports.get("trajectory"):
-            command = (f"actions=$({_action_list()}) && printf '%s\\n' \"$actions\" | grep -Fxq "
-                       + shlex.quote(aports['trajectory']))
-            checks.append((f"trajectory_action{sfx}",
-                           f"timeout {_CHECK_TIMEOUT_S} bash -c {shlex.quote(command)}"))
         if aports.get("twist"):
             checks.append((f"twist_subscribed{sfx}",
                            f"timeout {_CHECK_TIMEOUT_S} bash -c \"ros2 topic info --no-daemon "
                            f"'{aports['twist']}'"
                            f" | grep -q 'Subscription count: [1-9]'\""))
-        grip_joint = (arm.get("gripper") or {}).get("joint")
-        if grip_joint:
-            # the declared joint is where the agent reads the gripper from
-            checks.append((f"gripper_joint_reported{sfx}",
-                           f"timeout {_CHECK_TIMEOUT_S} bash -c \"ros2 topic echo --no-daemon --once "
-                           f"/joint_states | grep -q '{grip_joint}'\""))
-        if aports.get("gripper"):
-            command = (f"actions=$({_action_list()}) && printf '%s\\n' \"$actions\" | grep -Fxq "
-                       + shlex.quote(aports['gripper']))
-            checks.append((f"gripper_action{sfx}",
-                           f"timeout {_CHECK_TIMEOUT_S} bash -c {shlex.quote(command)}"))
         if aports.get("wrench"):
             checks.append((f"wrench_flow{sfx}",
                            f"timeout {_CHECK_TIMEOUT_S} ros2 topic echo --no-daemon --once "
@@ -117,7 +127,7 @@ def build_checks(cfg: dict, agent, *, materials_root: str = '/workspace') -> lis
     if simulated and not any(a.get("ports", {}).get("gripper") for a in m.get("arms", [])):
         # A scene that removed the gripper must not still serve one: no
         # GripperCommand action at all, whatever its name.
-        command = (f"actions=$({_action_list(show_types=True)}) && "
+        command = (f"actions=$({_action_list()}) && "
                    "! printf '%s\\n' \"$actions\" | grep -Fq 'control_msgs/action/GripperCommand'")
         checks.append(("gripper_absent",
                        f"timeout {_CHECK_TIMEOUT_S} bash -c {shlex.quote(command)}"))
@@ -174,35 +184,62 @@ def build_checks(cfg: dict, agent, *, materials_root: str = '/workspace') -> lis
 
 def run_preflight(cfg: dict, sandbox_name: str, agent,
                  timeout_s: float | None = None, *, materials_root: str = '/workspace') -> dict:
-    """Execute all checks inside the sandbox; returns
-    {ok, checks: [(name, passed)], failed: [names]}."""
-    # The checks run sequentially in one bash script, so the wrapper
-    # budget covers every per-check ceiling firing in a row; a shorter
-    # budget would surface as a raw TimeoutExpired instead of a readable
-    # list of red checks. Derived from the ceiling and the count, so
-    # raising the ceiling cannot under-budget the wrapper.
+    """Return individual verdicts and failure reasons from the sandbox."""
+    # The joint and action checks share one command and one time budget.
+    # Other commands still run in sequence.
     checks = build_checks(cfg, agent, materials_root=materials_root)
     if timeout_s is None:
         timeout_s = len(checks) * _CHECK_TIMEOUT_S + 60.0
-    lines = ["set -u", "fail=0"]
+    lines = ["set -u"]
     for name, snippet in checks:
-        lines.append(
-            f"if {snippet} >/dev/null 2>&1; then echo \"OK {name}\"; "
-            f"else echo \"FAIL {name}\"; fail=1; fi")
-    lines.append("exit $fail")
-    script = "\n".join(lines)
-    r = subprocess.run(
-        ["docker", "exec", sandbox_name, "bash", "-c", script],
-        capture_output=True, text=True, timeout=timeout_s,
-    )
-    results, failed = [], []
-    for line in r.stdout.splitlines():
-        if line.startswith(("OK ", "FAIL ")):
-            status, name = line.split(" ", 1)
-            results.append((name, status == "OK"))
-            if status == "FAIL":
-                failed.append(name)
-    if not results:  # exec itself broke; that too is a red gate
-        failed = ["preflight_script_did_not_run"]
-    return {"ok": r.returncode == 0 and not failed,
-            "checks": results, "failed": failed}
+        if isinstance(name, tuple):
+            lines.append(f"(\n{snippet}\n) || exit $?")
+        else:
+            lines.append(f"if (\n{snippet}\n) >/dev/null 2>&1; then echo OK; else echo FAIL; fi")
+    try:
+        r = subprocess.run(
+            ["docker", "exec", sandbox_name, "bash", "-c", "\n".join(lines)],
+            capture_output=True, text=True, timeout=timeout_s,
+        )
+    except subprocess.TimeoutExpired:
+        return _script_failure(f"Sandbox checks timed out after {timeout_s:g} seconds")
+    output = r.stdout.splitlines()
+    if r.returncode:
+        if r.returncode in (124, 137):
+            return _script_failure(r.stderr.strip() + "\nThe ROS check exceeded its time limit or was killed")
+        return _script_failure(f"Sandbox checks exited with status {r.returncode}\n" + r.stderr.strip())
+    if len(output) != len(checks):
+        return _script_failure("The sandbox returned an incomplete preflight report")
+
+    results, details = [], {}
+    for (name, _), line in zip(checks, output):
+        if isinstance(name, str):
+            if line not in ("OK", "FAIL"):
+                return _script_failure("Unexpected output from the sandbox checks")
+            results.append((name, line == "OK"))
+            continue
+        try:
+            report = json.loads(line)
+        except ValueError:
+            report = None
+        if (not isinstance(report, dict) or report.keys() != set(name)
+                or any(v is not None and not isinstance(v, str) for v in report.values())):
+            return _script_failure("The ROS check returned an incomplete or invalid report")
+        for key in name:
+            results.append((key, report[key] is None))
+            if report[key]:
+                details[key] = report[key]
+    failed = [name for name, passed in results if not passed]
+    return {"ok": not failed, "checks": results, "failed": failed, "details": details}
+
+
+def _script_failure(reason):
+    return {"ok": False, "checks": [], "failed": ["preflight_script_did_not_run"],
+            "details": {"preflight_script_did_not_run": reason.strip()}}
+
+
+def failure_summary(verdict):
+    """Explain failures in both the connection check and the trial record."""
+    details = verdict.get("details", {})
+    reasons = (details.get(name, name).splitlines()[-1] for name in verdict["failed"])
+    return ". ".join(dict.fromkeys(reasons))
