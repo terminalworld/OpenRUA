@@ -16,6 +16,7 @@ Unreleased until a release is cut, and the release decides its number.
 
 - Preview `openrua init DIR --robot ./robot.yaml` to take a camera workspace
   to an existing ROS 2 environment without a running OpenRUA session.
+  Use `--include-discovery` for a private handoff with ROS network settings.
 
 - Check all named camera streams together and identify missing topics.
   Startup failures now show the exit status or timeout and a short tail
