@@ -81,6 +81,24 @@ Copying the project preserves maintained inputs. A new machine still needs
 the declared software dependencies, authentication and its own workspace
 trust. Session history remains local to OpenRUA's user directory.
 
+## Take camera tools to another computer
+
+From a project with a camera, create a new directory for the person taking
+over. This preview copies the topics and read-only tools. It leaves the
+original files and the running robot alone.
+
+```sh
+openrua init camera-project --robot ./robot.yaml
+```
+
+For a running simulation use `openrua init camera-project --robot panda --sim robosuite`.
+Copy the folder anywhere and open its README with your preferred agent.
+The receiving computer needs a ROS 2 shell on the intended graph and the
+dependencies listed in that file. It needs no OpenRUA installation or
+session. Check topic names when the setup changes. The folder contains a
+snapshot of camera declarations, without your agent profile or run history.
+Review machine.yaml before sharing device details.
+
 ## Continue your work
 
 End the session, return to the same directory later, and run `openrua` again.
