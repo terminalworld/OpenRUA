@@ -9,6 +9,8 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+## 0.35.1
+
 - Include a Panda simulation with `openrua init DIR --robot panda --sim robosuite --include-simulator`.
   The folder can build, run and stop a scene on another Docker host.
   Check interrupted runs with `python3 sim.py status`. The project checks
@@ -25,6 +27,10 @@ Unreleased until a release is cut, and the release decides its number.
 - Guide new conversations to existing project programs and checks during
   connection, maintenance and ordinary work. Keep current instructions
   separate from old observations without reorganizing user files.
+
+The preview was tested with a Docker Compose build of the Panda Lift scene,
+two concurrent projects, interrupted startup and synthetic ROS 2 camera
+messages. Live hardware handoff still needs field testing.
 
 ## 0.35.0
 
