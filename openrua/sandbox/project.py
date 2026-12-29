@@ -35,6 +35,11 @@ When connected, the robot's documentation, starter tools and machine.yaml are
 under /robot. Start with /robot/README.md. These files describe this connection;
 files from earlier sessions describe earlier observations and machines.
 
+For camera work, review the programs in tools/perception/ if present.
+Check the saved topics against the live graph. In a ROS shell outside a
+session, pass --machine .openrua/cameras.yaml to the project camera tools.
+Inside a session, pass --machine /robot/machine.yaml for this connection.
+
 Follow this project's instructions and read the code and notes relevant to
 your task. Keep programs and their usage together so the next conversation
 can continue without your chat history. Check current observations before
@@ -69,7 +74,14 @@ def prepare(cfg: dict, root: Path, materials: Path) -> None:
         text = text.replace('at the workspace root. Read it first.',
                             'in the read-only robot materials. Read it first.')
         if document == materials / 'README.md' and WORKFLOW not in text:
-            text = text.replace('## Map', '## Working in this project\n\n' + WORKFLOW + '\n## Map', 1)
+            guidance = WORKFLOW
+            if (root / 'tools/perception').is_dir():
+                guidance += (
+                    '\nFor camera work, inspect the project programs in tools/perception/ first. '
+                    'Use check_cameras.py for named cameras and cam_snap.py for a frame. '
+                    'If supported, pass --machine /robot/machine.yaml for this connection. '
+                    'Check the live topics for cameras chosen by the scene.\n')
+            text = text.replace('## Map', '## Working in this project\n\n' + guidance + '\n## Map', 1)
         document.write_text(text)
 
 

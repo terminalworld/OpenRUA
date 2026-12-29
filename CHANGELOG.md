@@ -9,6 +9,15 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- Prepare the current project with `openrua init` or choose a folder with
+  `openrua init DIR`. This saves files without opening a session or starting
+  drivers. You can still start directly with `openrua`.
+- Keep [camera programs](docs/projects.md#use-the-same-camera-programs-inside-and-outside-openrua)
+  in your project. Run `openrua init` in an existing configured project to
+  add them. The snapshot tool now accepts `--machine`, which changes the
+  workspace template hash. Tested with separate session descriptions and
+  synthetic ROS 2 streams, including a missing depth stream.
+
 ## 0.35.1
 
 - Include a Panda simulation with `openrua init DIR --robot panda --sim robosuite --include-simulator`.

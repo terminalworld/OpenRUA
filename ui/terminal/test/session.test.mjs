@@ -1334,3 +1334,25 @@ test('welcome stays above restored history until a message is sent, and yields s
   await chat.submit('/setup');
   assert.deepEqual(await running, {action: 'setup'});
 });
+
+test('init reviews files only and Esc can leave before saving', async () => {
+  const {Setup} = await import('../src/screens.mjs');
+  const selection = {robot: 'panda', sim: 'robosuite', bench: ''};
+  for (const action of ['init', 'quit']) {
+    const terminal = new Terminal();
+    const setup = new Setup({init_only: true, project: '/project', values: {}, environments: [{selection}]}, terminal);
+    const running = setup.run();
+    const page = () => setup.body.render(80).join('\n');
+    assert.match(page(), /Empty project/);
+    assert.doesNotMatch(page(), /Resume/);
+    terminal.input('\x1b[B'); terminal.input('\r'); terminal.input('\r'); terminal.input('\r');
+    assert.match(page(), /panda \/ robosuite/);
+    assert.match(page(), /Save project files/);
+    assert.doesNotMatch(page(), /Agent|start new session/);
+    if (action === 'init') terminal.input('\r');
+    else { terminal.input('\x1b'); terminal.input('\x1b'); }
+    const result = await running;
+    assert.equal(result.action, action);
+    if (action === 'init') assert.deepEqual(result.values, selection);
+  }
+});

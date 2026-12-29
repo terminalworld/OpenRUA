@@ -28,11 +28,11 @@ import yaml
 
 from openrua import agents
 from openrua.agents.registry import split_pin
-from openrua.config import compose, dump, load_yaml, paths, projects, validate
+from openrua.config import compose, dump, load_yaml, paths, validate
 from openrua.config.loader import default_agent_name, layer_agent, load_user_config
 from openrua.config.schema import Limits, RealBackend, RobotInstance, sandbox_image
-from openrua.errors import UnavailableError, UsageError
-from openrua.runner import live_state as state
+from openrua.errors import OpenRUAError, UnavailableError, UsageError
+from openrua.runner import live_state as state, project_setup
 from openrua.runner.bringup import host_network_dds
 from openrua.runner.live import LiveRobot, RobotRequest, check_agent_cli, open_robot
 from openrua.runner.preflight import failure_summary, run_preflight
@@ -539,6 +539,12 @@ class ConnectFlow:
                 await self._say('The working terminal is available, but the robot connection failed. '
                                 'Inspect python3 /openrua-runtime/robot.py logs and continue fixing it here.')
                 return
-        projects.save_selection(self.request.project, dict(robot=file, sim='', bench='', agent=self.agent,
-                                                           model=settings.get('model') or ''))
+        values = dict(robot=file, sim='', bench='', agent=self.agent, model=settings.get('model') or '')
+        try:
+            cfg = compose(file, home=self.request.home, agent=self.agent).cfg
+            project_setup.save(self.request.project, values, cfg, self.request.home)
+        except (OSError, ValueError, OpenRUAError) as exc:
+            await self._say(f'The robot is connected, but saving the project failed. {exc} '
+                            'Resolve the file problem before continuing. Keep the robot still.')
+            return
         await self._say(FIRST_MOTION)

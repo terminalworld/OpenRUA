@@ -20,7 +20,8 @@ from openrua.sandbox import workspace
 # Gripper commands report action failures through their exit status.
 # Camera tools subscribe with the ROS sensor data profile.
 # Direct motion uses per-arm bounds and requires measured arrival.
-PINNED = "a553b2616e97a43c3cff617d6e9a393b921cf18da81008c4331c20ee8c512907"
+# Camera snapshots accept an explicit manifest for the current connection.
+PINNED = "a62571e623e9a6bc95a2d13e7d76cce22bb79b86f23d014c924b90689817ef28"
 
 
 def test_workspace_template_hash_is_unchanged():

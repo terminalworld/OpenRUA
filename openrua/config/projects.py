@@ -109,6 +109,11 @@ def settings_path(directory: Path) -> Path:
 
 def save_selection(directory: Path, values: dict[str, str]) -> None:
     """Persist the project's environment choice, keeping credentials outside it."""
+    write_selection(directory, materialize(directory, values))
+
+
+def materialize(directory: Path, values: dict[str, str]) -> dict[str, str]:
+    """Resolve templates to the files this project actually maintains."""
     metadata = directory / '.openrua'
     if metadata.is_symlink() or (metadata.exists() and not metadata.is_dir()):
         raise ValueError(f'project metadata is not a plain directory: {metadata}')
@@ -120,7 +125,14 @@ def save_selection(directory: Path, values: dict[str, str]) -> None:
     if dependencies.is_symlink():
         raise ValueError(f'project dependency file must not be a symlink: {dependencies}')
     from openrua.config.templates import instantiate
-    values = instantiate(directory, values)
+    return instantiate(directory, values)
+
+
+def write_selection(directory: Path, values: dict[str, str]) -> None:
+    """Commit a materialized selection with relocatable paths."""
+    metadata = directory / '.openrua'
+    target = metadata / 'settings.json'
+    dependencies = metadata / 'requirements.txt'
     chosen = {key: values[key] for key in FIELDS}
     for key in ('robot', 'sim', 'bench', 'agent'):
         value = chosen[key]

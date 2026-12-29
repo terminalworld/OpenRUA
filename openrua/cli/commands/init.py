@@ -1,25 +1,29 @@
-"""Create a separate, editable ROS camera workspace without starting a session."""
+"""Prepare a robot project without starting a session."""
 
-from importlib.metadata import distribution
+import argparse
 from pathlib import Path
-import shutil
+import sys
 
 import yaml
 
-from openrua.cli import portable
-from openrua.config import compose
-from openrua.errors import UsageError
-from openrua.runner import check_cameras
-from openrua.sandbox import project, workspace
+from openrua.cli import portable, workspace
+from openrua.config import compose, paths, projects, startup
+from openrua.errors import OpenRUAError, UsageError
+from openrua.runner import project_setup
+from openrua.sandbox import project
+from openrua.terminal import launcher
 
 
 def add_parser(sub):
-    parser = sub.add_parser('init', help='create a portable camera workspace in a new directory',
-                            description='Copy the camera tools and topic declarations into a new '
-                            'directory. No session, device access or driver startup is needed.')
-    parser.add_argument('directory', type=Path, help='new directory to create')
-    parser.add_argument('--robot', required=True, help='robot configuration file or simulated robot type')
+    parser = sub.add_parser('init', help='prepare project files without starting a session',
+                            description='Prepare the current directory or a chosen folder. '
+                            'Use openrua on its own to set up and start a session.')
+    parser.add_argument('directory', nargs='?', type=Path, help='project directory (default: current directory)')
+    parser.add_argument('--trust-workspace', action='store_true', default=argparse.SUPPRESS,
+                        help='explicitly trust this project before updating it')
+    parser.add_argument('--robot', help='project robot configuration, simulated robot type or external camera source')
     parser.add_argument('--sim', help='simulator for a robot type')
+    parser.add_argument('--bench', help='benchmark environment')
     parser.add_argument('--include-simulator', action='store_true',
                         help='include an isolated Docker Compose setup for --robot panda --sim robosuite')
     parser.add_argument('--include-discovery', action='store_true',
@@ -28,61 +32,105 @@ def add_parser(sub):
 
 
 def run(args):
-    dest = args.directory.expanduser()
+    try:
+        return initialize(args)
+    except OpenRUAError:
+        raise
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise UsageError(f'Cannot prepare the project: {exc}') from exc
+
+
+def initialize(args):
+    if args.directory and args.workspace:
+        raise UsageError('Choose one directory with init DIR or -C DIR.')
+    dest = Path(args.directory or args.workspace or Path.cwd()).expanduser()
+    if dest.is_symlink():
+        raise UsageError('Use the project directory directly instead of a symbolic link.')
+    root = projects.resolve(dest)
+    external = (args.robot and paths.is_path(args.robot)
+                and not Path(args.robot).expanduser().resolve().is_relative_to(root))
+    if args.include_simulator or args.include_discovery or external:
+        if args.bench or not args.robot or root.exists():
+            raise UsageError('A camera export needs --robot and a new directory. '
+                             'To update a project, use a robot configuration inside it.')
+        return export(args, root)
+
+    new = not root.exists()
+    if not new and (args.trust_workspace or any(root.iterdir())):
+        root = workspace.choose(root, args.home, accept=args.trust_workspace)
+        if root is None:
+            return 0
+    overrides = {key: getattr(args, key) for key in startup.FIELDS}
+    explicit = any(overrides.values())
+    saved = projects.selection(root)
+    interactive = sys.stdin.isatty() and sys.stdout.isatty()
+    if interactive and not explicit and not (saved.get('robot') or saved.get('bench')):
+        result = launcher.run_screen({'mode': 'setup', 'init_only': True, 'project': str(root),
+                                      'values': {}, 'environments': startup.verified_environments()})
+        if result['action'] != 'init':
+            return 0
+        answers = result.get('values')
+        if not isinstance(answers, dict) or not all(isinstance(value, str) for value in answers.values()):
+            raise UsageError('Invalid setup result. No project files were saved.')
+        overrides = {key: answers.get(key) or None for key in startup.FIELDS}
+    if any(overrides.values()):
+        # Replace the environment together. Leave missing benchmark dependencies
+        # unset so the benchmark can supply its own robot and simulator.
+        if not overrides['bench']:
+            overrides = {key: value or '' for key, value in overrides.items()}
+        values = projects.options(root, overrides, relative_to=Path.cwd() if explicit else root)
+    else:
+        values = {key: saved.get(key) for key in projects.FIELDS}
+    for key in startup.FIELDS:
+        path = values[key]
+        if path and paths.is_path(path) and not Path(path).is_relative_to(root):
+            raise UsageError(f'Copy the {key} configuration into {root} before saving it.')
+    if any(values[key] for key in startup.FIELDS):
+        resolved = compose(values['robot'], values['sim'] or None, values['bench'], args.home)
+        project_setup.save(root, {key: value or '' for key, value in values.items()}, resolved.cfg, args.home)
+        if new and args.robot and args.sim and not args.bench:
+            # Preserve the portable camera example created by the original command.
+            sensors = project_setup.camera_sensors(resolved.cfg, scene_defaults=False)
+            if sensors:
+                write_camera_guide(root, sensors, resolved.cfg['machine']['backend']['ros_distro'], '# Camera workspace\n')
+    else:
+        project.initialize(root)
+    print(f'Project ready in {root}. Run openrua there to start a session.')
+    return 0
+
+
+def export(args, dest):
     if args.include_simulator and (args.robot, args.sim) != ('panda', 'robosuite'):
         raise UsageError('The simulator preview requires --robot panda --sim robosuite.')
     resolved = compose(args.robot, args.sim, home=args.home)
-    cfg = resolved.cfg
-    if args.include_discovery and cfg['machine']['backend']['kind'] != 'real':
+    backend = resolved.cfg['machine']['backend']
+    if args.include_discovery and backend['kind'] != 'real':
         raise UsageError('Use --include-discovery with a real robot configuration.')
-    cameras = cfg['machine']['cameras']
-    if args.include_simulator and cameras.get('list') is None:
-        # Use the scene's default recording views for the quick camera check.
-        cameras = dict(cameras, list=cameras['record'])
-    sensors = workspace.camera_entries(cameras)
+    sensors = project_setup.camera_sensors(resolved.cfg)
     if not sensors:
         raise UsageError('This configuration has no cameras.', hint='Choose a robot with a camera.')
-    if len({s.get('name') for s in sensors}) != len(sensors):
-        raise UsageError('Give each camera a distinct name in the robot configuration.')
-    try:
-        dest.mkdir()
-    except FileExistsError:
-        raise UsageError(f'{dest} already exists. Choose a new directory to keep existing files intact.') from None
-    except OSError as exc:
-        raise UsageError(f'Cannot create the workspace: {exc}') from exc
-    try:
-        backend = cfg['machine']['backend']
-        guide = '# Camera workspace\n'
-        if args.include_simulator:
-            portable.add_simulator(dest, resolved)
-            guide = (portable.TEMPLATES / 'simulation.md').read_text()
-        if args.include_discovery:
-            portable.add_discovery(dest, backend)
-            guide += '\n' + (portable.TEMPLATES / 'discovery.md').read_text()
-        write_camera_project(dest, sensors, backend['ros_distro'], guide)
-    except OSError as exc:
-        raise UsageError(f'Incomplete workspace in {dest}: {exc}',
-                         hint='Check the destination and retry in a new directory.') from exc
+    dest.mkdir()
+    guide = '# Camera workspace\n'
+    if args.include_simulator:
+        portable.add_simulator(dest, resolved)
+        guide = (portable.TEMPLATES / 'simulation.md').read_text()
+    if args.include_discovery:
+        portable.add_discovery(dest, backend)
+        guide += '\n' + (portable.TEMPLATES / 'discovery.md').read_text()
+    project_setup.camera_tools(dest)
+    (dest / 'AGENTS.md').write_text(
+        'Read README.md and machine.yaml first. Use the intended ROS graph. '
+        'The camera tools only observe. Leave existing drivers running.\n\n' + project.WORKFLOW)
+    write_camera_guide(dest, sensors, backend['ros_distro'], guide)
     print(f'Camera workspace created in {dest}. Open README.md to check the connection and save a frame.')
     return 0
 
 
-def write_camera_project(dest, sensors, distro, guide):
-    tools = dest / 'tools' / 'perception'
-    tools.mkdir(parents=True)
-    shutil.copyfile(Path(check_cameras.__file__), tools / 'check_cameras.py')
-    shutil.copyfile(Path(workspace.__file__).parent / 'workspace/tools/perception/cam_snap.py',
-                    tools / 'cam_snap.py')
-    license_text = distribution('openrua').read_text('licenses/LICENSE')
-    if license_text:
-        (dest / 'OpenRUA-LICENSE').write_text(license_text)
-    manifest = {'sensors': sensors}
-    (dest / 'machine.yaml').write_text(
-        '# Camera configuration at initialization. Verify topics on the current graph.\n'
-        + yaml.safe_dump(manifest, sort_keys=False))
-    (dest / 'AGENTS.md').write_text(
-        'Read README.md and machine.yaml first. Use the intended ROS graph. '
-        'The camera tools only observe. Leave existing drivers running.\n\n' + project.WORKFLOW)
+def write_camera_guide(dest, sensors, distro, guide):
+    with (dest / 'machine.yaml').open('x') as stream:
+        stream.write(
+            '# Camera configuration at initialization. Verify topics on the current graph.\n'
+            + yaml.safe_dump({'sensors': sensors}, sort_keys=False))
     named = sensors[0]['kind'] == 'camera'
     check = """Check all named streams at once.
 
@@ -90,7 +138,8 @@ def write_camera_project(dest, sensors, distro, guide):
 python3 tools/perception/check_cameras.py --timeout 10
 ```""" if named else 'Use a camera name from a live topic in place of `<name>`.'
     example = sensors[0]['name'] if named and sensors[0]['name'].isidentifier() else 'NAME'
-    (dest / 'README.md').write_text(f"""{guide}
+    with (dest / 'README.md').open('x') as stream:
+        stream.write(f"""{guide}
 ## Camera tools in a ROS shell
 
 Use this folder in your editor or open it with your coding agent. Start in
