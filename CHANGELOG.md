@@ -9,6 +9,9 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- Fix Codex experiment resumes that failed because the CLI rejected `-C`.
+  A failed launch with no new output now preserves earlier trial totals
+  without counting a restored session as new work.
 - Check arm and gripper action servers and joint states together during robot
   connection checks, `exec` and `bench`. Late discovery and partial first
   messages now have time to resolve. Failures identify the missing server or

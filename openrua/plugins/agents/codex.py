@@ -101,7 +101,6 @@ class Codex(Agent):
             "--json",
             "--skip-git-repo-check",
             "--dangerously-bypass-approvals-and-sandbox",
-            "-C", "/workspace",
             "--model", model,
             *self._config_flags(opts, limits),
             prompt,
@@ -170,9 +169,27 @@ class Codex(Agent):
         return [out]
 
     @staticmethod
-    def _rollout(transcript: Path) -> Path | None:
+    def _rollout(transcript: Path) -> list[dict] | None:
+        """Keep the native log intact, but read only this trial's prompts."""
         path = transcript.with_name(ROLLOUT)
-        return path if path.is_file() else None
+        if not path.is_file():
+            return None
+        prompts = 0
+        active = False
+        for rec in _iter_records(transcript):
+            if rec.get("type") == "turn.started":
+                prompts += 1
+            elif rec.get("type") in ("item.started", "item.completed", "turn.completed"):
+                active = True
+        if not active:
+            return None
+        # Codex appends one task per prompt to a restored session. The
+        # transcript spans all segments here, but excludes earlier trials.
+        records = list(_iter_records(path))
+        starts = [i for i, rec in enumerate(records) if _event(rec) == "task_started"]
+        if prompts and len(starts) > prompts:
+            return records[starts[-prompts]:]
+        return records
 
     def read_final(self, transcript: Path) -> dict:
         """Totals across every segment. The stream gives the segment
@@ -181,19 +198,26 @@ class Codex(Agent):
         answer, model responses as turns and per-response usage, and
         takes precedence."""
         segments = turns = 0
-        usage: dict[str, int] = {}
+        thread = None
+        by_thread = {}
         for rec in _iter_records(transcript):
             t = rec.get("type")
-            if t == "item.completed" and rec.get("item", {}).get("type") in _ACTION_ITEMS:
+            if t == "thread.started":
+                thread = rec.get("thread_id")
+            elif t == "item.completed" and rec.get("item", {}).get("type") in _ACTION_ITEMS:
                 turns += 1
             elif t == "turn.completed":
                 segments += 1
-                _add(usage, rec.get("usage"))
+                # The native CLI reports cumulative usage on resume.
+                by_thread[thread or segments] = rec.get("usage")
+        usage: dict[str, int] = {}
+        for reading in by_thread.values():
+            _add(usage, reading)
         rollout = self._rollout(transcript)
         if rollout is not None:
             responses = 0
             fine: dict[str, int] = {}
-            for rec in _iter_records(rollout):
+            for rec in rollout:
                 if _event(rec) == "token_count":
                     responses += 1
                 elif rec.get("type") == "token_usage_record":
@@ -216,7 +240,7 @@ class Codex(Agent):
         if rollout is None:
             return []
         out: list[dict] = []
-        for rec in _iter_records(rollout):
+        for rec in rollout:
             if _event(rec) != "token_count":
                 continue
             limits = rec.get("payload", {}).get("rate_limits") or {}
@@ -240,7 +264,7 @@ class Codex(Agent):
         if rollout is None:
             return None
         n = 0
-        for rec in _iter_records(rollout):
+        for rec in rollout:
             if _event(rec) == "token_count":
                 at = _iso(rec.get("timestamp"))
                 if at is not None and at <= wall_unix:
@@ -348,14 +372,14 @@ def _unwrap(command: str) -> str:
     return command
 
 
-def _exec_durations(rollout: Path) -> list[float]:
+def _exec_durations(rollout: list[dict]) -> list[float]:
     """Seconds from each exec tool call to its output, in call order,
     from the rollout's stamped ``custom_tool_call`` /
     ``custom_tool_call_output`` items matched by ``call_id``."""
     started: dict[str, float] = {}
     order: list[str] = []
     ended: dict[str, float] = {}
-    for rec in _iter_records(rollout):
+    for rec in rollout:
         if rec.get("type") != "response_item":
             continue
         p = rec.get("payload") or {}
@@ -394,17 +418,14 @@ def _iso(stamp: str | None) -> float | None:
 
 def _iter_records(transcript: Path):
     try:
-        text = transcript.read_text(errors="replace")
+        with transcript.open(errors="replace") as stream:
+            for line in stream:
+                try:
+                    yield json.loads(line)
+                except json.JSONDecodeError:
+                    continue
     except OSError:
         return
-    for line in text.splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            yield json.loads(line)
-        except json.JSONDecodeError:
-            continue
 
 
 HOOKS = Codex
