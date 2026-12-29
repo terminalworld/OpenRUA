@@ -9,6 +9,11 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+## 0.35.0
+
+- **Multi-arm upgrade**. Give each arm a distinct label before running
+  connection checks, `exec` or `bench`. Check that each arm publishes all
+  its configured joint positions together in one message.
 - Stop real robot camera capture when task execution ends, including on
   interruption. Skip automatic export when preflight prevents recording.
   Report long gaps between samples separately from MP4 export failures.
@@ -19,8 +24,9 @@ Unreleased until a release is cut, and the release decides its number.
   connection checks, `exec` and `bench`. Late discovery and partial first
   messages now have time to resolve. Failures identify the missing server or
   joint data. Each arm must report all its configured positions in one
-  message. Different arms and grippers can publish separately. Give each
-  arm a distinct label in multi-arm configurations.
+  message. Different arms and grippers can publish separately.
+- Tests cover simulated discovery delays, recorded sample intervals and
+  offline Codex resumes. Live hardware validation is still pending.
 
 ## 0.34.0
 
