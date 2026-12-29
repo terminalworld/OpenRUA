@@ -91,6 +91,7 @@ start or reconnect (without a subcommand):
 | `simulators` | list the bundled simulators |
 | `benchmarks` | list the bundled benchmarks (or one benchmark's suites and tasks) |
 | `agents` | list the bundled agents |
+| `init` | create a portable camera workspace in a new directory |
 | `build` | build simulator, sandbox, agent and proxy images |
 | `update` | update one coding agent in an existing tool image |
 | `exec` | the agent does one task on its own; the run is recorded |
@@ -167,6 +168,23 @@ listed; pass it as a path where a name is expected.
 options:
   -h, --help  show this help message and exit
   --json      machine-readable output
+```
+
+## openrua init
+
+```
+usage: openrua init [-h] --robot ROBOT [--sim SIM] directory
+
+Copy the camera tools and topic declarations into a new directory. No session,
+device access or driver startup is needed.
+
+positional arguments:
+  directory      new directory to create
+
+options:
+  -h, --help     show this help message and exit
+  --robot ROBOT  robot configuration file or simulated robot type
+  --sim SIM      simulator for a robot type
 ```
 
 ## openrua build
