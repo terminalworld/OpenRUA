@@ -75,3 +75,45 @@ def test_bundled_scene_builds_from_local_files_without_personal_settings(tmp_pat
     assert compose['simulator']['tmpfs'] == ['/tmp']
     cameras = yaml.safe_load((folder / 'machine.yaml').read_text())['sensors']
     assert [item['name'] for item in cameras] == scene['machine']['cameras']['record']
+
+
+def test_project_recovers_by_directory_and_rejects_unrelated_containers(tmp_path, monkeypatch):
+    import json
+    import subprocess
+    import sys
+    from openrua.configs.portable import sim
+
+    calls = []
+    containers = []
+
+    def docker(argv, **kwargs):
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 0, '\n'.join(map(json.dumps, containers)))
+
+    monkeypatch.setattr(subprocess, 'run', docker)
+    monkeypatch.setenv('COMPOSE_PROJECT_NAME', 'unrelated')
+
+    def invoke(folder, *args):
+        monkeypatch.setattr(sim, '__file__', str(folder / 'sim.py'))
+        monkeypatch.setattr(sys, 'argv', ['sim.py', *args])
+        calls.clear()
+        return sim.main()
+
+    first = tmp_path / 'a' / 'scene'
+    second = tmp_path / 'b' / 'scene'
+    assert invoke(first, 'run', 'ros2', 'topic', 'list') == 1
+    assert len(calls) == 1 and calls[0][1] == 'ps'
+    assert invoke(first, 'up') == 0
+    project = calls[1][calls[1].index('-p') + 1]
+    assert project != 'unrelated'
+    assert invoke(second, 'up') == 0
+    assert project not in calls[1]
+    containers.append([str(first), 'simulator', 'running'])
+    assert invoke(first, 'run', 'ros2', 'topic', 'list') == 0
+    assert '--no-deps' in calls[1] and project in calls[1]
+    containers.append([str(second), 'simulator', 'exited'])
+    assert invoke(first, 'down') == 1 and len(calls) == 1
+    containers.pop()
+    containers[0][-1] = 'exited'
+    assert invoke(first, 'down') == 0
+    assert project in calls[1] and calls[1][-1] == 'down'

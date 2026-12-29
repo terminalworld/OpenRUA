@@ -25,3 +25,9 @@ The scene stays up when you close your terminal. Check it with
 `python3 sim.py status` and read startup errors with `python3 sim.py logs`.
 Run `python3 sim.py down` before moving this folder or starting a fresh
 scene. Rebuild after changing the bridge or dependencies.
+
+If startup was interrupted, check status first. Use `up` again to wait for
+the same simulator or `down` to remove a failed container. The project
+name comes from the full directory path. If Docker reports a different
+working directory or an unexpected service under that name, sim.py stops
+and prints an inspection command. Leave other projects running.
