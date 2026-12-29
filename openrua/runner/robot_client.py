@@ -27,6 +27,10 @@ startup fails. Inspect current connection status before issuing robot commands:
     python3 /openrua-runtime/robot.py build --wait
     python3 /openrua-runtime/robot.py restart --wait
 
+Start with status and logs. Use recent results to narrow the problem before
+running more checks. Check the project for an existing diagnostic that works
+with the drivers in their current state. A restart can recalibrate hardware.
+
 These operations apply only to this session's configured resources. Build uses
 the robot's declared image recipes. Restart reads maintained configuration and
 creates a new driver; it does not restart OpenRUA or replay prior tasks. Retain

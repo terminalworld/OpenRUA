@@ -9,6 +9,24 @@ import re
 from openrua.sandbox import SandboxError
 from openrua.sandbox.workspace import seed
 
+WORKFLOW = """\
+Start with the project's instructions and the program for this task. Check
+where it runs, what it changes and whether it fits the connected hardware.
+A check may start drivers, calibrate a gripper or move the robot. For a
+status question use current results or a read-only check.
+
+Keep recurring work in a runnable program. Improve an existing one when
+possible. Collect independent readings together and report each result.
+Investigate the failed part. After verifying a fix, update the program and
+its usage so the next session can reuse it.
+
+Follow the existing layout. Where needed, use scripts/ for programs named
+by purpose, notes/ for findings by topic and observations/ for data grouped
+by run with capture times. Keep a short entry point in the project README
+with the command, dependencies and assumptions. Keep old runs separate
+from current instructions and use Git for revisions.
+"""
+
 GUIDANCE = """\
 ## OpenRUA robot project
 
@@ -17,16 +35,10 @@ When connected, the robot's documentation, starter tools and machine.yaml are
 under /robot. Start with /robot/README.md. These files describe this connection;
 files from earlier sessions describe earlier observations and machines.
 
-Before starting work, read this project's existing instructions, code and
-notes. Organize files as you work so a new conversation can continue without
-your chat history. A useful structure is scripts/ for reusable project code,
-notes/ for findings and progress, and observations/ for saved sensor data.
-Use an existing project structure when there is one; these names are suggestions.
-Record program entry points, dependencies, relevant machine assumptions,
-what was checked, and what remains to do. Keep observations identifiable by
-their acquisition time. Get current observations before relying on old state.
-Use the project's Git repository for maintained code and notes; keep generated
-data separate and choose which artifacts belong in version control.
+Follow this project's instructions and read the code and notes relevant to
+your task. Keep programs and their usage together so the next conversation
+can continue without your chat history. Check current observations before
+relying on old state. Choose which generated artifacts to track in Git.
 
 .openrua/runs/ contains OpenRUA's per-run configuration and robot logs;
 keep generated run data separate from maintained project code. Credentials
@@ -39,8 +51,8 @@ installed only inside a container disappears when that container stops.
 PROMPT = """\
 Your task: {task}
 
-You are working in a persistent robot project. Read AGENTS.md and the existing
-project code and notes before working. The current robot's documentation and
+You are working in a persistent robot project. Read AGENTS.md and follow the
+project entry points relevant to this task. The current robot's documentation and
 starter tools are at /robot; start with /robot/README.md. Inspect the current
 scene before relying on saved observations. Work until the task is done,
 verify the result, and record what a later session needs to continue.
@@ -56,6 +68,8 @@ def prepare(cfg: dict, root: Path, materials: Path) -> None:
         text = re.sub(r'(?<![\w/.-])machine\.yaml\b', '/robot/machine.yaml', text)
         text = text.replace('at the workspace root. Read it first.',
                             'in the read-only robot materials. Read it first.')
+        if document == materials / 'README.md' and WORKFLOW not in text:
+            text = text.replace('## Map', '## Working in this project\n\n' + WORKFLOW + '\n## Map', 1)
         document.write_text(text)
 
 
