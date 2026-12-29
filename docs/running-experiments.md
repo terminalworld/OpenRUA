@@ -281,6 +281,10 @@ was waited out), `active_seconds`, `suspended_seconds`,
 `resume_on_quota_wall`, `resumes`, `quota_resolved`, `quota_gave_up_on`,
 `lost_containers`.
 
+Turn and token totals cover all segments of the trial. If the launcher
+produces no new output on resume, `termination` is `launcher_failed` and
+the totals still include the work done before the interruption.
+
 ## provenance.json
 
 `openrua_version` and `openrua_commit` (with `git_dirty`), `sim_image`

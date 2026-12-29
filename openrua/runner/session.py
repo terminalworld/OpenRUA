@@ -187,7 +187,7 @@ def wait_for_window(resets_at, ctx: dict, meta: dict, max_wait_s: float,
 
 
 def summarize(meta: dict, segments: list[dict], last_quota: dict, active_s: float,
-              suspended_s: float, transcript: Path, agent) -> None:
+              suspended_s: float, fin: dict) -> None:
     """Totals and verdicts over all segments, into ``meta``."""
     meta["segments"] = len(segments)
     meta["resumes"] = max(0, len(segments) - 1)
@@ -203,25 +203,12 @@ def summarize(meta: dict, segments: list[dict], last_quota: dict, active_s: floa
     meta["active_seconds"] = round(active_s, 1)
     meta["suspended_seconds"] = round(suspended_s, 1)
     meta["segment_detail"] = segments
-    # The launcher opens the transcript before the CLI runs, so a CLI
-    # that hung producing nothing (bad credentials, dead proxy) leaves an
-    # empty file, on the timeout path too. A nonzero exit alone is not
-    # the signal: the CLI exits nonzero on a legitimate max-turns as well.
-    stopped = meta.get("termination") == "stopped"   # a person's stop says why it ended
-    if not stopped and (not transcript.exists() or not transcript.read_text().strip()):
-        meta["termination"] = "launcher_failed"
-    # Turn count and the max-turns verdict from the CLI's final record,
-    # read by the agent's hooks (the transcript format is agent
-    # knowledge; across segments it reports the trial's totals). Whether
-    # the attempt counts (quota-voided, corrupt) is decided post hoc from
-    # the artifacts, not here.
-    fin = agent.read_final(transcript)
     if fin:
         meta["num_turns"] = fin.get("num_turns")
         for k in ("usage", "cost_usd", "duration_ms"):
             if fin.get(k) is not None:
                 meta[k] = fin[k]
-        if fin.get("hit_max_turns") and not stopped:
+        if fin.get("hit_max_turns") and meta["termination"] not in ("stopped", "launcher_failed"):
             meta["termination"] = "max_turns"
 
 
@@ -261,6 +248,7 @@ def agent_operator(ctx: dict) -> dict:
     active_s = 0.0
     suspended_s = 0.0
     turns_used = 0
+    totals: dict = {}
     segments: list[dict] = []
     resumed = False
     last_quota: dict = {}
@@ -283,11 +271,11 @@ def agent_operator(ctx: dict) -> dict:
         mark = _line_count(transcript) if resumed else 0
         if not resumed:
             transcript.write_text("")   # as the launcher does; a retry's old lines are not shown
+        offset = transcript.stat().st_size if transcript.exists() else 0
         watching = threading.Event()
         if progress is not None:
             viewer = threading.Thread(target=follow, daemon=True, args=(
-                transcript, agent, progress, watching,
-                transcript.stat().st_size if transcript.exists() else 0))
+                transcript, agent, progress, watching, offset))
             viewer.start()
         try:
             t0, t1, timed_out = run_segment(cmd, trial_dir, env, remaining_s, meta)
@@ -302,12 +290,6 @@ def agent_operator(ctx: dict) -> dict:
             # gone: end it and everything it started (its motion tools
             # cancel their goals on TERM).
             stop_processes(ctx["sandbox"])
-        # What the CLI wrote in its own profile directory this segment
-        # (a session log, say) is kept now, before the transcript hooks
-        # below and in summarize() read the segment; the trial's
-        # finalize collects once more and scrubs.
-        if ctx.get("profile_dir"):
-            agent.collect(Path(ctx["profile_dir"]), trial_dir)
         # Absolute bounds, not just a duration: post-hoc budget judging
         # asks how much active time had passed when a success latched,
         # and only per-segment timestamps can answer that for a
@@ -317,9 +299,17 @@ def agent_operator(ctx: dict) -> dict:
                          "active_s": round(t1 - t0, 1),
                          "turn_budget": remaining_turns,
                          "resumed": resumed})
-        fin_so_far = agent.read_final(transcript)
-        if fin_so_far.get("num_turns") is not None:
-            turns_used = fin_so_far["num_turns"]
+        # A failed resume can leave a perfectly readable *previous* segment.
+        # Keep its totals and quota verdict until the CLI writes new output.
+        if not _has_output(transcript, offset):
+            if not stopped:
+                meta["termination"] = "launcher_failed"
+            break
+        if ctx.get("profile_dir"):
+            agent.collect(Path(ctx["profile_dir"]), trial_dir)
+        totals = agent.read_final(transcript)
+        if totals.get("num_turns") is not None:
+            turns_used = totals["num_turns"]
         # A quota rejection is the one reason to wait rather than
         # finish; success, max turns and a dead CLI all end the trial.
         # Read this segment only: a whole-file verdict would re-suspend a
@@ -344,10 +334,19 @@ def agent_operator(ctx: dict) -> dict:
         time.sleep(wait_s)
         suspended_s += wait_s
         resumed = True
-    summarize(meta, segments, last_quota, active_s, suspended_s, transcript, agent)
+    summarize(meta, segments, last_quota, active_s, suspended_s, totals)
     if progress is not None:
         progress({"kind": "done"})   # the agent is gone, whatever it left running
     return meta
+
+
+def _has_output(path: Path, offset: int) -> bool:
+    try:
+        with path.open("rb") as stream:
+            stream.seek(offset)
+            return any(line.strip() for line in stream)
+    except FileNotFoundError:
+        return False
 
 
 def _line_count(path: Path) -> int:

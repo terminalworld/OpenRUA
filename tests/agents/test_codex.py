@@ -57,17 +57,23 @@ def test_launch_argv_is_headless_json_with_the_container_as_the_sandbox():
     resumed = a.launch_argv("box", "Continue.", "m", 10, "http://p", resume=True, session_id="x")
     i = resumed.index("codex")
     assert resumed[i + 1:i + 4] == ["exec", "resume", "--last"]
+    for cmd in (argv, resumed):
+        assert cmd[cmd.index("-w") + 1] == "/workspace"
+        assert "-C" not in cmd and "--cd" not in cmd
     with_token = a.launch_argv("box", "t", "m", 1, "http://p", token_file="/f")
     assert "--env-file" in with_token and "/f" in with_token
 
 
-def test_read_final_counts_items_and_sums_usage(tmp_path):
+def test_read_final_counts_items_and_uses_cumulative_usage_per_thread(tmp_path):
     a = agents.get("codex")
     fin = a.read_final(_transcript(tmp_path))
     assert fin["num_turns"] == 4 and fin["hit_max_turns"] is False and fin["segments"] == 1
     assert fin["usage"]["input_tokens"] == 43705 and fin["usage"]["output_tokens"] == 347
-    two = _transcript(tmp_path, EVENTS + EVENTS)
-    assert a.read_final(two)["segments"] == 2 and a.read_final(two)["usage"]["output_tokens"] == 694
+    resumed = EVENTS[:-1] + [{"type": "turn.completed", "usage": {"output_tokens": 500}}]
+    two = a.read_final(_transcript(tmp_path, EVENTS + resumed))
+    assert two["segments"] == 2 and two["usage"]["output_tokens"] == 500
+    other = [{"type": "thread.started", "thread_id": "other"}, *EVENTS[1:]]
+    assert a.read_final(_transcript(tmp_path, EVENTS + other))["usage"]["output_tokens"] == 694
     assert a.read_final(tmp_path / "missing.jsonl") == {}
 
 
@@ -116,6 +122,32 @@ def test_collect_keeps_the_session_log_beside_the_transcript(tmp_path):
     assert kept == [trial / "rollout.jsonl"]
     assert kept[0].read_text().endswith("\n")
     assert agents.get("codex").collect(tmp_path / "empty", trial / "other") == []
+
+
+def test_failed_resume_does_not_charge_the_restored_session(tmp_path):
+    (tmp_path / "rollout.jsonl").write_text("\n".join(_rollout_lines()))
+    agent = agents.get("codex")
+    for events in ([], [EVENTS[0], {"type": "error", "message": "Failed to resume"}],
+                   [*EVENTS[:2], {"type": "turn.failed"}]):
+        transcript = _transcript(tmp_path, events)
+        assert agent.read_final(transcript) == {}
+        assert agent.read_rate_limits(transcript) == []
+        assert agent.assistant_turns_before(transcript, 1e10) is None
+
+
+def test_restored_thread_counts_only_prompts_in_this_trial(tmp_path):
+    start = json.dumps({"type": "event_msg", "payload": {"type": "task_started"}})
+    lines = [start, *_rollout_lines(), start, *_rollout_lines()[-3:]]
+    (tmp_path / "rollout.jsonl").write_text("\n".join(lines))
+    agent = agents.get("codex")
+    # One new prompt after importing an old log, or both in the same trial.
+    for events, turns in ((EVENTS, 1), (EVENTS + EVENTS, 4)):
+        transcript = _transcript(tmp_path, events)
+        final = agent.read_final(transcript)
+        assert final["num_turns"] == turns
+        assert final["usage"]["input_tokens"] == turns * 1000
+        assert len(agent.read_rate_limits(transcript)) == turns
+        assert agent.assistant_turns_before(transcript, 1e10) == turns
 
 
 def test_rollout_gives_model_responses_as_turns_readings_and_dating(tmp_path):

@@ -102,6 +102,30 @@ def test_wall_suspends_and_the_same_session_resumes(harness):
             "internet": "model-only", "web_search": False, "account_connectors": False}
 
 
+def test_empty_resume_preserves_previous_work_and_does_not_resolve_quota(harness):
+    meta = harness([[INIT, WALL, _result(4, "error_during_execution")], []])
+    assert meta["termination"] == "launcher_failed"
+    assert meta["quota_resolved"] is False
+    assert meta["num_turns"] == 4 and meta["usage"]["output_tokens"] == 1
+    assert len(harness.launched) == 2
+
+
+def test_manual_stop_before_resume_output_keeps_the_stop_reason(harness, monkeypatch):
+    original = R.run_segment
+    monkeypatch.setattr(R, "stop_processes", lambda sandbox: None)
+
+    def run_segment(cmd, trial_dir, env, timeout_s, meta):
+        result = original(cmd, trial_dir, env, timeout_s, meta)
+        if "--resume" in cmd:
+            meta["termination"] = "stopped"
+        return result
+
+    monkeypatch.setattr(R, "run_segment", run_segment)
+    meta = harness([[INIT, WALL, _result(4, "error_during_execution")], []])
+    assert meta["termination"] == "stopped" and meta["num_turns"] == 4
+    assert meta["quota_resolved"] is False
+
+
 def test_resumed_trial_that_runs_out_the_clock_is_resolved(harness, monkeypatch):
     # Regression (2026-09-28): the first segment met a wall and was waited
     # out; the second ran until the active wall clock expired. The loop
