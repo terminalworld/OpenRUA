@@ -8,6 +8,7 @@ export class Setup extends Screen {
     super(terminal, host);
     this.spec = spec; this.values = {...spec.values};
     this.authentication = {...spec.authentication}; this.positions = new Map();
+    this.initOnly = spec.init_only;
     this.intent = spec.intent || 'start';
     this.agentStep = spec.agent_step ?? spec.view === 'agent-step';
     this.ui.setHeading('OpenRUA · Setup', spec.project || spec.location);
@@ -45,13 +46,22 @@ export class Setup extends Screen {
   }
   environment() {
     this.list('Environment', 'Choose your environment', [
-      {value: 'real', label: 'Real robot', description: 'Use a project configuration or connect a robot'},
+      {value: 'real', label: 'Real robot', description: this.initOnly ? 'Use a configuration in this project' : 'Use a project configuration or connect a robot'},
       {value: 'simulation', label: 'Simulation', description: 'Explore a scene or work on a benchmark task'},
-      {value: 'history', label: 'Resume a conversation…'},
-    ], value => value === 'real' ? this.real() : value === 'simulation' ? this.simulation() : this.submit('history'),
-    () => (this.values.robot || this.values.bench) ? this.menu() : this.finish());
+      this.initOnly ? {value: 'empty', label: 'Empty project', description: 'Choose an environment later'}
+        : {value: 'history', label: 'Resume a conversation…'},
+    ], value => {
+      if (value === 'real') this.real();
+      else if (value === 'simulation') this.simulation();
+      else if (value === 'empty') { this.values = {}; this.menu(); }
+      else this.submit('history');
+    }, () => !this.initOnly && (this.values.robot || this.values.bench) ? this.menu() : this.finish());
   }
   real() {
+    if (this.initOnly) {
+      this.values = {};
+      return this.edit('robot', 'Robot configuration path in this project', true, () => this.environment());
+    }
     this.list('Environment › Real robot', 'Choose a connection', [
       {value: 'project', label: 'Use a project configuration…'},
       {value: 'new', label: 'Connect a new robot…'},
@@ -64,7 +74,7 @@ export class Setup extends Screen {
   simulation() {
     this.list('Environment › Simulation', 'Choose a simulation', [
       {value: 'scene', label: 'Simulation scene', description: 'Explore a simulated environment'},
-      {value: 'benchmark', label: 'Benchmark environment', description: 'Work on a task; this does not start batch evaluation'},
+      {value: 'benchmark', label: 'Benchmark environment', description: 'Explore a task without running a batch'},
     ], value => this.environments(value === 'benchmark'), () => this.environment());
   }
   environments(benchmark) {
@@ -77,7 +87,7 @@ export class Setup extends Screen {
       this.intent = 'start';
       if (value === 'custom') {
         this.values.bench = ''; this.values.sim = '';
-        if (benchmark) this.values.robot = '';
+        if (benchmark || this.initOnly) this.values.robot = '';
         this.edit(benchmark ? 'bench' : 'sim', benchmark ? 'Benchmark configuration path' : 'Simulator configuration path', true,
           () => this.environments(benchmark), !benchmark && !this.values.robot
             ? () => this.edit('robot', 'Robot type or configuration', true, () => this.environments(false), () => this.chooseAgent())
@@ -87,8 +97,17 @@ export class Setup extends Screen {
   }
   menu() {
     this.agentStep = false;
+    const empty = this.initOnly ? 'Empty project' : 'Not selected';
     const environment = this.intent === 'connect' ? 'Real robot / New connection'
-      : this.values.bench || [this.values.robot, this.values.sim].filter(Boolean).join(' / ') || 'Not selected';
+      : this.values.bench || [this.values.robot, this.values.sim].filter(Boolean).join(' / ') || empty;
+    if (this.initOnly) {
+      return this.list('Review', 'Prepare project files?', [
+        {value: 'init', label: 'Save project files'},
+        {value: 'environment', label: 'Change environment…'},
+      ], value => value === 'init' ? this.submit('init') : this.environment(), () => this.environment(),
+      {summary: [plain(environment),
+        muted('No session or drivers will start.')]});
+    }
     this.list('Review', 'Review your project', [
       {value: 'start', label: this.intent === 'connect' ? 'Connect robot'
         : this.spec.previous_session ? 'Save project and start new session' : 'Save project and start'},
@@ -108,6 +127,7 @@ export class Setup extends Screen {
       `  ${plain(this.values.agent || 'Configured default agent')} · ${plain(this.values.model || 'Default model')}`]});
   }
   chooseAgent(step = true) {
+    if (this.initOnly) return this.menu();
     this.agentStep = step;
     const names = [...(this.spec.choices.agent || [])];
     if (this.values.agent && !names.includes(this.values.agent)) names.unshift(this.values.agent);

@@ -10,7 +10,8 @@ from pathlib import Path
 from openrua import agents, config
 from openrua.config import paths, projects, settings
 from openrua.cli import workspace
-from openrua.errors import UsageError
+from openrua.errors import OpenRUAError, UsageError
+from openrua.runner import project_setup
 
 # flag -> key path in the defaults file; an agent's facts go under
 # agents.<name>, the agent being --agent, else the file's, else the package's
@@ -20,7 +21,12 @@ FACTS = {"model": "model", "credentials_dir": "credentials_dir", "version": "ver
 
 def run(args) -> int:
     if not args.user and args.what != 'schema':
-        return project_config(args)
+        try:
+            return project_config(args)
+        except OpenRUAError:
+            raise
+        except (OSError, ValueError) as exc:
+            raise UsageError(f'Cannot access project settings: {exc}') from exc
     if args.user and any(getattr(args, key) is not None for key in ('robot', 'sim', 'bench')):
         raise UsageError('robot, simulator and benchmark choices belong to a project',
                          hint='run openrua config set in that project without --user')
@@ -83,10 +89,15 @@ def project_config(args) -> int:
         return 0
     chosen = projects.options(root, {key: '' if value == 'null' else value
                                     for key, value in overrides.items()}, relative_to=Path.cwd())
+    values = {key: value or '' for key, value in chosen.items()}
+    cfg = None
     if chosen.get('robot') or chosen.get('bench'):
-        config.compose(chosen['robot'], chosen['sim'], chosen['bench'], args.home,
-                       agent=chosen['agent'], model=chosen['model'])
-    projects.save_selection(root, {key: value or '' for key, value in chosen.items()})
+        cfg = config.compose(chosen['robot'], chosen['sim'], chosen['bench'], args.home,
+                             agent=chosen['agent'], model=chosen['model']).cfg
+    if any(overrides.get(key) is not None for key in ('robot', 'sim', 'bench')):
+        project_setup.save(root, values, cfg, args.home)
+    else:
+        projects.save_selection(root, values)
     print(f'Saved project settings: {path}')
     return 0
 

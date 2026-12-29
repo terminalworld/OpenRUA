@@ -26,7 +26,31 @@ For a noninteractive launch, explicitly accept it with `--trust-workspace`.
 Then select a robot and start as usual. Your directory is mounted directly
 at `/workspace` in the agent's terminal. OpenRUA preserves its permissions
 and existing files. It adds project guidance to `AGENTS.md` once, retaining
-any existing instructions, and keeps generated files under `.openrua/`.
+any existing instructions. Project settings and run records live under
+`.openrua/`. You can start here without running `init` first.
+
+## Prepare files without opening a session
+
+Use `openrua init` in the project or `openrua init DIR` to prepare a different
+directory. This in-place workflow is available on the main branch after
+0.35.1. It needs no agent login, image build or running robot.
+
+In a terminal, choose an existing robot configuration in the project, a
+simulation or **Empty project**. Review your choice before saving. With no
+terminal and no environment selected, OpenRUA adds just the project guidance
+and ignore rules. To select a simulation directly, run one of these commands
+in the project you want to prepare.
+
+```sh
+openrua init --robot panda --sim robosuite
+openrua init --bench libero_pro
+```
+
+For a nonempty directory, confirm trust before OpenRUA reads project settings.
+In a script, use `--trust-workspace` only for a directory you trust.
+Running `openrua init` again uses the saved environment and refreshes its
+camera topics. To choose your agent when you start, use `openrua --setup`.
+Plain `openrua` uses your configured default agent if you saved only an environment.
 
 ## Save a project environment
 
@@ -81,6 +105,36 @@ Copying the project preserves maintained inputs. A new machine still needs
 the declared software dependencies, authentication and its own workspace
 trust. Session history remains local to OpenRUA's user directory.
 
+## Use the same camera programs inside and outside OpenRUA
+
+When you save an environment with cameras, OpenRUA offers two programs in
+`tools/perception/`. Review them before running them. Keep your improvements
+in this directory. Existing files keep their contents, and reopening a session
+leaves removed tools alone. OpenRUA uses its own checks during startup.
+
+In an OpenRUA session, use the current connection's description. For example,
+in a Panda simulation, save a frame from the scene's main camera.
+
+```sh
+python3 tools/perception/cam_snap.py agentview observations/scene.png --machine /robot/machine.yaml
+```
+
+In a ROS 2 shell connected to the intended graph, check the saved topics
+against `ros2 topic list --no-daemon`. Then check all named streams together
+and save a frame. Replace `wrist` with a camera name from your project.
+
+```sh
+python3 tools/perception/check_cameras.py --machine .openrua/cameras.yaml --timeout 10
+python3 tools/perception/cam_snap.py wrist observations/wrist.png --machine .openrua/cameras.yaml
+```
+
+The scripts need rclpy, sensor_msgs and PyYAML. For images, also install
+cv_bridge, OpenCV and NumPy. The generated `.openrua/cameras.yaml` describes
+your saved configuration. For scenes with dynamic camera names it uses the
+default recording views when available. Check live topics for other views.
+Edit the source declarations and run `openrua init` to refresh this file.
+Temporary launch options leave it alone.
+
 ## Take camera tools to another computer
 
 From a project with a camera, create a new directory for the person taking
@@ -92,6 +146,8 @@ openrua init camera-project --robot ./robot.yaml
 ```
 
 For a running simulation use `openrua init camera-project --robot panda --sim robosuite`.
+In a new folder this command also provides a standalone README and a
+`machine.yaml` snapshot. These two files stay as created on later updates.
 Copy the folder anywhere and open its README with your preferred agent.
 The receiving computer needs a ROS 2 shell on the intended graph and the
 dependencies listed in that file. It needs no OpenRUA installation or
@@ -154,6 +210,7 @@ your files. For a new project, one possible layout is:
 cup-sorting/
   AGENTS.md                project instructions, including OpenRUA guidance
   scripts/                 maintained project programs
+  tools/perception/        editable camera programs when cameras are configured
   notes/                   findings, progress and program entry points
   observations/            saved sensor data, identified by acquisition time
   .openrua/

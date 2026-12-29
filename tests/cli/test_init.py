@@ -145,3 +145,132 @@ def test_private_discovery_settings_are_opt_in_and_exclude_launch(tmp_path):
     settings = yaml.safe_load((peers / 'discovery.yaml').read_text())
     assert settings['ROS_STATIC_PEERS'] == '192.0.2.9'
     assert '192.0.2.9' in (peers / settings['FASTRTPS_DEFAULT_PROFILES_FILE']).read_text()
+
+
+def test_init_here_respects_trust_and_existing_instructions(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    home = tmp_path / 'personal'
+    args = ['--home', str(home), 'init']
+    Path('AGENTS.md').write_text('Ask before moving.\n')
+    Path('README.md').write_text('My arm')
+    assert main(args) == 2
+    assert not Path('.openrua').exists()
+    assert main([*args, '--trust-workspace']) == 0
+    assert main(args) == 0
+    instructions = Path('AGENTS.md').read_text()
+    assert instructions.startswith('Ask before moving.')
+    assert instructions.count('## OpenRUA robot project') == 1
+    assert Path('README.md').read_text() == 'My arm'
+    assert not Path('tools').exists()
+    assert not Path('.openrua/settings.json').exists()
+
+
+def test_interactive_init_can_cancel_and_save_without_an_agent(tmp_path, monkeypatch):
+    from openrua.config import projects
+    from openrua.terminal import launcher
+    import sys
+    root = tmp_path / 'panda'
+    home = tmp_path / 'personal'
+    monkeypatch.setattr(sys.stdin, 'isatty', lambda: True)
+    monkeypatch.setattr(sys.stdout, 'isatty', lambda: True)
+    args = ['--home', str(home), 'init', str(root)]
+    monkeypatch.setattr(launcher, 'run_screen', lambda spec: {'action': 'quit'})
+    assert main(args) == 0
+    assert not root.exists()
+    def choose(spec):
+        assert spec['init_only'] and spec['project'] == str(root)
+        return {'action': 'init', 'values': next(e['selection'] for e in spec['environments']
+                                                  if not e['selection']['bench'])}
+    monkeypatch.setattr(launcher, 'run_screen', choose)
+    assert main(args) == 0
+    saved = projects.selection(root)
+    assert not saved['agent'] and not saved['model']
+    assert Path(saved['robot']).is_relative_to(root)
+    assert (root / 'tools/perception/check_cameras.py').exists()
+    assert not (root / '.openrua/runs').exists()
+    assert not home.exists()
+
+
+def test_init_refresh_and_session_manifests_are_independent(tmp_path, monkeypatch):
+    from openrua.config import compose, projects
+    from openrua.sandbox import project
+    root = tmp_path / 'project'
+    root.mkdir()
+    monkeypatch.chdir(root)
+    Path('machine.yaml').write_text('old machine')
+    robot = Path('robot.yaml')
+    robot.write_text(REAL.replace('list: []', 'list: [{name: palm, type: ./camera.yaml}]'))
+    camera = Path('camera.yaml')
+    camera.write_text('model: stereo\ntopics: {color: "/{name}/rgb", info: "/{name}/info"}\n')
+    home = tmp_path / 'personal'
+    args = ['--home', str(home)]
+    assert main([*args, 'config', 'set', '--trust-workspace', '--robot', './robot.yaml',
+                 '--agent', 'codex', '--model', 'mine']) == 0
+    tool = Path('tools/perception/check_cameras.py')
+    tool.write_text('raise AssertionError("user program must never run on setup")\n')
+    snap = tool.with_name('cam_snap.py')
+    snap.unlink()
+    manifest = Path('.openrua/cameras.yaml')
+    assert '/palm/rgb' in manifest.read_text()
+    camera.write_text(camera.read_text().replace('rgb', 'new'))
+    assert main([*args, 'init']) == 0
+    assert '/palm/new' in manifest.read_text()
+    assert projects.selection(root)['model'] == 'mine'
+    template = robot.read_text()
+    for name in ('one', 'two'):
+        robot.write_text(template.replace('palm', name))
+        cfg = compose('./robot.yaml', home=home).cfg
+        project.prepare(cfg, root, tmp_path / name)
+    for name in ('one', 'two'):
+        assert f'/{name}/new' in (tmp_path / name / 'machine.yaml').read_text()
+        assert '--machine /robot/machine.yaml' in (tmp_path / name / 'README.md').read_text()
+    assert '/palm/new' in manifest.read_text()
+    assert Path('machine.yaml').read_text() == 'old machine'
+    assert tool.read_text().startswith('raise AssertionError')
+    assert not snap.exists()
+    robot.write_text(REAL)
+    assert main([*args, 'init']) == 0
+    assert yaml.safe_load(manifest.read_text())['sensors'] == []
+
+
+def test_init_does_not_follow_project_links_or_replace_foreign_manifest(tmp_path):
+    root = tmp_path / 'project'
+    root.mkdir()
+    outside = tmp_path / 'other'
+    outside.mkdir()
+    (root / 'tools').symlink_to(outside)
+    args = ['--home', str(tmp_path / 'personal'), 'init', str(root), '--trust-workspace',
+            '--robot', 'panda', '--sim', 'robosuite']
+    assert main(args) == 2
+    assert not list(outside.iterdir())
+    (root / 'tools').unlink()
+    target = root / '.openrua/cameras.yaml'
+    target.write_text('mine')
+    assert main(args) == 2
+    assert target.read_text() == 'mine'
+    assert not (root / '.openrua/settings.json').exists()
+
+
+def test_benchmark_supplies_its_own_environment(tmp_path):
+    from openrua.config import projects
+    root = tmp_path / 'project'
+    args = ['--home', str(tmp_path / 'personal'), 'init', str(root)]
+    assert main([*args, '--bench', 'libero_pro']) == 0
+    saved = projects.selection(root)
+    assert [Path(saved[key]).stem for key in ('robot', 'sim', 'bench')] == ['panda', 'robosuite', 'libero_pro']
+    assert main([*args, '--trust-workspace']) == 0
+    assert projects.selection(root) == saved
+
+
+def test_reselecting_a_bundled_scene_uses_local_camera_edits(tmp_path):
+    from openrua.config import projects
+    root = tmp_path / 'project'
+    args = ['--home', str(tmp_path / 'home'), 'init', str(root), '--trust-workspace',
+            '--robot', 'panda', '--sim', 'robosuite']
+    assert main(args) == 0
+    simulator = Path(projects.selection(root)['sim'])
+    simulator.write_text(simulator.read_text().replace('record: [agentview, robot0_eye_in_hand]',
+                                                       'record: [myview]'))
+    assert main(args) == 0
+    cameras = yaml.safe_load((root / '.openrua/cameras.yaml').read_text())
+    assert [s['name'] for s in cameras['sensors']] == ['myview']

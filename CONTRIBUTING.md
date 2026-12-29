@@ -154,6 +154,29 @@ in `examples/`.
 - Fail loud with the fix in the message; never return a dead artifact
   silently.
 
+## Release checklist
+
+Use this checklist during a change, before merging it and again at release.
+A documentation fix can skip steps that do not apply.
+
+* **Every user-facing change** belongs under Unreleased in [CHANGELOG.md](CHANGELOG.md).
+  Explain what changes, who needs to act and what was tested. Update the
+  relevant guides and examples together. Regenerate the CLI and config
+  references when their sources change.
+* **Important features** get a short announcement in [project news](docs/news.md)
+  with a link to a working example and the release when it ships.
+* **README News** highlights a few milestones that give a new visitor a
+  reason to try OpenRUA. Check the rendered page before changing it.
+  Keep routine fixes and release details in the changelog. Describe previews
+  within their verified scope.
+* **Every release** follows the process below. Verify the tag, GitHub
+  release and PyPI artifacts. Install the published package in a clean
+  environment and run the documented entry point. Include links and any
+  untested cases in the handoff.
+* **Launch material** is optional. For a workflow worth demonstrating,
+  propose a real example for a video or social post. Publishing externally
+  requires separate approval.
+
 ## Releasing
 
 Each release archives a tested batch of useful changes. We currently use one

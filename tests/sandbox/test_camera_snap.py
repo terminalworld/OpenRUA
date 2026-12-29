@@ -59,3 +59,14 @@ def test_opencv_write_failure_is_not_reported_as_success(camera, tmp_path, monke
     with pytest.raises(OSError, match='could not save image'):
         tool.main()
     assert capsys.readouterr().out == ''
+
+
+def test_explicit_machine_selects_current_topic(camera, tmp_path, monkeypatch):
+    tool, _ = camera
+    manifest = tmp_path / 'current.yaml'
+    manifest.write_text('sensors: [{kind: camera, name: wrist, color: /new/image}]')
+    assert tool.camera_topic('wrist', 'color', manifest) == '/new/image'
+    out = tmp_path / 'frame.png'
+    monkeypatch.setattr(sys, 'argv', ['cam_snap', 'wrist', str(out), '--machine', str(manifest)])
+    tool.main()
+    assert out.is_file()

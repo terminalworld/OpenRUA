@@ -12,7 +12,7 @@ from openrua.config import paths, projects, settings, startup
 from openrua.cli import agent_settings, docker_setup, updates, workspace
 from openrua.cli.preparation import prepare
 from openrua.errors import NotFound, OpenRUAError, UnavailableError, UsageError
-from openrua.runner import service, history, live_state
+from openrua.runner import service, history, live_state, project_setup
 from openrua.runner.limits import limit_overrides
 
 # Command arguments belong here; the service launcher only sees explicit argv.
@@ -123,10 +123,9 @@ def setup_values(project: Path, incoming: dict) -> dict:
 
 
 def save_guided_values(home: Path, values: dict, project: Path) -> None:
-    validate_values(home, values)
-    projects.save_selection(project, values)
+    cfg = validate_values(home, values)
+    project_setup.save(project, values, cfg, home)
     if 'auth_mode' in values and values['agent']:
-        cfg = validate_values(home, values)
         settings.update(home, {}, {'auth': cfg['agent']['auth']}, agent=values['agent'])
 
 

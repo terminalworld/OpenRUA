@@ -2,7 +2,7 @@
 """Save one frame from a camera to a PNG.
 
 Usage: python3 tools/perception/cam_snap.py <camera|/topic> [out.png] [--depth]
-                                            [--timeout S]
+                                            [--timeout S] [--machine FILE]
 <camera> is a name from machine.yaml's camera entries: its color stream,
 or its depth stream with --depth. A name starting with / is a topic, read
 as given. A depth image is saved as a visualization PNG plus its native
@@ -21,10 +21,10 @@ from sensor_msgs.msg import Image
 import cv2
 
 
-def camera_topic(name: str, stream: str) -> str:
+def camera_topic(name: str, stream: str, machine: Path | None = None) -> str:
     """The topic of one stream of a camera machine.yaml names."""
     root = Path(__file__).resolve().parents[2]
-    m = yaml.safe_load((root / "machine.yaml").read_text())
+    m = yaml.safe_load((machine or root / "machine.yaml").read_text())
     sensors = m.get("sensors", [])
     for e in sensors:
         if e["kind"] == "camera" and e["name"] == name:
@@ -44,11 +44,12 @@ def main() -> None:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("camera", help="camera name from machine.yaml, or a /topic")
     ap.add_argument("out", nargs="?", default=None, help="PNG path (default: <camera>.png)")
+    ap.add_argument("--machine", type=Path, help="path to the machine manifest")
     ap.add_argument("--depth", action="store_true", help="the camera's depth stream")
     ap.add_argument("--timeout", type=float, default=15.0, help="seconds to wait for a frame")
     args = ap.parse_args()
     topic = (args.camera if args.camera.startswith("/")
-             else camera_topic(args.camera, "depth" if args.depth else "color"))
+             else camera_topic(args.camera, "depth" if args.depth else "color", args.machine))
     stem = args.camera.strip("/").split("/")[0] + ("_depth" if args.depth else "")
     out = args.out or f"{stem}.png"
     Path(out).parent.mkdir(parents=True, exist_ok=True)

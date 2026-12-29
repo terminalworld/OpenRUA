@@ -91,7 +91,7 @@ start or reconnect (without a subcommand):
 | `simulators` | list the bundled simulators |
 | `benchmarks` | list the bundled benchmarks (or one benchmark's suites and tasks) |
 | `agents` | list the bundled agents |
-| `init` | create a portable camera workspace in a new directory |
+| `init` | prepare project files without starting a session |
 | `build` | build simulator, sandbox, agent and proxy images |
 | `update` | update one coding agent in an existing tool image |
 | `exec` | the agent does one task on its own; the run is recorded |
@@ -173,20 +173,24 @@ options:
 ## openrua init
 
 ```
-usage: openrua init [-h] --robot ROBOT [--sim SIM] [--include-simulator]
+usage: openrua init [-h] [--trust-workspace] [--robot ROBOT] [--sim SIM]
+                    [--bench BENCH] [--include-simulator]
                     [--include-discovery]
-                    directory
+                    [directory]
 
-Copy the camera tools and topic declarations into a new directory. No session,
-device access or driver startup is needed.
+Prepare the current directory or a chosen folder. Use openrua on its own to
+set up and start a session.
 
 positional arguments:
-  directory            new directory to create
+  directory            project directory (default: current directory)
 
 options:
   -h, --help           show this help message and exit
-  --robot ROBOT        robot configuration file or simulated robot type
+  --trust-workspace    explicitly trust this project before updating it
+  --robot ROBOT        project robot configuration, simulated robot type or
+                       external camera source
   --sim SIM            simulator for a robot type
+  --bench BENCH        benchmark environment
   --include-simulator  include an isolated Docker Compose setup for --robot
                        panda --sim robosuite
   --include-discovery  include private ROS discovery addresses for a real
