@@ -177,7 +177,9 @@ not a silent no-op. Listed ports describe the robot to the agent through
 The robot connection check, `exec` and `bench` run preflight from the sandbox.
 OpenRUA waits up to 60 seconds for the declared arm and gripper action servers
 and joint messages together. This part finishes as soon as they are ready.
-Cameras, transforms and other checks have separate time limits.
+All explicitly named cameras share a separate 60 second wait. A missing
+stream reports its topic while other cameras keep their own results.
+Cameras discovered from a simulator scene use the scene checks instead.
 
 Once the servers are visible, OpenRUA checks incoming `/joint_states` messages.
 Each arm needs one message with a finite position for every configured joint.
@@ -351,7 +353,9 @@ and what a person does when it fails:
 Every check runs before every session and every recorded run (`openrua
 exec`, `openrua bench`; `openrua doctor` runs them too);
 one that fails stops the start, and the message lists each failed check
-with its fix. If the robot itself changed, `openrua connect --dir <its
+with its fix. A failure includes the exit status or timeout and up to the last
+1,024 bytes of standard error. Write short diagnostics there and keep
+credentials out of check output. If the robot itself changed, `openrua connect --dir <its
 folder>` goes on connecting it from there.
 
 ## Same-host Fast DDS discovery

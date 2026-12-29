@@ -82,3 +82,23 @@ def test_a_benchmark_run_on_a_robot_that_is_not_ready_starts_no_trial(tmp_path, 
     with pytest.raises(UnavailableError, match="the controller answers"):
         main.run(args)
     assert ran == []
+
+
+def test_failure_reports_keep_a_bounded_diagnostic_without_mutating_config(tmp_path):
+    checks = [
+        dict(name='controller', run='echo private; echo ready >&2', fix='wait'),
+        dict(name='controller', run='echo private; printf "%02000d" 0 >&2; echo unreachable >&2; exit 9',
+             fix='check cable'),
+        dict(name='driver', run='echo waiting >&2; exec sleep 10', fix='check process'),
+    ]
+    failed, slow = failed_checks(checks, str(tmp_path), timeout_s=.25)
+    assert failed['index'] == 1 and failed['detail'].startswith('exit 9')
+    assert failed['detail'].endswith('unreachable') and len(failed['detail']) < 1100
+    assert 'private' not in failed['detail']
+    assert slow['detail'] == 'timed out after 0.25s: waiting'
+    assert all('detail' not in c for c in checks)
+    cfg = {'machine': {'backend': {'kind': 'real', 'startup_checks': checks[:2]}}}
+    ctx = doctor_checks.Context(home=tmp_path, agents=[], cfg=cfg, robot='fixture')
+    ok, error = doctor_checks.check_robot_ready(ctx)
+    assert ok.severity == 'ok' and not ok.detail
+    assert error.detail == failed['detail'] and error.hint == 'check cable'

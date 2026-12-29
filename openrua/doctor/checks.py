@@ -194,9 +194,9 @@ def check_robot_ready(ctx: Context) -> list[CheckResult]:
         return []
     backend = ctx.cfg["machine"].get("backend", {})
     checks = backend.get("startup_checks") or []
-    failed = [c["name"] for c in not_ready(backend)] if checks else []
-    return [CheckResult(f"ready-{i}", c["name"], "error" if c["name"] in failed else "ok",
-                        hint=c["fix"] if c["name"] in failed else "")
+    failed = {c["index"]: c["detail"] for c in not_ready(backend)} if checks else {}
+    return [CheckResult(f"ready-{i}", c["name"], "error" if i in failed else "ok",
+                        detail=failed.get(i, ""), hint=c["fix"] if i in failed else "")
             for i, c in enumerate(checks)]
 
 

@@ -57,7 +57,7 @@ class Connection:
         failed = robot.not_ready(resolved.cfg['machine']['backend'])
         if failed:
             raise UnavailableError('robot startup checks failed: ' + '; '.join(
-                f"{item['name']}: {item['fix']}" for item in failed))
+                f"{item['name']} ({item['detail']}): {item['fix']}" for item in failed))
         if environment(resolved.cfg) != self.environment:
             raise EnvironmentChanged(resolved)
         return resolved

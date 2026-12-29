@@ -122,7 +122,8 @@ def check_agent_cli(sandbox: str, adapter, backend: dict, robot: str) -> str | N
 
 
 def not_ready_message(unready: list[dict]) -> str:
-    return "the robot is not ready to start: " + "; ".join(c["name"] for c in unready)
+    return "the robot is not ready to start: " + "; ".join(
+        f"{c['name']} ({c['detail']})" for c in unready)
 
 
 def not_ready_hint(unready: list[dict], backend: dict) -> str:
