@@ -99,6 +99,33 @@ session. Check topic names when the setup changes. The folder contains a
 snapshot of camera declarations, without your agent profile or run history.
 Review machine.yaml before sharing device details.
 
+### Start a simulation from the folder
+
+To include a Panda and the robosuite Lift scene, create a new project
+with the optional simulator preview.
+
+```sh
+openrua init panda-project --robot panda --sim robosuite --include-simulator
+cd panda-project
+python3 sim.py build
+python3 sim.py up
+python3 sim.py run python3 tools/perception/check_cameras.py
+python3 sim.py run python3 tools/perception/cam_snap.py agentview observations/first/color.png
+python3 sim.py down
+```
+
+Only the first command requires OpenRUA. You can copy the folder before
+building it. Use a Linux host with Python 3, Docker Compose v2 supporting
+`up --wait`, and internet access for the build. Allow several gigabytes
+for ROS 2 Humble, MoveIt and robosuite. The folder includes the simulation
+bridge source, Dockerfiles and dependency lists. The containers run on
+an isolated network. The camera container can write to the project.
+Review project code before building or running it.
+
+Closing your terminal leaves this scene running. Use `python3 sim.py status`
+to check and `python3 sim.py down` before moving the project. This removes
+the containers and keeps images, observations and your code.
+
 ## Continue your work
 
 End the session, return to the same directory later, and run `openrua` again.

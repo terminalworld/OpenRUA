@@ -9,6 +9,9 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- Include a Panda simulation with `openrua init DIR --robot panda --sim robosuite --include-simulator`.
+  The folder can build, run and stop a scene on another Docker host.
+
 - Preview `openrua init DIR --robot ./robot.yaml` to take a camera workspace
   to an existing ROS 2 environment without a running OpenRUA session.
 

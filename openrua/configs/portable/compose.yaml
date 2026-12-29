@@ -1,0 +1,28 @@
+services:
+  simulator:
+    user: "${PROJECT_USER:?Use python3 sim.py}"
+    build: simulation
+    network_mode: none
+    ipc: shareable
+    tmpfs: [/tmp]
+    healthcheck:
+      test: [CMD, test, -e, /tmp/ready]
+      interval: 2s
+      retries: 85
+    stdin_open: true
+    init: true
+    environment:
+      HOME: /tmp
+      LP_NUM_THREADS: 4
+    volumes:
+      - ./simulation/scene.yaml:/scene.yaml:ro
+  camera:
+    user: "${PROJECT_USER:?Use python3 sim.py}"
+    build: environment
+    network_mode: service:simulator
+    ipc: service:simulator
+    environment:
+      HOME: /tmp
+    volumes:
+      - .:/project
+    profiles: [tools]

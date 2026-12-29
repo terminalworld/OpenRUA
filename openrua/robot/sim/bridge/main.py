@@ -64,6 +64,7 @@ def main() -> None:
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
+    ap.add_argument("--ready-file", help="create a readiness marker on a fresh container tmpfs")
     ap.add_argument("--task-suite", required=True)
     ap.add_argument("--task-id", type=int, required=True)
     ap.add_argument("--moveit-log", default="/tmp/moveit.log",
@@ -169,6 +170,9 @@ def main() -> None:
         on_eof=lambda: stop.update(flag=True),
         out=ctl_out,
     ).start()
+    if args.ready_file:
+        with open(args.ready_file, "x"):
+            pass
     print("robot ready", file=sys.stderr, flush=True)
     try:
         while rclpy.ok() and not stop["flag"]:
