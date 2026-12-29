@@ -41,7 +41,7 @@ def base_image(distro: str) -> str:
     return f"{BASE_IMAGE}-{distro}"
 
 
-def render(install: dict, name: str, code_root: Path) -> tuple[str, dict[str, Path]]:
+def render(install: dict, name: str, code_root: Path, *, portable: bool = False) -> tuple[str, dict[str, Path]]:
     """The Dockerfile for one resolved ``install:`` dict, and the files
     it needs in its build context (``{context path: host path}``).
     ``name`` names the declaration in comments; ``code_root`` is the
@@ -63,10 +63,12 @@ def render(install: dict, name: str, code_root: Path) -> tuple[str, dict[str, Pa
         files[key] = host
         return f"{FILES}/{key}"
 
+    base = ((Path(__file__).parent / f"Dockerfile.{distro}").read_text().rstrip()
+            if portable else f"FROM {base_image(distro)}")
     lines = [
         "# syntax=docker/dockerfile:1",
         f"# Rendered by openrua build from the {name} declaration.",
-        f"FROM {base_image(distro)}",
+        base,
         f"WORKDIR {ROOT}",
         # Loud failure when the image's Python is not the declared one:
         # the lock was frozen for that version.
@@ -111,8 +113,12 @@ def render(install: dict, name: str, code_root: Path) -> tuple[str, dict[str, Pa
         tail = tail.replace("{root}", ROOT).replace("{venv}", VENV)
         lines.append("# the declaration's shell tail")
         lines.append(f"RUN bash <<'{_HEREDOC}'\n{_PRELUDE}{tail.strip(chr(10))}\n{_HEREDOC}")
-    # This package last: it changes most often, and nothing above needs it.
-    if (code_root / "pyproject.toml").is_file():
+    if portable:
+        # The bridge has no imports from the host application. Keep its
+        # module path so resolved engine and environment names still work.
+        files["bridge"] = Path(__file__).parent / "bridge"
+        lines.append(f"COPY bridge {ROOT}/openrua/robot/sim/bridge")
+    elif (code_root / "pyproject.toml").is_file():
         for item in ("pyproject.toml", "README.md", "LICENSE", "openrua", "hatch_build.py",
                      "scripts/terminal_assets.py", "ui/terminal/src",
                      "ui/terminal/package.json", "ui/terminal/package-lock.json"):

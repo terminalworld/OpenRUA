@@ -173,18 +173,21 @@ options:
 ## openrua init
 
 ```
-usage: openrua init [-h] --robot ROBOT [--sim SIM] directory
+usage: openrua init [-h] --robot ROBOT [--sim SIM] [--include-simulator]
+                    directory
 
 Copy the camera tools and topic declarations into a new directory. No session,
 device access or driver startup is needed.
 
 positional arguments:
-  directory      new directory to create
+  directory            new directory to create
 
 options:
-  -h, --help     show this help message and exit
-  --robot ROBOT  robot configuration file or simulated robot type
-  --sim SIM      simulator for a robot type
+  -h, --help           show this help message and exit
+  --robot ROBOT        robot configuration file or simulated robot type
+  --sim SIM            simulator for a robot type
+  --include-simulator  include an isolated Docker Compose setup for --robot
+                       panda --sim robosuite
 ```
 
 ## openrua build

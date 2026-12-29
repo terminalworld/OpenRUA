@@ -47,3 +47,31 @@ def test_no_camera_or_bad_source_leaves_no_empty_project(tmp_path):
     assert not dest.exists()
     assert main([*args[:-1], 'panda', '--sim', 'robosuite']) == 0
     assert 'camera_set' in (dest / 'machine.yaml').read_text()
+
+
+def test_bundled_scene_builds_from_local_files_without_personal_settings(tmp_path):
+    folder = tmp_path / 'scene'
+    args = ['--home', str(tmp_path / 'blank'), 'init', str(folder), '--include-simulator']
+    assert main([*args, '--robot', 'robot.yaml']) == 2
+    assert not folder.exists()
+    assert main([*args, '--robot', 'panda', '--sim', 'robosuite']) == 0
+    scene = yaml.safe_load((folder / 'simulation/scene.yaml').read_text())
+    assert set(scene) == {'machine', 'task', 'protocol'}
+    assert scene['machine']['arms'][0]['joints'][0] == 'panda_joint1'
+    assert 'agent' not in scene
+    compose = yaml.safe_load((folder / 'compose.yaml').read_text())['services']
+    assert compose['simulator']['network_mode'] == 'none'
+    assert compose['camera']['network_mode'] == 'service:simulator'
+    assert 'Lift' in compose['simulator']['command']
+    assert (folder / 'simulation/bridge/main.py').is_file()
+    dockerfile = (folder / 'simulation/Dockerfile').read_text()
+    assert 'FROM ros:humble' in dockerfile and 'COPY bridge' in dockerfile
+    assert 'openrua==' not in dockerfile
+    assert (folder / 'environment/Dockerfile').is_file()
+    assert str(tmp_path) not in (folder / 'simulation/scene.yaml').read_text()
+    assert (folder / 'sim.py').is_file()
+    assert compose['camera']['user'] == compose['simulator']['user']
+    assert '--ready-file' in compose['simulator']['command']
+    assert compose['simulator']['tmpfs'] == ['/tmp']
+    cameras = yaml.safe_load((folder / 'machine.yaml').read_text())['sensors']
+    assert [item['name'] for item in cameras] == scene['machine']['cameras']['record']

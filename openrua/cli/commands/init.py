@@ -1,5 +1,6 @@
 """Create a separate, editable ROS camera workspace without starting a session."""
 
+from importlib.metadata import distribution
 from pathlib import Path
 import shutil
 
@@ -18,13 +19,22 @@ def add_parser(sub):
     parser.add_argument('directory', type=Path, help='new directory to create')
     parser.add_argument('--robot', required=True, help='robot configuration file or simulated robot type')
     parser.add_argument('--sim', help='simulator for a robot type')
+    parser.add_argument('--include-simulator', action='store_true',
+                        help='include an isolated Docker Compose setup for --robot panda --sim robosuite')
     parser.set_defaults(fn=run)
 
 
 def run(args):
     dest = args.directory.expanduser()
-    cfg = compose(args.robot, args.sim, home=args.home).cfg
-    sensors = workspace.camera_entries(cfg['machine']['cameras'])
+    if args.include_simulator and (args.robot, args.sim) != ('panda', 'robosuite'):
+        raise UsageError('The simulator preview requires --robot panda --sim robosuite.')
+    resolved = compose(args.robot, args.sim, home=args.home)
+    cfg = resolved.cfg
+    cameras = cfg['machine']['cameras']
+    if args.include_simulator and cameras.get('list') is None:
+        # Use the scene's default recording views for the quick camera check.
+        cameras = dict(cameras, list=cameras['record'])
+    sensors = workspace.camera_entries(cameras)
     if not sensors:
         raise UsageError('This configuration has no cameras.', hint='Choose a robot with a camera.')
     if len({s.get('name') for s in sensors}) != len(sensors):
@@ -37,6 +47,9 @@ def run(args):
         raise UsageError(f'Cannot create the workspace: {exc}') from exc
     try:
         write_camera_project(dest, sensors, cfg['machine']['backend']['ros_distro'])
+        if args.include_simulator:
+            from openrua.cli.portable import add_simulator
+            add_simulator(dest, resolved)
     except OSError as exc:
         raise UsageError(f'Incomplete workspace in {dest}: {exc}',
                          hint='Check the destination and retry in a new directory.') from exc
@@ -50,6 +63,9 @@ def write_camera_project(dest, sensors, distro):
     shutil.copyfile(Path(check_cameras.__file__), tools / 'check_cameras.py')
     shutil.copyfile(Path(workspace.__file__).parent / 'workspace/tools/perception/cam_snap.py',
                     tools / 'cam_snap.py')
+    license_text = distribution('openrua').read_text('licenses/LICENSE')
+    if license_text:
+        (dest / 'OpenRUA-LICENSE').write_text(license_text)
     manifest = {'sensors': sensors}
     (dest / 'machine.yaml').write_text(
         '# Camera configuration at initialization. Verify topics on the current graph.\n'
