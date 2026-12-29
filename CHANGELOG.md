@@ -9,6 +9,9 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- [Why a coding project?](docs/philosophy.md) explains Vibe Roboting and
+  Workspace as Harness through a camera project you can try in two conversations.
+
 ## 0.33.4
 
 - Honor ROS 2 cancellation of simulated trajectories and gripper goals.
