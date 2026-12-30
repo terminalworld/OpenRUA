@@ -587,3 +587,25 @@ def test_custom_benchmark_in_setup_supplies_its_own_robot_and_simulator(tmp_path
     assert Path(values['robot']).stem == 'panda'
     start.save_guided_values(tmp_path, values, root)
     assert projects.selection(root) == saved
+
+
+def test_setup_can_replace_an_exec_only_plugin_without_overwriting_it_on_cancel(tmp_path, monkeypatch):
+    import shutil
+    from openrua.terminal import launcher
+
+    root = Path.cwd()
+    shutil.copytree(Path(__file__).resolve().parents[2] / 'examples/panda-observation/plugin', root / 'plugin')
+    projects.save_selection(root, dict(robot='panda', sim='robosuite', bench='', agent='./plugin/observe.yaml', model=''))
+    saved = projects.settings_path(root).read_bytes()
+    monkeypatch.setattr(launcher, 'check_terminal', lambda: None)
+    monkeypatch.setattr('sys.stdin.isatty', lambda: True)
+    monkeypatch.setattr('sys.stdout.isatty', lambda: True)
+    def setup(values, choices, *args, **callbacks):
+        facts = callbacks['authentication'][values['agent']]
+        assert not facts['conversation'] and facts['title'] == 'view-check'
+        assert callbacks['resolve_agent']('codex')['title'] == 'Codex'
+        with pytest.raises(UsageError, match='does not support shared chat'):
+            callbacks['resolve_agent']('./plugin/observe.yaml')
+    monkeypatch.setattr(launcher, 'setup', setup)
+    assert start.run(args(tmp_path, '--setup')) == 0
+    assert projects.settings_path(root).read_bytes() == saved

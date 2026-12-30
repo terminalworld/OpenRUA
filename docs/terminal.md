@@ -41,7 +41,11 @@ Arrows and Enter select, number keys choose compatible menu entries, and Escape
 closes setup from the review screen. When changing the environment, Escape
 returns to the previous menu. Leaving the environment picker restores the
 selection from review. Confirmations require Enter.
-Maintained files remain editable in the project.
+The review shows files inside the project relative to its folder.
+If the saved plugin only runs tasks, `openrua --setup` opens the chat agent
+picker. Choose a chat agent and review the change before saving it. Press
+Esc in the picker to keep the plugin. You can also use `openrua --agent codex`
+for one session without changing the saved plugin.
 **Connect a new robot** opens `openrua connect` inside
 the current coding project ([connect.md](connect.md)).
 

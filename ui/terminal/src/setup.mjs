@@ -18,7 +18,9 @@ export class Setup extends Screen {
     if (spec.notice) this.ui.addChild(this.notice);
     this.hints = new Text('', 0, 0); this.ui.setFooter(this.hints);
     const view = spec.view || ((this.values.robot || this.values.bench) ? 'review' : 'environment');
-    this.show(view);
+    if (this.authentication[this.values.agent]?.conversation === false && view !== 'environment') {
+      this.chooseAgent(true, !this.previousEnvironment && Boolean(this.values.robot || this.values.bench));
+    } else this.show(view);
   }
   show(view) {
     if (view === 'models') this.models();
@@ -112,8 +114,11 @@ export class Setup extends Screen {
     this.previousEnvironment = null;
     this.agentStep = false;
     const empty = this.initOnly ? 'Empty project' : 'Not selected';
+    const prefix = this.spec.project && this.spec.project + '/';
+    const paths = (this.values.bench ? [this.values.bench] : [this.values.robot, this.values.sim])
+      .filter(Boolean).map(value => prefix && value.startsWith(prefix) ? './' + value.slice(prefix.length) : value);
     const environment = this.intent === 'connect' ? 'Real robot / New connection'
-      : this.values.bench || [this.values.robot, this.values.sim].filter(Boolean).join(' / ') || empty;
+      : paths.join(paths.some(value => value.includes('/')) ? '\n  ' : ' / ') || empty;
     if (this.initOnly) {
       return this.list('Review', 'Prepare project files?', [
         {value: 'init', label: 'Save project files'},
@@ -143,11 +148,13 @@ export class Setup extends Screen {
       bold('Environment'), `  ${plain(environment)}`, bold('Agent'),
       `  ${plain(this.authentication[this.values.agent]?.title || this.values.agent || 'Configured default agent')} · ${plain(this.values.model || 'Default model')}`]});
   }
-  chooseAgent(step = true) {
+  chooseAgent(step = true, close = false) {
     if (this.initOnly) return this.menu();
     this.agentStep = step;
     const names = [...(this.spec.choices.agent || [])];
-    if (this.values.agent && !names.includes(this.values.agent)) names.unshift(this.values.agent);
+    const current = this.authentication[this.values.agent];
+    const unavailable = current?.conversation === false;
+    if (this.values.agent && !unavailable && !names.includes(this.values.agent)) names.unshift(this.values.agent);
     const items = names.map(value => {
       const facts = this.authentication[value] || {};
       return {value, label: `${this.values.agent === value ? '✓ ' : ''}${plain(facts.title || value)}`,
@@ -158,9 +165,10 @@ export class Setup extends Screen {
       ? this.real() : this.environments(Boolean(this.values.bench));
     this.list('Agent', 'Choose your coding agent', items, value => {
       this.returnTo = () => this.agentSettings();
-      if (value === '\0custom') this.edit('agent', 'Agent name or configuration file', true, () => this.chooseAgent(step));
+      if (value === '\0custom') this.edit('agent', 'Agent name or configuration file', true, () => this.chooseAgent(step, close));
       else this.update('agent', value);
-    }, back, {selected: this.values.agent});
+    }, close ? () => this.finish() : back, {selected: this.values.agent, close,
+      summary: unavailable ? [plain(current.title) + ' does not support chat. Choose an agent to continue.'] : []});
   }
   agentSettings() {
     const rows = [...(this.agentStep ? [{value: 'continue', label: 'Continue to review'}] : []),
@@ -204,7 +212,7 @@ export class Setup extends Screen {
       : this.edit('name', 'Session name', false, () => this.advanced()), () => this.menu());
   }
   update(key, value) {
-    if (key === 'agent' && value.trim() !== this.values.agent) {
+    if (key === 'agent' && (value.trim() !== this.values.agent || this.authentication[value.trim()]?.conversation === false)) {
       this.finish({action: 'agent', agent: value.trim(), values: {...this.values},
         view: this.agentStep ? 'agent-step' : 'agent', intent: this.intent}); return;
     }
