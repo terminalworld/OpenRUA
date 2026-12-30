@@ -60,7 +60,8 @@ def main():
         return code or 1
     result = json.loads(results[0].read_text())
     print(f"Result in {results[0]}")
-    print(f"Termination {result['termination']}, task success {result.get('success')}, "
+    score = "scene success" if "scene_task_language" in result else "task success"
+    print(f"Termination {result['termination']}, {score} {result.get('success')}, "
           f"cleanup {result['cleanup']['status']}")
     if code:
         return code

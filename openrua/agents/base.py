@@ -420,7 +420,9 @@ class Agent:
 
     def read_final(self, transcript: Path) -> dict:
         """The trial's totals from the transcript: ``{num_turns,
-        hit_max_turns, usage, cost_usd, duration_ms, segments}``. Default:
+        hit_max_turns, usage, cost_usd, duration_ms, segments}``. Optional
+        resolved_model identifies the model reported by the agent. Use
+        failure_hint for safe guidance on a failed launch. Default:
         {}, nothing known; the runner then counts turns as unknown."""
         return {}
 

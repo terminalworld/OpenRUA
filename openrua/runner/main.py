@@ -308,8 +308,7 @@ def _run_set(cfg: dict, cfg_path: Path, args: argparse.Namespace, home: Path,
                          / f"seed{seed}")
             record.write_run_summary(run_dir)
             summary = f"success={rec['success']}"
-            if (project_root is not None and args.task and rec['success'] is not None
-                    and cfg['machine']['backend']['kind'] == 'sim'):
+            if 'scene_task_language' in rec and rec['success'] is not None:
                 summary = f"Scene score only ({summary}). Your custom task is unscored."
             _say(f"[{args.task_suite}:{task_id} seed{seed}] "
                  f"{summary} term={rec['termination']} wall={rec['wall_seconds']}s")
@@ -355,6 +354,8 @@ def _run_set(cfg: dict, cfg_path: Path, args: argparse.Namespace, home: Path,
                 code = rec["operator_meta"].get("launcher_returncode")
                 reason = f"exited with status {code}" if code else "produced no output"
                 _say(f"[exec] The agent {reason}. Check the logs in {trial_dir}")
+                if hint := rec["operator_meta"].get("failure_hint"):
+                    _say(f"[exec] {hint}")
                 return 1
     return 0
 

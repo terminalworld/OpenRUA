@@ -535,7 +535,8 @@ with Application(runtime, lambda: source) as application:
         assert b'Select Model' in output and b'Current model: draft-model' in output
         with pytest.raises(ProcessLookupError):
             os.kill(int((tmp_path / 'catalog-pid').read_text()), 0)
-        os.write(master, b'1')
+        assert b'2. Refresh model list' in output
+        os.write(master, b'2')
         wait(lambda: b'Refreshed native model' in output)
         os.write(master, b'\x04')
         assert child.wait(timeout=5) == 0, output.decode(errors='replace')

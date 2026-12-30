@@ -20,6 +20,14 @@ import re
 from openrua.agents.conversation import ConversationProtocol, Event, Update
 
 
+DEFAULT_MODEL = "Codex default"
+
+
+def model_params(model: str) -> dict:
+    """Omission lets Codex select the default for the signed-in account."""
+    return {} if model == DEFAULT_MODEL else {"model": model}
+
+
 class CodexConversation(ConversationProtocol):
     DEFAULT_PERMISSIONS = 'auto_review'
     # What the person sets with /permissions, as Codex's approval policy.
@@ -99,7 +107,7 @@ class CodexConversation(ConversationProtocol):
     def _start_turn(self, turn_id: str, text: str, skills: tuple[dict, ...] | list[dict] = ()) -> Update:
         return Update([self._request("turn/start", {
             "threadId": self.thread_id, "input": [{"type": "text", "text": text}, *skills],
-            "effort": self.effort, "model": self.model,
+            "effort": self.effort, **model_params(self.model),
             **self._approval_params(), 'sandboxPolicy': self._sandbox_policy()}, turn_id)])
 
     def _sandbox_policy(self) -> dict:
@@ -112,7 +120,7 @@ class CodexConversation(ConversationProtocol):
                 'approvalsReviewer': 'auto_review' if self.permissions == 'auto_review' else 'user'}
 
     def _thread_params(self) -> dict:
-        return {"model": self.model, "cwd": self.workspace,
+        return {**model_params(self.model), "cwd": self.workspace,
                 **self._approval_params(), "sandbox": 'workspace-write' if self.permissions == 'auto_review' else 'danger-full-access'}
 
     def configure(self, setting: str, value: str) -> Update:

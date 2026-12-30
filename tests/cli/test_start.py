@@ -140,7 +140,8 @@ def test_setup_offers_every_bundled_conversation_agent(tmp_path, monkeypatch):
         captured.append(choices['agent'])
         for name in ('claude-code', 'codex', 'kimi', 'zcode'):
             facts = callbacks['authentication'][name]
-            assert facts['title'] and facts['model'] and facts['api']
+            assert facts['title'] and facts['default_model'] and facts['api']
+            assert facts['model'] == ''
             assert facts['auth_mode'] == 'native'
     monkeypatch.setattr(launcher, 'setup', setup)
     assert start.run(args(tmp_path, '--setup')) == 0
@@ -609,3 +610,13 @@ def test_setup_can_replace_an_exec_only_plugin_without_overwriting_it_on_cancel(
     monkeypatch.setattr(launcher, 'setup', setup)
     assert start.run(args(tmp_path, '--setup')) == 0
     assert projects.settings_path(root).read_bytes() == saved
+
+
+def test_setup_does_not_pin_inherited_model(tmp_path):
+    (tmp_path / 'config.yaml').write_text('agents:\n  codex:\n    model: personal-model\n')
+    values, _ = start.values_for(args(tmp_path, '--setup', '--robot', 'panda', '--sim', 'robosuite', '--agent', 'codex'))
+    assert values['model'] == ''
+    assert start.validate_values(tmp_path, values)['agent']['model'] == 'personal-model'
+    start.save_guided_values(tmp_path, values, Path.cwd())
+    assert projects.selection(Path.cwd())['model'] == ''
+    assert start.authentication_choices(tmp_path, ['codex'])['codex']['default_model'] == 'personal-model'

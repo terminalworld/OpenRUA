@@ -204,12 +204,15 @@ level. Codex changes apply to the next turn; other agents report their own
 setting behavior. An accepted request remains pending until the native agent
 confirms it; rejections retain the native reason. Viewing the menu calls no model.
 
-OpenRUA selects the model independently of a host coding agent's default. Its
-bundled Codex profile defaults to `gpt-5.6-sol`; an explicit model, project
-selection or agent configuration can override it. For example,
-`/model gpt-6-astra` sets that ID for the next turn. The model setting and native
-responses are the evidence to inspect, rather than asking the model to guess its
-identity. Native account availability is determined by the agent service.
+With **Codex default**, the Codex CLI in the sandbox chooses a model for
+your account. The status line shows the model Codex reports when the thread
+opens. You can still select a model in setup, your project or your agent
+configuration. A saved model stays selected even if it becomes unavailable.
+Use `/model` to choose an available model in this session or `openrua --setup`
+to change the project setting. In setup, **Use configured default** clears
+the project's model override. This lets a benchmark, your agent settings or
+the agent itself supply the model. Check the status line and native responses
+to identify the model in use.
 
 For Codex, `/model effort` opens the reasoning effort choices advertised for
 the selected model. `/model effort medium` sets a level directly. The setting

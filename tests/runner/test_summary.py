@@ -97,3 +97,14 @@ def test_concurrent_summaries_match_serial_rebuild(tmp_path, monkeypatch, pause_
     assert b"| lift | 0 | 1 | no | wall_clock_cap |" in parallel
     write_run_summary(tmp_path)
     assert out.read_bytes() == parallel
+
+
+def test_custom_observation_keeps_scene_score_and_resolved_model(tmp_path):
+    (tmp_path / "config.json").write_text("{}")
+    _trial(tmp_path, "Lift", 0, 0, success=False, termination="self_finished",
+           task_language="Save an image.", scene_task_language="Lift the cube.",
+           operator_meta={"model": "Codex default", "resolved_model": "actual-model"})
+    text = write_run_summary(tmp_path).read_text()
+    assert "scene goals: 0/1 succeeded" in text and "| scene success |" in text
+    assert "Your custom task is unscored." in text
+    assert "model actual-model" in text
