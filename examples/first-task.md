@@ -91,11 +91,23 @@ This is the agent's own interface, so its Esc stops the agent only: a motion
 it already sent runs on. OpenRUA's terminal and browser also cancel the arm's
 motion on Esc; on a real robot, keep the emergency stop at hand here.
 
+Once connected, the agent can use ROS 2 directly in its sandbox shell.
+For example, it can inspect the graph and run a project program.
+
+```sh
+ros2 topic list
+python3 tools/perception/check_cameras.py
+```
+
+The second command assumes the project has the camera tools and named
+cameras. If you want an agent on the host to organize several experiments,
+see [Run independent trials](isolated-trials/README.md).
+
 ## 2. What the agent sees
 
 `exec`, `openrua`, `up` and `agent` mount your persistent project at
-`/workspace`, with current robot materials read-only under `/robot`.
-Existing code and instructions are kept. A benchmark trial instead starts
+`/workspace`, with current robot materials mounted read-only under
+`.openrua/runtime/`. Existing code and instructions are kept. A benchmark trial instead starts
 with a fresh workspace containing the robot materials:
 
 ```
@@ -119,8 +131,9 @@ can inspect the live graph to discover available interfaces. Recorded runs
 not perform that trial-level validation. The tools are ordinary `rclpy` scripts the agent may read, copy or
 ignore.
 
-In a project, use `/robot/README.md`, `/robot/machine.yaml` and tool paths
-under `/robot/tools/`. See [robot projects](../docs/projects.md).
+In a project, start with its README and programs in `tools/`. Read
+`.openrua/runtime/machine.yaml` for the current connection. See
+[robot projects](../docs/projects.md#add-programs-to-your-project).
 
 ## 3. What a session looks like
 

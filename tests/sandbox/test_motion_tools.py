@@ -10,15 +10,14 @@ import pytest
 from openrua.sandbox import workspace
 
 
-TOOLS = Path(workspace.__file__).parent / 'workspace/tools/action'
-
-
 BOUNDS = dict(interpolates=True, max_delta_rad=1., max_mean_speed_rad_s=.5, goal_tolerance_rad=.02)
 ARM = dict(joints=['a', 'b'], port='/trajectory', limits_rad=[[-2, 2], [-1, 1]], single_point=BOUNDS)
 
 
 def tool(name):
-    spec = importlib.util.spec_from_file_location(name, TOOLS / (name + '.py'))
+    group = 'gripper' if name == 'gripper_cmd' else 'arm'
+    path = workspace.ADDONS / group / 'tools/action' / (name + '.py')
+    spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -83,7 +82,7 @@ def test_trajectory_exit_reflects_native_result(monkeypatch, capsys, accepted, s
     for name, value in modules.items():
         monkeypatch.setitem(sys.modules, name, value)
     monkeypatch.setattr(sys, 'argv', ['fjt_send.py', '0.1,-0.2', '2'])
-    monkeypatch.setattr(module, 'manifest_entry', lambda arm: ARM)
+    monkeypatch.setattr(module, 'manifest_entry', lambda arm, machine: ARM)
     assert module.main() == (expected or int(actual != [.1, -.2]))
     assert calls[0].trajectory.joint_names == ['a', 'b']
     assert calls[0].trajectory.points[0].positions == [.1, -.2]
@@ -147,7 +146,7 @@ def test_ik_requests_the_manifest_hand_link(monkeypatch, point, expected_z):
         spin_until_future_complete=lambda *a, **kw: None, shutdown=lambda: None))
     monkeypatch.setitem(sys.modules, 'moveit_msgs.srv', NS(GetPositionIK=NS(Request=request)))
     monkeypatch.setitem(sys.modules, 'sensor_msgs.msg', NS(JointState=lambda: NS(name=[], position=[])))
-    monkeypatch.setattr(module, 'manifest', lambda: manifest)
+    monkeypatch.setattr(module, 'manifest', lambda machine: manifest)
     def move(entry, seconds, solve):
         assert solve(Node(), [.5]) == [.5]
         assert requests[0].ik_request.robot_state.joint_state.position == [.5]
@@ -168,7 +167,7 @@ def test_ik_without_a_planning_group_stops_before_any_request(monkeypatch):
     monkeypatch.setitem(sys.modules, 'rclpy', NS(init=lambda: pytest.fail('rclpy used')))
     monkeypatch.setitem(sys.modules, 'moveit_msgs.srv', NS(GetPositionIK=NS()))
     monkeypatch.setitem(sys.modules, 'sensor_msgs.msg', NS(JointState=NS()))
-    monkeypatch.setattr(module, 'manifest', lambda: manifest)
+    monkeypatch.setattr(module, 'manifest', lambda machine: manifest)
     with pytest.raises(SystemExit) as error:
         module.main(['.1', '.2', '.3', '0', '0', '0', '1'])
     assert 'planning group' in str(error.value.code)
@@ -177,7 +176,7 @@ def test_ik_without_a_planning_group_stops_before_any_request(monkeypatch):
 def test_ik_at_tcp_refuses_to_guess_the_offset(monkeypatch):
     # Without hand.tcp_offset_m, --at tcp used to aim the hand silently.
     module = tool('ik_move')
-    monkeypatch.setattr(module, 'manifest', lambda: {
+    monkeypatch.setattr(module, 'manifest', lambda machine: {
         'frames': {'hand': 'h'}, 'hand': {}, 'planning': {'group': 'arm'},
         'actuators': [{'kind': 'joint_trajectory', 'joints': ['a'], 'port': '/t'}]})
     with pytest.raises(SystemExit, match='tcp_offset_m'):
@@ -223,7 +222,7 @@ def test_an_interruption_prevents_dispatch_or_requests_cancellation(monkeypatch,
         monkeypatch.setitem(sys.modules, name, value)
     monkeypatch.setattr(module.signal, 'signal', lambda sig, handler: handlers.__setitem__(sig, handler))
     monkeypatch.setattr(sys, 'argv', ['fjt_send.py', '0.1,-0.2', '2'])
-    monkeypatch.setattr(module, 'manifest_entry', lambda arm: ARM)
+    monkeypatch.setattr(module, 'manifest_entry', lambda arm, machine: ARM)
     monkeypatch.setattr(module, 'read_joints', lambda *a, **kw: [0., 0.])
     if before_send:
         def output(message, **kwargs):
@@ -323,3 +322,27 @@ def test_single_point_limits_require_positive_finite_numbers(value):
     from openrua.config.schema import SinglePoint
     with pytest.raises(ValueError):
         SinglePoint(**{**BOUNDS, 'max_delta_rad': value})
+
+
+def test_historical_simulation_cannot_supply_a_project_motion_default(tmp_path):
+    import yaml
+    sender, ik = tool('fjt_send'), tool('ik_move')
+    sender.__file__ = str(tmp_path / 'tools/action/fjt_send.py')
+    ik.__file__ = str(tmp_path / 'tools/action/ik_move.py')
+    saved = tmp_path / 'machine.yaml'
+    entries = [{'kind': 'joint_trajectory', 'port': '/old'}]
+    saved.write_text(yaml.safe_dump({'actuators': entries, 'simulation': {'trajectory_goal_tolerance_rad': .1}}))
+    assert 'simulation_tolerance' in sender.manifest_entry(None)
+    current = tmp_path / '.openrua/runtime/machine.yaml'
+    current.parent.mkdir(parents=True)
+    (tmp_path / '.openrua/project').touch()
+    with pytest.raises(FileNotFoundError):
+        sender.manifest_entry(None)
+    with pytest.raises(FileNotFoundError):
+        ik.manifest()
+    entries[0]['port'] = '/current'
+    current.write_text(yaml.safe_dump({'actuators': entries}))
+    assert sender.manifest_entry(None) == entries[0]
+    assert ik.manifest()['actuators'] == entries
+    assert sender.positional_last(['-.2,.1', '3', '--machine', 'file']) == [
+        '--machine', 'file', '--', '-.2,.1', '3']

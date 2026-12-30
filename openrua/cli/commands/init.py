@@ -9,8 +9,8 @@ import yaml
 from openrua.cli import portable, workspace
 from openrua.config import compose, paths, projects, startup
 from openrua.errors import OpenRUAError, UsageError
-from openrua.runner import project_setup
-from openrua.sandbox import project
+from openrua.runner import addons, project_setup
+from openrua.sandbox import project, workspace as template
 from openrua.terminal import launcher
 
 
@@ -28,6 +28,12 @@ def add_parser(sub):
                         help='include an isolated Docker Compose setup for --robot panda --sim robosuite')
     parser.add_argument('--include-discovery', action='store_true',
                         help='include private ROS discovery addresses for a real robot camera client')
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--addons', metavar='NAMES',
+                       help='copy missing project files from a comma-separated list of '
+                            + ', '.join(template.ADDON_NAMES) + ' or none (default: camera for camera projects)')
+    group.add_argument('--check-addons', action='store_true',
+                       help='show changes to installed starters without modifying the project')
     parser.set_defaults(fn=run)
 
 
@@ -47,12 +53,27 @@ def initialize(args):
     if dest.is_symlink():
         raise UsageError('Use the project directory directly instead of a symbolic link.')
     root = projects.resolve(dest)
+    selected = None
+    if args.addons is not None:
+        selected = [] if args.addons == 'none' else [name.strip() for name in args.addons.split(',')]
+        addons.sources(selected)
+    if args.check_addons:
+        if args.robot or args.sim or args.bench or args.include_simulator or args.include_discovery:
+            raise UsageError('Use --check-addons on its own in the project directory.')
+        if not args.trust_workspace and not projects.trusted(root, args.home):
+            raise UsageError('To review this project, run openrua init --check-addons --trust-workspace.')
+        if not (root / '.openrua/project').is_file():
+            raise UsageError('Run openrua init --check-addons in an existing OpenRUA project.')
+        addons.compare(root)
+        return 0
     external = (args.robot and paths.is_path(args.robot)
                 and not Path(args.robot).expanduser().resolve().is_relative_to(root))
     if args.include_simulator or args.include_discovery or external:
         if args.bench or not args.robot or root.exists():
             raise UsageError('A camera export needs --robot and a new directory. '
                              'To update a project, use a robot configuration inside it.')
+        if selected is not None:
+            raise UsageError('Camera exports always include the camera tools. Omit --addons.')
         return export(args, root)
 
     new = not root.exists()
@@ -62,6 +83,8 @@ def initialize(args):
             return 0
     overrides = {key: getattr(args, key) for key in startup.FIELDS}
     explicit = any(overrides.values())
+    if selected is not None and not explicit:
+        return report(root, selected, project_setup.add_tools(root, selected))
     saved = projects.selection(root)
     interactive = sys.stdin.isatty() and sys.stdout.isatty()
     if interactive and not explicit and not (saved.get('robot') or saved.get('bench')):
@@ -87,14 +110,28 @@ def initialize(args):
             raise UsageError(f'Copy the {key} configuration into {root} before saving it.')
     if any(values[key] for key in startup.FIELDS):
         resolved = compose(values['robot'], values['sim'] or None, values['bench'], args.home)
-        project_setup.save(root, {key: value or '' for key, value in values.items()}, resolved.cfg, args.home)
-        if new and args.robot and args.sim and not args.bench:
+        created = project_setup.save(root, {key: value or '' for key, value in values.items()},
+                                     resolved.cfg, args.home, selected=selected)
+        if new and args.robot and args.sim and not args.bench and (selected is None or 'camera' in selected):
             # Preserve the portable camera example created by the original command.
             sensors = project_setup.camera_sensors(resolved.cfg, keep_pattern=True)
             if sensors:
                 write_camera_guide(root, sensors, resolved.cfg['machine']['backend']['ros_distro'], '# Camera workspace\n')
     else:
         project_setup.initialize(root)
+        created = []
+    return report(root, selected, created)
+
+
+def report(root, selected, created):
+    if selected:
+        if created:
+            print('Added ' + ', '.join(created))
+        kept = [str(path) for path in addons.sources(selected) if str(path) not in created]
+        if kept:
+            print('Kept your existing files: ' + ', '.join(kept))
+        if set(selected) & {'arm', 'gripper', 'base'}:
+            print('Review the programs together and verify the motion settings before use.')
     print(f'Project ready in {root}. Run openrua there to start a session.')
     return 0
 
@@ -117,7 +154,7 @@ def export(args, dest):
     if args.include_discovery:
         portable.add_discovery(dest, backend)
         guide += '\n' + (portable.TEMPLATES / 'discovery.md').read_text()
-    project_setup.camera_tools(dest)
+    addons.copy(dest, ('camera',), portable=True)
     (dest / 'AGENTS.md').write_text(
         'Read README.md and machine.yaml first. Use the intended ROS graph. '
         'The camera tools only observe. Leave existing drivers running.\n\n' + project.WORKFLOW)

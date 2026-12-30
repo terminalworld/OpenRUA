@@ -13,7 +13,7 @@ worth asking about is your call.
 """
 import math
 import struct
-import sys
+import argparse
 from pathlib import Path
 
 import numpy as np
@@ -56,10 +56,11 @@ def _grab(node, topic, msg_type, timeout=15.0):
     return got["m"]
 
 
-def camera_entry(name: str) -> tuple[dict, str]:
+def camera_entry(name: str, machine=None) -> tuple[dict, str]:
     """The camera's machine.yaml entry (topics filled in) and the world frame."""
     root = Path(__file__).resolve().parents[2]
-    m = yaml.safe_load((root / "machine.yaml").read_text())
+    live = root / ".openrua/runtime/machine.yaml"
+    m = yaml.safe_load((machine or (live if live.is_file() else root / "machine.yaml")).read_text())
     world = (m.get("frames") or {}).get("world")
     if not world:
         raise SystemExit("machine.yaml names no frames.world to express points in")
@@ -81,10 +82,14 @@ def camera_entry(name: str) -> tuple[dict, str]:
 
 
 def main() -> None:
-    if len(sys.argv) != 4:
-        raise SystemExit(__doc__)
-    cam, u, v = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
-    entry, world = camera_entry(cam)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("camera")
+    parser.add_argument("u", type=int)
+    parser.add_argument("v", type=int)
+    parser.add_argument("--machine", type=Path, help="path to the machine manifest")
+    args = parser.parse_args()
+    cam, u, v = args.camera, args.u, args.v
+    entry, world = camera_entry(cam, args.machine)
     rclpy.init()
     node = rclpy.create_node("px2world")
     tfbuf = Buffer()

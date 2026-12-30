@@ -81,7 +81,9 @@ def main():
         os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
     else:
         import yaml
-        path = args.machine or Path(__file__).resolve().parents[2] / 'machine.yaml'
+        root = Path(__file__).resolve().parents[2]
+        live = root / '.openrua/runtime/machine.yaml'
+        path = args.machine or (live if live.is_file() else root / 'machine.yaml')
         sensors = yaml.safe_load(path.read_text())['sensors']
         cameras = {s['name']: {k: s[k] for k in ('color', 'depth', 'info') if s.get(k)}
                    for s in sensors if s['kind'] == 'camera'}

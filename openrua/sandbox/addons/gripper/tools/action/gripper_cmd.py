@@ -33,9 +33,11 @@ def main() -> int:
     ap.add_argument("--arm", default=None, help="arm label on a multi-arm machine")
     ap.add_argument("--effort", type=float, default=None,
                     help="GripperCommand max_effort (default: the entry's max_effort)")
+    ap.add_argument("--machine", type=Path, help="path to the machine manifest")
     args = ap.parse_args()
     root = Path(__file__).resolve().parents[2]
-    m = yaml.safe_load((root / "machine.yaml").read_text())
+    default = root / (".openrua/runtime/machine.yaml" if (root / ".openrua").is_dir() else "machine.yaml")
+    m = yaml.safe_load((args.machine or default).read_text())
     grippers = [a for a in m["actuators"] if a["kind"] == "gripper"]
     if not grippers:
         raise SystemExit("this machine has no gripper (see machine.yaml)")

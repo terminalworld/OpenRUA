@@ -235,7 +235,7 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
             from openrua.runner.skills import prepare as prepare_skills
             skill_mounts = prepare_skills(project_root, request.home, adapter, materials) if adapter else ()
             workdir = project.run_directory(project_root, request.name)
-            mounts = (*(m for m in mounts if not m.endswith(":/robot:ro")), f"{materials}:/robot:ro")
+            mounts = project.runtime_mounts(project_root, materials, mounts)
             if skill_mounts:
                 destinations = {mount.split(':')[1] for mount in skill_mounts}
                 mounts = (*(mount for mount in mounts if mount.split(':')[1] not in destinations), *skill_mounts)

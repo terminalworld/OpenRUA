@@ -188,7 +188,7 @@ async def _open_execution(name: str, home: Path, store: SQLiteStore,
     execution = Execution(Session(store), conversation, transport, directory / "conversation.lock",
                           diagnostics=lambda: _last_words(stderr))
     await execution.start(reopen=reopen,
-                          context_note=('The robot connection has restarted. Read /robot/machine.yaml and acquire '
+                          context_note=('The robot connection has restarted. Read /workspace/.openrua/runtime/machine.yaml and acquire '
                                         'current observations before continuing; the physical scene may have changed. '
                                         'Past actions and queued instructions have not been replayed.') if reopen else None)
     return execution

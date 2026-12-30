@@ -292,11 +292,10 @@ def test_agents_module_exposes_launch_only():
 
 # ------------------------------------------------------------- no aids
 
-def test_no_agent_aids_ship_with_the_package():
-    # Everything the agent is given beyond the native surface is the
-    # workspace template; no other aid directory exists.
+def test_addons_belong_only_to_the_workspace():
+    # These are ordinary project sources. Agent adapters do not load addons.
     src = Path(agents.__file__).resolve().parents[1]
-    assert not list(src.glob("*/addons"))
+    assert list(src.glob("*/addons")) == [src / "sandbox/addons"]
 
 
 def test_read_final_extracts_turns_usage_and_cost(tmp_path):

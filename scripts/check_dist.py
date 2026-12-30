@@ -317,6 +317,11 @@ def check(dist: Path, version: str) -> None:
                      "simulation/Dockerfile", "environment/Dockerfile", "OpenRUA-LICENSE",
                      "tools/perception/check_cameras.py", "tools/perception/cam_snap.py"):
             assert (root / "panda" / name).is_file(), name
+        run("-m", "openrua", "--home", str(root / "preview-home"), "init", "tools-project",
+            "--addons", "camera,depth,arm,gripper,base")
+        assert {path.name for path in (root / "tools-project/tools").glob("*/*.py")} == {
+            "cam_snap.py", "check_cameras.py", "px2world.py", "ik_move.py",
+            "fjt_send.py", "gripper_cmd.py", "base_goto.py"}
         for args in (("--version",), ("--help",), ("session", "--help"), ("update", "--help")):
             subprocess.run([str(environment / "bin" / "openrua"), *args], cwd=root, check=True)
         run("-c", """

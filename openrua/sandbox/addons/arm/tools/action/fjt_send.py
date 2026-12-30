@@ -20,10 +20,11 @@ from pathlib import Path
 import yaml
 
 
-def manifest_entry(arm: str | None, m=None) -> dict:
+def manifest_entry(arm: str | None, m=None, *, machine=None) -> dict:
     root = Path(__file__).resolve().parents[2]
+    default = root / (".openrua/runtime/machine.yaml" if (root / ".openrua").is_dir() else "machine.yaml")
     if m is None:
-        m = yaml.safe_load((root / "machine.yaml").read_text())
+        m = yaml.safe_load((machine or default).read_text())
     entries = [a for a in m["actuators"] if a["kind"] == "joint_trajectory"]
     if not entries:
         raise SystemExit("machine.yaml lists no joint_trajectory port")
@@ -44,7 +45,7 @@ def positional_last(argv: list[str]) -> list[str]:
     as an option otherwise."""
     options, values, words = [], [], iter(argv)
     for word in words:
-        if word == "--arm":
+        if word in ("--arm", "--machine"):
             options += [word, next(words, "")]
         elif word.startswith("-") and not re.fullmatch(r"-[\d.][\d.,eE+-]*", word):
             options.append(word)
@@ -59,8 +60,9 @@ def main() -> int:
     ap.add_argument("positions", help="comma-separated joint positions, radians")
     ap.add_argument("seconds", type=float, help="time to reach them")
     ap.add_argument("--arm", default=None, help="arm label on a multi-arm machine")
+    ap.add_argument("--machine", type=Path, help="path to the machine manifest")
     args = ap.parse_args(positional_last(sys.argv[1:]))
-    entry = manifest_entry(args.arm)
+    entry = manifest_entry(args.arm, machine=args.machine)
     joints = entry["joints"]
     positions = [float(x) for x in args.positions.split(",")]
     seconds = args.seconds

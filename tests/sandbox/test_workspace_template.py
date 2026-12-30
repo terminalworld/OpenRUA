@@ -22,7 +22,10 @@ from openrua.sandbox import workspace
 # Direct motion uses per-arm bounds and requires measured arrival.
 # Camera snapshots accept an explicit manifest for the current connection.
 # Camera tool help works before installing ROS.
-PINNED = "e283ddcfecdb6707a4f4295a54b88955aceac735382fbb5cf45fc00b878e2bed"
+# Motion and depth tools accept --machine. Base pose arguments are parsed
+# independently of tolerance flags. Project copies prefer live machine facts.
+# Trial file locations stay unchanged.
+PINNED = "1c94f78b674d6bbf3cf03db6624db817cab15623e5f26161fac1125feabb6596"
 
 
 def test_workspace_template_hash_is_unchanged():

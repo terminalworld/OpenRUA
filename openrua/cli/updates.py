@@ -81,6 +81,29 @@ def _write(home: Path | None, data: dict) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n")
 
 
+def addon_notice(root: Path, home: Path) -> str:
+    """One local notice per project and set of changed starters."""
+    from openrua.runner import addons
+    from openrua.errors import UsageError
+    try:
+        changes = addons.updates(root)
+        if not changes:
+            return ''
+        offered = {str(rel): digest for rel, (_, digest) in changes.items()}
+        cache = _read(home)
+        if not isinstance(cache, dict) or not isinstance(cache.setdefault('addons', {}), dict):
+            return ''
+        seen = cache['addons']
+        if seen.get(str(root)) == offered:
+            return ''
+        seen[str(root)] = offered
+        _write(home, cache)
+    except (OSError, ValueError, UsageError):
+        # An optional update check must not block opening the conversation.
+        return ''
+    return 'Updated starter files are available. Review with openrua init --check-addons on the host.'
+
+
 def _latest(name: str, url: str | None, home: Path | None, now: datetime | None,
             field=lambda body: body.get("version")) -> str | None:
     """``name``'s newest release from ``url``, read at most once a day;

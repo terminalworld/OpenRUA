@@ -40,7 +40,7 @@ def test_native_discovery_after_new_process_and_profile(tmp_path, agent_name, re
                                               limits={'account_connectors': False})
             mounts = (*profile.mounts, *prepare(root, home, adapter, materials))
             if adapter.skills.instructions is not None:
-                assert '/robot/skills.md' in (root / adapter.skills.instructions).read_text()
+                assert '/workspace/.openrua/runtime/skills.md' in (root / adapter.skills.instructions).read_text()
             assert (root / 'CLAUDE.md').read_text() == original
             name = 'openrua-skills-test-' + uuid4().hex[:10]
             argv = ['docker', 'run', '-d', '--name', name, '--network', 'none',
