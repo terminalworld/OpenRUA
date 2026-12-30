@@ -339,12 +339,20 @@ camera, including the default. It does not report the achieved capture rate.
 ## Budgets and quota walls
 
 `protocol.active_wall_clock_minutes` and `protocol.max_turns` are the
-two budgets, both spent across segments. A quota rejection in the
-transcript ends the trial unless `protocol.resume_on_quota_wall` is
-on, in which case the runner waits for the window (bounded by
-`max_quota_wait_minutes` and `max_suspensions`) and resumes the same
-session. Whether a trial counts is decided afterwards from the
-artifacts, never by the runner.
+two budgets, both spent across segments. When the agent reports a quota
+rejection and cannot continue, the trial ends with `quota_limit`. A real
+robot run releases its resources and skips the verdict prompt. Check the
+scene before starting a new run.
+
+In simulation, `protocol.resume_on_quota_wall` lets the runner wait for a
+known reset time and resume the same session within the remaining budget.
+`max_quota_wait_minutes` and `max_suspensions` bound the wait. If the runner
+cannot verify the sandbox or simulator, it records `sandbox_lost`.
+
+For either `quota_limit` or `sandbox_lost`, `exec` returns 1 so that a
+script can pause and check the run. A successful retry can still finish
+normally. `bench` continues to the next trial. Use the saved evidence to
+decide which trials count.
 
 ## What the agent can reach
 

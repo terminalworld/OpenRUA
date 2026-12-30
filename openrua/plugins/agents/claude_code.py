@@ -347,24 +347,25 @@ class ClaudeCode(Agent):
             lines = transcript.read_text(errors="replace").splitlines()
         except OSError:
             return None
+        hit = None
         for i in range(max(0, line), len(lines)):
             try:
                 rec = json.loads(lines[i])
             except json.JSONDecodeError:
                 continue
-            hit = _rejection(rec, i + 1, transcript.name)
-            if hit:
-                return hit
-            # A weekly limit carries no rejection event, only a quota
-            # phrase on an error final result. Phrases are scanned only
-            # on error results.
-            if rec.get("type") == "result" and rec.get("is_error"):
+            if not isinstance(rec, dict):
+                continue
+            if rec.get("type") == "result" and rec.get("subtype") == "success" and not rec.get("is_error"):
+                hit = None
+            # Prefer a structured rejection with a reset time over a
+            # following error message that repeats the same limit.
+            hit = _rejection(rec, i + 1, transcript.name) or hit
+            if not hit and rec.get("type") == "result" and rec.get("is_error"):
                 text = str(rec.get("result", ""))
                 if any(p in text.lower() for p in QUOTA_PHRASES):
-                    return {"evidence": f"{transcript.name}:{i + 1}:result-text",
-                            "message": text[:160], "resets_at": None}
-        return None
-
+                    hit = {"evidence": f"{transcript.name}:{i + 1}:result-text",
+                           "message": text[:160], "resets_at": None}
+        return hit
 
     def scan_transcript(self, transcript: Path) -> dict:
         """Quota and infrastructure evidence for post-hoc classification:

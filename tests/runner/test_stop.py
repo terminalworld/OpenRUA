@@ -65,7 +65,7 @@ def test_ctrl_c_during_bring_up_is_a_stop_not_an_anomaly(monkeypatch, tmp_path, 
     assert rec["success"] is None
 
 
-@pytest.mark.parametrize("reason", ["wall_clock_cap", "launcher_failed", "max_turns", "quota_limit"])
+@pytest.mark.parametrize("reason", ["wall_clock_cap", "launcher_failed", "max_turns", "quota_limit", "sandbox_lost"])
 def test_forced_exit_stops_producers_without_judgment_and_leaves_external_goals_alone(
         monkeypatch, tmp_path, proxy_address, reason):
     _, cfg, token = _harness(monkeypatch, tmp_path)

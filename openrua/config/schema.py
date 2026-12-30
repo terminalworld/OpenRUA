@@ -113,8 +113,8 @@ class Protocol(Strict):
     active_wall_clock_minutes: float = Field(
         default=240, description="active (not suspended) wall-clock cap per trial")
     resume_on_quota_wall: bool = Field(
-        default=False, description="suspend at an account quota wall and resume the "
-        "same session (for subscription accounts run at scale); off: the trial ends")
+        default=False, description="in simulation, wait for a known quota reset and "
+        "resume the same session. Otherwise a quota rejection ends the trial.")
     max_quota_wait_minutes: float = Field(
         default=360, description="longest wait at a quota wall before giving up")
     max_suspensions: int = Field(default=4, description="quota-wall suspensions per trial")

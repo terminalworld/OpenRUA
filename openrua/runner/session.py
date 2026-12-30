@@ -1,11 +1,10 @@
 """The agent operator: a headless agent run as one session of segments.
 
 The agent is launched as a subprocess of the agents launcher (never
-imported). A trial that hits the account's quota wall is suspended, not
-thrown away: the sandbox and the robot stay up (the clock is paused, so
-a wait of hours changes nothing in the world), and when the window
-reopens the same session is resumed. Waiting happens here, inside the
-trial, so the containers never outlive the process that owns them.
+imported). Simulation trials can wait for an account quota reset with the
+sandbox and simulator still running. The simulation clock follows the
+configured protocol during the wait. A physical scene needs a fresh check
+before retrying, so a real trial ends at a quota rejection.
 
 Suspension is off by default: a quota wall is an artifact of running at
 scale on subscription accounts, not part of the method. The protocol
@@ -23,6 +22,7 @@ than an uninterrupted one, the safe direction for comparability.
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 import subprocess
@@ -150,39 +150,34 @@ def last_words(transcript: Path, agent) -> str:
     return said.strip()
 
 
-def wait_for_window(resets_at, ctx: dict, meta: dict, max_wait_s: float,
-                    segments: int, max_suspensions: int) -> float | None:
-    """How long to suspend before resuming after a quota wall, or None
-    when the trial ends here instead (``meta`` says why). Both
-    containers must still be standing: the sandbox holds the session to
-    resume, the robot holds the world it was working on. (The stall
-    watchdog can itself kill the sandbox when the sim wedges; this
-    catches that too.) Waiting is bounded on both axes: a wall further
-    away than ``max_wait_s``, or one that keeps reappearing past
-    ``max_suspensions``, ends the trial as quota-limited for the caller
-    to requeue."""
-    missing = [n for n in (ctx["sandbox"], ctx.get("sim"))
-               if n and not _container_running(n)]
+def can_resume(ctx: dict, meta: dict) -> bool:
+    """The original sandbox holds the session and the simulator holds its scene."""
+    missing = [n for n in (ctx["sandbox"], ctx["sim"]) if not _container_running(n)]
     if missing:
         meta["termination"] = "sandbox_lost"
         meta["lost_containers"] = missing
-        return None
+    return not missing
+
+
+def wait_for_window(resets_at, meta: dict, max_wait_s: float,
+                    segments: int, max_suspensions: int) -> float | None:
+    """Calculate a bounded wait until the agent's next quota window."""
     try:
-        wait_s = max(0.0, float(resets_at) - time.time())
-    except (TypeError, ValueError):
+        reset = float(resets_at)
+        if not math.isfinite(reset):
+            raise ValueError
+        wait_s = max(0.0, reset - time.time())
+    except (TypeError, ValueError, OverflowError):
         # A reset time that cannot be read cannot be waited for; the
         # wall stays in the transcript and the caller requeues.
         meta["quota_gave_up_on"] = "unreadable-reset-time"
         return None
     if wait_s > max_wait_s or segments > max_suspensions:
         why = "wait" if wait_s > max_wait_s else "suspensions"
-        meta["termination"] = "quota_limit"
         meta["quota_gave_up_on"] = why
-        print(f"[trial] quota wall beyond the {why} bound; giving up "
-              "for the caller to requeue", flush=True)
+        print("[trial] The quota reset is beyond the allowed wait." if why == "wait" else
+              "[trial] This run has used all its quota retries.", flush=True)
         return None
-    print(f"[trial] quota wall; suspending {round(wait_s / 60)}min "
-          f"until the window reopens", flush=True)
     return wait_s
 
 
@@ -208,7 +203,7 @@ def summarize(meta: dict, segments: list[dict], last_quota: dict, active_s: floa
         for k in ("usage", "cost_usd", "duration_ms"):
             if fin.get(k) is not None:
                 meta[k] = fin[k]
-        if fin.get("hit_max_turns") and meta["termination"] not in ("stopped", "launcher_failed"):
+        if fin.get("hit_max_turns") and meta["termination"] == "self_finished":
             meta["termination"] = "max_turns"
 
 
@@ -240,7 +235,7 @@ def agent_operator(ctx: dict) -> dict:
     progress = ctx.get("progress")   # a person watching (openrua exec), else None
     if progress is not None:
         progress({"kind": "begin", "agent": agent.name})
-    resume_on_wall = bool(protocol.get("resume_on_quota_wall", False))
+    resume_on_wall = bool(ctx.get("sim") and protocol.get("resume_on_quota_wall", False))
     meta["resume_on_quota_wall"] = resume_on_wall
     max_wait_s = float(protocol.get("max_quota_wait_minutes", 360)) * 60
     max_suspensions = int(protocol.get("max_suspensions", 4))
@@ -323,22 +318,26 @@ def agent_operator(ctx: dict) -> dict:
         last_quota = agent.quota_since(transcript, mark) or {}
         if timed_out or stopped:
             break
-        # An adapter can print progress before its process fails.
-        if meta.get("launcher_returncode") and not totals.get("hit_max_turns"):
-            meta["termination"] = "quota_limit" if last_quota else "launcher_failed"
+        # A CLI can report a rejection while exiting successfully. A
+        # subsequent segment replaces this verdict if it actually runs.
+        if not last_quota:
+            if meta.get("launcher_returncode") and not totals.get("hit_max_turns"):
+                meta["termination"] = "launcher_failed"
+            break
+        meta["termination"] = "quota_limit"
         resets_at = last_quota.get("resets_at")
-        if not resets_at:
+        if not resume_on_wall or not resets_at or turns_used >= max_turns or active_s >= budget_s:
             break
-        if not resume_on_wall:
-            # The wall is in the transcript and unresolved; post-hoc
-            # classification voids the attempt and the caller requeues it.
-            break
-        wait_s = wait_for_window(resets_at, ctx, meta, max_wait_s,
+        wait_s = wait_for_window(resets_at, meta, max_wait_s,
                                  len(segments), max_suspensions)
-        if wait_s is None:
+        if wait_s is None or not can_resume(ctx, meta):
             break
-        time.sleep(wait_s)
-        suspended_s += wait_s
+        if wait_s:
+            print(f"[trial] Waiting {math.ceil(wait_s)} seconds for the agent's quota to reset.", flush=True)
+            time.sleep(wait_s)
+            suspended_s += wait_s
+            if not can_resume(ctx, meta):
+                break
         resumed = True
     summarize(meta, segments, last_quota, active_s, suspended_s, totals)
     if progress is not None:

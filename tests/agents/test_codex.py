@@ -196,3 +196,14 @@ def test_without_a_rollout_the_stream_still_answers(tmp_path):
     assert agent.read_final(transcript)["num_turns"] == 1
     assert agent.read_rate_limits(transcript) == []
     assert agent.assistant_turns_before(transcript, 0) is None
+
+
+def test_recovered_error_is_only_historical_evidence(tmp_path):
+    agent = agents.get("codex")
+    error = {"type": "error", "message": "rate limit exceeded"}
+    path = _transcript(tmp_path, [error, *EVENTS])
+    assert agent.quota_since(path) is None
+    assert agent.scan_transcript(path)["quota"]
+    path = _transcript(tmp_path, [*EVENTS, error])
+    assert agent.quota_since(path)
+    assert agent.quota_since(path, len(EVENTS) + 1) is None

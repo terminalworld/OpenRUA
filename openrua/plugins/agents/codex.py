@@ -310,13 +310,22 @@ class Codex(Agent):
             lines = transcript.read_text(errors="replace").splitlines()
         except OSError:
             return None
-        for i in range(max(0, line), len(lines)):
-            low = lines[i].lower()
-            if ('"type": "turn.failed"' in low or '"type":"turn.failed"' in low
-                    or '"type": "error"' in low or '"type":"error"' in low) \
-                    and any(p in low for p in QUOTA_PHRASES):
-                return {"evidence": f"{transcript.name}:{i + 1}:error",
-                        "message": lines[i][:160], "resets_at": None}
+        # The CLI can retry a failed request and complete the same turn.
+        # Only unresolved errors in this segment should end the run.
+        for i in range(len(lines) - 1, max(0, line) - 1, -1):
+            try:
+                event = json.loads(lines[i])
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(event, dict):
+                continue
+            kind = event.get("type")
+            if kind == "turn.completed":
+                break
+            if kind in ("turn.failed", "error") or (event.get("item") or {}).get("type") == "error":
+                if any(p in lines[i].lower() for p in QUOTA_PHRASES):
+                    return {"evidence": f"{transcript.name}:{i + 1}:error",
+                            "message": lines[i][:160], "resets_at": None}
         return None
 
     def steps(self, record: dict) -> list[dict]:

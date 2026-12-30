@@ -455,7 +455,7 @@ A benchmarks/<name>.yaml as written.
 | `trials_per_task` | int | 10 | episodes per task |
 | `max_turns` | int | 500 | agent turns before the trial stops |
 | `active_wall_clock_minutes` | float | 240 | active (not suspended) wall-clock cap per trial |
-| `resume_on_quota_wall` | bool | False | suspend at an account quota wall and resume the same session (for subscription accounts run at scale); off: the trial ends |
+| `resume_on_quota_wall` | bool | False | in simulation, wait for a known quota reset and resume the same session. Otherwise a quota rejection ends the trial. |
 | `max_quota_wait_minutes` | float | 360 | longest wait at a quota wall before giving up |
 | `max_suspensions` | int | 4 | quota-wall suspensions per trial |
 | `clock` | [Clock](#clock) |  | how simulated time advances |
