@@ -10,7 +10,7 @@ when the parent exits the bridge sees EOF and shuts itself down.
 
 Consumes data only: ``config_path`` is the trial's resolved config file
 and ``peers_xml`` the rendered DDS peers profile, both computed once by
-the runner and handed in. The simulator, its venv and this package are
+the runner and handed in. The simulator, its venv and the bridge are
 inside the image (openrua build); the only host directory the container
 sees is the one holding the config file.
 """
@@ -116,6 +116,7 @@ def up(
     cid, proc = containers.attach(
         [
             "docker", "create", "-i", "--rm", "--name", name,
+            *(["--pull=never"] if image.startswith("openrua-sim-") else []),
             *net, *gpu_args, *env, *(extra_env or []),
             "-v", f"{config_dir}:{config_dir}",
             image, *bridge,

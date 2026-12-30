@@ -92,7 +92,7 @@ A simulated robot runs in one image that holds its whole environment:
 the ROS 2 base (ROS, MoveIt, software rendering), the simulator
 checkouts at their pinned commits with their patches applied, the
 assets, a Python venv with the requirements lock and the checkouts
-installed, and this package. What goes in is declared in the simulator
+installed, and the ROS 2 bridge. What goes in is declared in the simulator
 file (and a benchmark's `install:` over it, key by key): repositories
 at pinned commits (`checkouts`, with submodules and a patch), the
 `python` the image runs (3.12 goes with Jazzy, 3.10 with Humble), a
@@ -119,10 +119,12 @@ Inside the image the checkouts live under `/opt/openrua/simulators/`
 (`{root}` in a shell tail) and the venv beside them at
 `/opt/openrua/simulators/.venv` (`{venv}`); a file the shell needs from the declaration's own
 directory, `<name>/` next to `<name>.yaml`, is copied in as `{here}`.
-The package in the venv is your checkout when `openrua` runs from one,
-else the release at the same version from PyPI. The container mounts
-one host directory, the trial's own (config, logs, frames); nothing
-else crosses the boundary.
+Both managed images and standalone exports copy the bridge from the
+OpenRUA installation that runs the build or export. This also works for
+a local wheel containing changes that have yet to reach PyPI. Managed
+images keep the `openrua-bridge` command. Run the main `openrua` CLI on
+the host. Only the trial directory with its configuration, logs and
+frames is mounted into the simulator.
 
 Builds are large: the LIBERO family and ManiSkill a few GB each,
 RoboTwin about 12 GB, VLABench about 9 GB, RoboCasa365 about 25 GB
@@ -136,7 +138,7 @@ Each image carries a label with the fingerprint of the Dockerfile and
 files it was rendered from (`openrua.install_sha256`), the package
 version and, from a checkout, the commit. `openrua doctor <robot>
 --bench <benchmark>` renders the declaration again and compares: a
-changed lock, patch or shell tail is reported as a stale image with
+changed bridge, lock, patch or shell tail is reported as a stale image with
 the build command that refreshes it. A trial's `provenance.json`
 records the image's name and digest, which pins the simulator, its
 patches and its assets in one number.

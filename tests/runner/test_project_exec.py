@@ -205,3 +205,29 @@ def test_exec_reports_launcher_failure(tmp_path, monkeypatch, proxy_address, cap
     assert json.loads(record.read_text())['termination'] == 'launcher_failed'
     output = capsys.readouterr().out
     assert reason in output and str(record.parent) in output
+
+
+def test_missing_simulator_suggests_the_project_recipe(tmp_path, monkeypatch, proxy_address, capsys):
+    import shlex
+
+    _, token, _, _, _, _ = apparatus(monkeypatch, tmp_path)
+    root = tmp_path / 'my robot'
+    root.mkdir()
+    home = tmp_path / 'home'
+    projects.trust(root, home)
+    projects.save_selection(root, dict(robot='panda', sim='robosuite', bench='', agent='codex', model=''))
+    def missing(cfg, *a, **kw):
+        raise RuntimeError('No such image: ' + cfg['machine']['backend']['image'] + ':latest')
+
+    def run_set(cfg, source, args, user_home, label):
+        args.token_file = str(token)
+        args.credentials_dir = str(tmp_path / 'credentials')
+        return main.run_set(cfg, source, args, user_home, label)
+
+    monkeypatch.setattr(trial, 'bring_up', missing)
+    monkeypatch.setattr(execute, 'run_set', run_set)
+    args = build_parser().parse_args(['--home', str(home), 'exec', '-C', str(root), 'inspect'])
+    assert execute.run(args) == 1
+    lines = capsys.readouterr().out.splitlines()
+    command, = [line for line in lines if line.startswith('openrua build')]
+    assert shlex.split(command) == ['openrua', 'build', '--sim', projects.selection(root)['sim']]

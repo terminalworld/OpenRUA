@@ -141,7 +141,7 @@ The complete robot environment is prepared when you start a session.
 
 A simulated robot's image holds the whole environment: ROS 2, the
 simulator checkouts at their pinned commits, the assets, the Python
-environment and this package. It is rendered from the simulator file's
+environment and the local OpenRUA bridge. It is rendered from the simulator file's
 `install:` (and a benchmark's over it) and named after the declaration
 it came from, `openrua-sim-<name>`: `--bench libero_pro` makes
 `openrua-sim-libero_pro`; a benchmark that adds nothing to its
@@ -155,7 +155,7 @@ The sandbox image is named after the ROS 2 distro
 (`openrua-sandbox-humble`), which a robot's declaration names once as
 `ros_distro`; it takes the agent's install line from its manifest and
 carries a label per agent with the hash of what went in. A simulator
-image carries the fingerprint of the declaration it was rendered from.
+image carries a fingerprint of the installation recipe and bridge.
 Those labels are how `doctor` later knows whether an image is stale.
 The proxy image holds no whitelist.
 

@@ -336,6 +336,11 @@ def _run_set(cfg: dict, cfg_path: Path, args: argparse.Namespace, home: Path,
             if rec.get("verdict_error") or cleanup_errors:
                 return 1
             if project_root is not None and rec.get("anomaly"):
+                image = cfg["machine"]["backend"].get("image")
+                build = getattr(args, "simulator_build", None)
+                if build and image and f"No such image: {image}" in rec["anomaly"]:
+                    _say(f"[exec] The simulator image {image} is missing. Build it and retry:")
+                    _say(build)
                 _say(f"[exec] {rec['anomaly']}; inspect {trial_dir / 'result.json'}")
                 return 1
             if project_root is not None and rec["termination"] == "launcher_failed":

@@ -262,3 +262,16 @@ def test_stopping_a_launch_escalates_from_sigint_to_sigterm(tmp_path):
     handle.shutdown()
     assert (tmp_path / "got.txt").read_text().strip() == "term"
     assert 0.9 < time.monotonic() - started < 5
+
+
+@pytest.mark.parametrize('image,local', [('openrua-sim-demo', True), ('vendor/demo:1', False)])
+def test_generated_simulator_images_are_local(tmp_path, monkeypatch, image, local):
+    from openrua import containers
+    from openrua.robot.sim.up import up
+
+    def attach(argv, **kwargs):
+        assert ('--pull=never' in argv) == local
+        return 'id', None
+
+    monkeypatch.setattr(containers, 'attach', attach)
+    up('test', image, str(tmp_path / 'config.yaml'), 's', 0)

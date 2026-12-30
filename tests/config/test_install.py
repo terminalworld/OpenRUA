@@ -24,7 +24,7 @@ def test_every_bundled_benchmark_declares_a_complete_install():
                 assert Path(c["patch"]).is_file(), (e.name, c["patch"])
         if "{here}" in (inst.get("shell") or ""):
             assert Path(inst["here"]).is_dir() and Path(inst["here"]).name == e.name
-        dockerfile, files = installer.render(inst, e.name, paths.code_root())
+        dockerfile, files = installer.render(inst, e.name)
         assert dockerfile.startswith("# syntax=docker/dockerfile:1\n")
         for key, host in files.items():
             assert host.exists(), (e.name, key)
@@ -76,7 +76,7 @@ def test_render_is_a_dockerfile_over_the_base_with_its_files_in_context(tmp_path
             "requirements": str(tmp_path / "req.txt"), "editable": ["cap-x"],
             "shell": "run tar xzf {here}/suites.tar.gz -C {root}/cap-x && {venv}/bin/python -V",
             "here": str(tmp_path / "here")}
-    d, files = installer.render(inst, "mine", tmp_path)   # tmp_path: no pyproject
+    d, files = installer.render(inst, "mine")
     assert d.splitlines()[2] == "FROM openrua-sim-base-jazzy"
     assert f"WORKDIR {installer.ROOT}" in d
     assert "3.12" in d and "exit 1" in d                        # the Python check fails loudly
@@ -86,42 +86,47 @@ def test_render_is_a_dockerfile_over_the_base_with_its_files_in_context(tmp_path
     assert "COPY files/checkout0/p.patch" in d and "git -C cap-x apply" in d
     assert "COPY files/requirements/req.txt" in d and "-r /opt/openrua/build/files/requirements/req.txt" in d
     assert "editable_mode=compat -e cap-x" in d
-    assert f"openrua=={config.__version__}" in d if hasattr(config, "__version__") else "openrua==" in d
-    assert '--no-deps --refresh-package openrua openrua==' in d
+    assert f"COPY bridge {installer.ROOT}/openrua/robot/sim/bridge" in d
+    assert "openrua==" not in d
     assert "COPY here /opt/openrua/build/here" in d
     assert f"tar xzf /opt/openrua/build/here/suites.tar.gz -C {installer.ROOT}/cap-x" in d
     assert f"{installer.VENV}/bin/python -V" in d and "run()" in d
-    assert files == {"files/checkout0/p.patch": tmp_path / "p.patch",
+    assert files == {"bridge": Path(installer.__file__).parent / "bridge",
+                     "files/checkout0/p.patch": tmp_path / "p.patch",
                      "files/requirements/req.txt": tmp_path / "req.txt",
                      "here": tmp_path / "here"}
     ctx = installer.context(d, files, tmp_path / "ctx")
     assert (ctx / "Dockerfile").read_text() == d
     assert (ctx / "files" / "requirements" / "req.txt").read_text() == "numpy\n"
     assert (ctx / "here" / "suites.tar.gz").exists()
-    # a checkout of the package goes in as source
-    (tmp_path / "pyproject.toml").write_text("[project]\nname='x'\n")
-    (tmp_path / "openrua").mkdir()
-    d2, files2 = installer.render(inst, "mine", tmp_path)
-    assert f"COPY src {installer.FILES}/src" in d2 and files2["src/openrua"] == tmp_path / "openrua"
+    assert (ctx / "bridge/main.py").read_bytes() == (files["bridge"] / "main.py").read_bytes()
     with pytest.raises(ValueError, match="python"):
-        installer.render({"ros_distro": "jazzy"}, "mine", tmp_path)
+        installer.render({"ros_distro": "jazzy"}, "mine")
 
 
-def test_fingerprint_follows_the_declaration_and_its_files_not_the_code(tmp_path):
+def test_fingerprint_follows_the_declaration_and_staged_bridge(tmp_path):
     (tmp_path / "req.txt").write_text("numpy\n")
     inst = {"python": "3.12", "requirements": str(tmp_path / "req.txt")}
-    d, files = installer.render(inst, "mine", tmp_path)
+    d, files = installer.render(inst, "mine")
     one = installer.fingerprint(d, files)
     assert one == installer.fingerprint(d, files)
     (tmp_path / "req.txt").write_text("numpy==2\n")             # the lock changed
     assert installer.fingerprint(d, files) != one
-    files_with_src = {**files, "src/openrua": tmp_path}          # code is not part of it
-    assert installer.fingerprint(d, files_with_src) == installer.fingerprint(d, files)
+    bridge = tmp_path / "bridge"
+    bridge.mkdir()
+    files["bridge"] = bridge
+    (bridge / "main.py").write_text("print(1)")
+    before = installer.fingerprint(d, files)
+    (bridge / "__pycache__").mkdir()
+    (bridge / "__pycache__/main.pyc").write_bytes(b"cache")
+    assert installer.fingerprint(d, files) == before
+    (bridge / "main.py").write_text("print(2)")
+    assert installer.fingerprint(d, files) != before
 
 
-def test_source_image_carries_the_package_build_hook_and_its_inputs():
-    root = paths.code_root()
-    _, files = installer.render({'python': '3.12'}, 'package', root)
-    for item in ('hatch_build.py', 'scripts/terminal_assets.py', 'ui/terminal/src',
-                 'ui/terminal/package.json', 'ui/terminal/package-lock.json'):
-        assert files['src/' + item] == root / item
+def test_portable_and_managed_images_use_the_same_local_bridge():
+    for portable in (False, True):
+        recipe, files = installer.render({"python": "3.12"}, "example", portable=portable)
+        assert set(files) == {"bridge"}
+        assert (files["bridge"] / "ros/launch/panda.srdf").is_file()
+        assert "COPY bridge " in recipe and "openrua==" not in recipe

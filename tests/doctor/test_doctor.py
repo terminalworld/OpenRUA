@@ -160,7 +160,7 @@ def test_robot_image_is_checked_against_the_declaration_it_was_rendered_from(tmp
     from openrua.doctor import checks
     from openrua.robot.sim import build as sim_build, install as installer
     inst = config.install_for("robosuite", "libero_pro")
-    dockerfile, files = installer.render(inst, "libero_pro", paths.code_root())
+    dockerfile, files = installer.render(inst, "libero_pro")
     want = installer.fingerprint(dockerfile, files)
     cfg = {"machine": {"backend": {"kind": "sim", "ros_distro": "jazzy",
                                    "image": "openrua-sim-libero_pro",

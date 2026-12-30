@@ -85,8 +85,8 @@ def test_image_identity_does_not_change_the_cached_recipe_commands(tmp_path):
     simulator = projects.selection(root)['sim']
     name, recipe, tag = simulator_targets([], [simulator], False, tmp_path / 'home')[0]
     assert name == 'robosuite' and tag.startswith('openrua-sim-robosuite-')
-    local, _ = install.render(recipe, name, tmp_path / 'no-checkout')
-    bundled, _ = install.render(config.install_for('robosuite'), 'robosuite', tmp_path / 'no-checkout')
+    local, _ = install.render(recipe, name)
+    bundled, _ = install.render(config.install_for('robosuite'), 'robosuite')
     assert local == bundled
 
 
