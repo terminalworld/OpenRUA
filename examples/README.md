@@ -22,6 +22,8 @@ a model login or a copy of this repository.
 
 ## Work with your coding agent
 
+* [Run project programs from Cursor or another editor](managed-programs.md).
+  Keep one simulation running while your current agent edits and tests code.
 * [Stay in your editor](first-view.md). Open the
   simulation folder in your current agent and ask it to capture a new view.
 * [Open your agent's own terminal](first-task.md#1a-the-agents-own-terminal).

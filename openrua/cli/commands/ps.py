@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import shlex
 import subprocess
@@ -9,9 +10,10 @@ import time
 from pathlib import Path
 
 from openrua.cli.output import add_json
-from openrua.errors import UnavailableError
+from openrua.errors import UnavailableError, UsageError
 from openrua.runner import lock, recovery
 from openrua.runner.main import RUNS_ROOT
+from openrua.runner.control import inspect_session
 
 
 def show_run(args, *, stop=False):
@@ -48,6 +50,18 @@ def show_run(args, *, stop=False):
 
 
 def run(args) -> int:
+    if getattr(args, 'name', None) is not None:
+        if args.run is not None or args.all or args.runs_root:
+            raise UsageError("Use --name by itself or with --json.")
+        facts = inspect_session(args.name, args.home)
+        row = {key: facts.get(key) for key in ('status', 'project', 'backend', 'robot', 'service_owner')}
+        row['name'] = args.name
+        row['programs_only'] = bool(facts.get('programs_only'))
+        if args.json:
+            print(json.dumps(row))
+        else:
+            print(f"{args.name}: {row['status']} ({row['backend']}) in {row['project']}")
+        return 0
     if args.run is not None:
         return show_run(args)
     root = Path(args.runs_root).expanduser() if args.runs_root else RUNS_ROOT
@@ -78,7 +92,9 @@ def add_parser(sub) -> None:
         "restarting anything that launches trials; a live attempt is run over if a "
         "second writer starts on its directory. A stale claim is a crashed attempt "
         "and is taken over by the next run.")
-    p.add_argument("--run", metavar="DIR", help="inspect an exec run by its recorded directory")
+    selection = p.add_mutually_exclusive_group()
+    selection.add_argument("--name", default=argparse.SUPPRESS, help="inspect a named openrua up session")
+    selection.add_argument("--run", metavar="DIR", help="inspect an exec run by its recorded directory")
     p.add_argument("--all", "-a", action="store_true",
                    help="also list stale claims (crashed attempts, and claims archived under attempts/)")
     p.add_argument("--runs-root", default=None,

@@ -57,6 +57,7 @@ class RobotRequest:
     # just connected takes over the session it was connected in, and the
     # conversation goes on (its native record lives in that profile).
     continuing: bool = False
+    programs_only: bool = False
 
 
 @dataclass
@@ -73,8 +74,8 @@ class LiveRobot:
     suite: str | None
     task_id: int | None
     task: str             # the scene's own task sentence, if any
-    agent: str
-    model: str
+    agent: str | None
+    model: str | None
     power_off: Callable[[], None]
     # Why the robot's resources ended on their own, once they have; the
     # owner of a long-lived session polls it.
@@ -173,16 +174,20 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
                                hint=not_ready_hint(unready, cfg["machine"]["backend"]))
     previous = state.load(request.name, request.home, require_running=False) \
         if request.continuing else None
+    programs = request.programs_only
+    if programs and (interactive or previous or request.agent or request.model or request.permissions):
+        raise UsageError("A program sandbox cannot start or resume a coding agent.")
     cfg_agent = cfg["agent"]
-    adapter = agents.get(cfg_agent["name"], request.home,
-                         version=previous.get('agent_version') if previous else cfg_agent.get("version"))
+    adapter = None if programs else agents.get(
+        cfg_agent["name"], request.home,
+        version=previous.get('agent_version') if previous else cfg_agent.get("version"))
     permission_modes = getattr(adapter, 'permission_modes', agents.Agent.permission_modes)
-    permissions = request.permissions or agents.saved_permissions(adapter, previous or {})
+    permissions = None if programs else request.permissions or agents.saved_permissions(adapter, previous or {})
     if permissions is not None and permissions not in permission_modes:
         raise UsageError(f'{adapter.name} does not support permission mode {permissions!r}',
                          hint='choose one of: ' + ', '.join(permission_modes))
     key_file = None
-    if previous is None:
+    if previous is None and not programs:
         try:
             key_file = agents.api_key_file(adapter, cfg_agent.get("auth"))
         except ValueError as exc:
@@ -194,6 +199,8 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
         raise UsageError(f"working directory is not empty: {workdir}",
                          hint="use --workspace <new-empty-directory>; existing files are retained")
     limits = Limits(**(request.limits or {})).model_dump()
+    if programs and limits['internet'] == 'model-only':
+        raise UsageError("A model allowlist needs an agent. Omit --no-agent or use an open network.")
     with phase('Preparing Docker networking'):
         network = ensure_networks(cfg["machine"]["backend"], limits["internet"])
         # A proxy only when the agent may reach no more than its model
@@ -204,32 +211,29 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
         state.reserve(request.name, request.home)
     if request.project is None:
         workdir.mkdir(parents=True, exist_ok=True)
-    # cfg["agent"] is already the chosen agent's (compose took --agent):
-    # its model, version, login directory and options are that agent's.
-    model = request.model or cfg_agent.get("model") or adapter.default_model
-    with phase('Preparing agent settings'):
-        if previous is not None:
-            # Prepared already; preparing again would replace it, and with it
-            # the conversation's native record.
-            mounts = tuple(previous["mounts"])
-        elif key_file is not None:
-            print(f"[up] {adapter.name}: explicitly selected API authentication", flush=True)
-            profile = adapter.prepare_api_profile(key_file, sandbox_dir / "profile", limits=limits)
-        else:
-            creds_home = agents.resolve_profile(adapter, cfg_agent.get('credentials_dir'),
-                                                paths.credentials_dir(request.home) / adapter.name,
-                                                user_home=Path.home(), environment=os.environ, link=True)
-            print(f"[up] {adapter.name} native login: {creds_home} (source: {creds_home.resolve()})", flush=True)
-            profile = adapter.prepare_profile(creds_home, sandbox_dir / "profile", limits=limits)
-        if previous is None:
-            mounts = profile.mounts
+    mounts = ()
+    model = None
+    if adapter:
+        model = request.model or cfg_agent.get("model") or adapter.default_model
+        with phase('Preparing agent settings'):
+            if previous is not None:
+                mounts = tuple(previous["mounts"])
+            elif key_file is not None:
+                print(f"[up] {adapter.name}: explicitly selected API authentication", flush=True)
+                mounts = adapter.prepare_api_profile(key_file, sandbox_dir / "profile", limits=limits).mounts
+            else:
+                creds_home = agents.resolve_profile(adapter, cfg_agent.get('credentials_dir'),
+                                                    paths.credentials_dir(request.home) / adapter.name,
+                                                    user_home=Path.home(), environment=os.environ, link=True)
+                print(f"[up] {adapter.name} native login: {creds_home} (source: {creds_home.resolve()})", flush=True)
+                mounts = adapter.prepare_profile(creds_home, sandbox_dir / "profile", limits=limits).mounts
     project_root = request.project.expanduser().resolve() if request.project is not None else None
     if project_root is not None:
         with phase('Preparing project files'):
             materials = sandbox_dir / "robot-materials"
             project_setup.prepare(cfg, project_root, materials)
             from openrua.runner.skills import prepare as prepare_skills
-            skill_mounts = prepare_skills(project_root, request.home, adapter, materials)
+            skill_mounts = prepare_skills(project_root, request.home, adapter, materials) if adapter else ()
             workdir = project.run_directory(project_root, request.name)
             mounts = (*(m for m in mounts if not m.endswith(":/robot:ro")), f"{materials}:/robot:ro")
             if skill_mounts:
@@ -288,12 +292,13 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
                                hint=f"Read {log}" if log.is_file() else "") from e
 
     try:
-        with phase('Checking agent tools'):
-            cli_version = check_agent_cli(cid, adapter, cfg["machine"]["backend"],
-                                          composed.robot)
+        cli_version = None
+        if adapter:
+            with phase('Checking agent tools'):
+                cli_version = check_agent_cli(cid, adapter, cfg["machine"]["backend"], composed.robot)
         (sandbox_dir / "provenance.json").write_text(json.dumps(
             session_provenance(_robot_file(composed.robot), cfg, paths.code_root(),
-                               agent_cli={"name": adapter.name, "version": cli_version},
+                               agent_cli={"name": adapter.name, "version": cli_version} if adapter else None,
                                limits=limits),
             indent=2) + "\n")
     except BaseException:
@@ -307,7 +312,16 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
         print(f"[down] files retained at {sandbox_dir}; workspace: {project_root or workdir / 'workspace'}")
 
     robot = cfg["machine"].get("robot", {})
+    agent_fields = {"programs_only": True}
     try:
+        if adapter:
+            agent_fields = dict(
+                agent_title=adapter.title or adapter.name, agent_spec=cfg_agent["name"],
+                agent_version=agents.version_from_output(cli_version)
+                or (previous or {}).get("agent_version") or cfg_agent.get("version"),
+                auth_mode=previous.get("auth_mode", "native") if previous else "api" if key_file else "native",
+                options={**adapter.default_options, **cfg_agent.get("options", {})})
+
         if not interactive and cfg["machine"]["backend"]["kind"] == "sim":
             task = start_episode(machine, request.init_state).get("language", "")
         else:
@@ -319,13 +333,7 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
                    network=network,
                    proxy=agent_proxy_url(cfg["machine"]["backend"], proxy_url),
                    limits=limits, permissions=permissions, permissions_format='native', mounts=list(mounts),
-                   agent=adapter.name, agent_title=adapter.title or adapter.name,
-                   agent_spec=cfg_agent["name"], agent_version=agents.version_from_output(cli_version)
-                       or (previous or {}).get('agent_version') or cfg_agent.get('version'),
-                   model=model,
-                   auth_mode=previous.get('auth_mode', 'native') if previous else "api" if key_file is not None else "native",
-                   options={**adapter.default_options,
-                            **cfg.get("agent", {}).get("options", {})},
+                   agent=adapter.name if adapter else None, model=model, **agent_fields,
                    workspace=str(project_root or workdir / "workspace"), task=task,
                    **({'configuration': '/adapter/' + source.name} if interactive and source is not None
                        and not source.is_relative_to(paths.bundled('robots')) else {}),
@@ -348,7 +356,7 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
         robot=composed.robot, robot_model=robot.get("model", "?"), backend=where,
         benchmark=composed.benchmark,
         suite=suite, task_id=task_id, task=task,
-        agent=adapter.name, model=model, power_off=power_off,
+        agent=adapter.name if adapter else None, model=model, power_off=power_off,
         stopped=getattr(machine, "stopped", lambda: None), robot_log=workdir / "robot.log",
         cameras=camera_topics(cfg),
         stop_motion=(connection.stop_motion if connection else

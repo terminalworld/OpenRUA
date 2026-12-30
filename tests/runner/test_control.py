@@ -31,3 +31,16 @@ def test_resource_control_retries_shutdown_without_exposing_a_message_queue(tmp_
         assert calls == ["stop", "stop"]
         assert not endpoint.exists()
     asyncio.run(run())
+
+
+def test_programs_refuse_an_exited_launcher_but_down_still_works(tmp_path):
+    from openrua.runner import service
+
+    async def run():
+        async with serve_control(lambda: None, tmp_path, stopped=lambda: 'driver exited') as (control, _):
+            path = tmp_path / 'control.json'
+            with pytest.raises(RuntimeError, match='driver exited'):
+                await asyncio.to_thread(service.connect, path)
+            await asyncio.to_thread(Client.from_file(path).end)
+            assert control.closed
+    asyncio.run(run())
