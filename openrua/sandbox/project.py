@@ -36,11 +36,11 @@ under /robot. Start with /robot/README.md. These files describe this connection;
 files from earlier sessions describe earlier observations and machines.
 
 For camera work, review the programs in tools/perception/ if present.
-Check the saved topics against the live graph. In a ROS shell outside a
-session, pass --machine .openrua/cameras.yaml to the project camera tools.
-Inside a session, pass --machine /robot/machine.yaml for this connection.
-Run python3 tools/perception/check_cameras.py with that option to check
-all named streams together. Use cam_snap.py for a fresh frame. See --help.
+Check the saved topics against the live graph. Check each tool's --help.
+Older copies of cam_snap.py read the project's machine.yaml. If supported, pass
+--machine /robot/machine.yaml inside a session or --machine .openrua/cameras.yaml
+in a ROS shell outside a session. Run python3 tools/perception/check_cameras.py
+to check all named streams together. Use cam_snap.py for a fresh frame.
 
 Check the project README and scripts/ for recurring tasks. Keep a working
 check in one runnable program, collect independent readings together and

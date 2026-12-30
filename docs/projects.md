@@ -128,6 +128,13 @@ When you save an environment with cameras, OpenRUA offers two programs in
 in this directory. Existing files keep their contents, and reopening a session
 leaves removed tools alone. OpenRUA uses its own checks during startup.
 
+If you exported camera tools with 0.35.1, your original snapshot command
+still reads the project's `machine.yaml`. That copy of `cam_snap.py` does
+not accept `--machine`. To try the new option, run `openrua init camera-example
+--robot panda --sim robosuite` in a separate location. Compare the two
+`tools/perception/cam_snap.py` files and bring the changes you want into
+your project. Keep your own camera settings.
+
 In an OpenRUA session, use the current connection's description. For example,
 in a Panda simulation, save a frame from the scene's main camera.
 

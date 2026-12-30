@@ -295,9 +295,18 @@ class CommandPorts:
 
     async def _on_gripper_goal(self, arm: _ArmUnit, goal_handle):
         close = closes(goal_handle.request.command.position, arm.gripper)
-        await self._sim_goal(lambda: self.set_gripper(
-            arm, close, canceled=lambda: goal_handle.is_cancel_requested))
+
+        def run():
+            self.set_gripper(arm, close, canceled=lambda: goal_handle.is_cancel_requested)
+            # Sample the same joint as /joint_states before the next queued command.
+            joint = self._jmap.get(arm.gripper.get("joint"))
+            if joint is not None:
+                return float(self._engine.qpos()[joint[0]])
+
+        position = await self._sim_goal(run)
         result = GripperCommand.Result()
+        if position is not None:
+            result.position = position
         if goal_handle.is_cancel_requested:
             goal_handle.canceled()
             return result
