@@ -207,3 +207,35 @@ def test_recovered_error_is_only_historical_evidence(tmp_path):
     path = _transcript(tmp_path, [*EVENTS, error])
     assert agent.quota_since(path)
     assert agent.quota_since(path, len(EVENTS) + 1) is None
+
+
+def test_codex_account_default_and_pinned_models():
+    agent = agents.get("codex")
+    for model in (agent.default_model, "my-pin"):
+        for argv in (agent.launch_argv("box", "task", model, 1, ""),
+                     agent.interactive_argv("box", model, ""),
+                     agent.quota_probe_argv(model)):
+            if model == "my-pin":
+                assert argv[argv.index("--model") + 1] == model
+            else:
+                assert "--model" not in argv
+
+    protocol = agent.conversation("box", agent.default_model, "", permissions="never").protocol
+    hello = protocol.begin().outbound[0]
+    start = protocol.receive({"id": hello["id"], "result": {}}).outbound[1]
+    assert "model" not in start["params"]
+    protocol.receive({"id": start["id"], "result": {"thread": {"id": "t"}, "model": "native-id"}})
+    assert protocol.submit("1", "test").outbound[0]["params"]["model"] == "native-id"
+
+
+def test_codex_records_native_model_and_identifies_unavailable_pin(tmp_path):
+    agent = agents.get("codex")
+    error = {"code": "model_not_found", "message": "private details"}
+    failed = {"type": "turn.failed", "error": {"message": json.dumps({"error": error})}}
+    evidence = agent.read_final(_transcript(tmp_path, [failed]))
+    assert "model" in evidence["failure_hint"] and "private" not in evidence["failure_hint"]
+    assert agent.read_final(_transcript(tmp_path, [{"type": "turn.failed", "error": {"message": "oops"}}])) == {}
+    (tmp_path / "rollout.jsonl").write_text(json.dumps({"type": "turn_context", "payload": {"model": "native-id"}}))
+    final = agent.read_final(_transcript(tmp_path, [failed, *EVENTS]))
+    assert final["resolved_model"] == "native-id"
+    assert "failure_hint" not in final

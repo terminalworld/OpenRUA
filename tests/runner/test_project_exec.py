@@ -85,7 +85,7 @@ def test_two_exec_tasks_share_project_and_keep_separate_records(
         assert execute.run(args) == 0
     assert (root / 'count.txt').read_text() == '2'
     assert len(contexts) == 2 and contexts[0]['profile_dir'] != contexts[1]['profile_dir']
-    assert ('Your custom task is unscored.' in capsys.readouterr().out) == (backend == 'sim')
+    assert capsys.readouterr().out.count('Your custom task is unscored.') == (1 if backend == 'sim' else 0)
     assert [ctx['task_language'] for ctx in contexts] == ['inspect', 'continue']
     assert [dest.parents[2].name for dest, _, _ in calls] == ['trial @ one', 'trial @ one-1']
     assert all(kw['recovery'] is not None for _, _, kw in calls)
@@ -191,6 +191,7 @@ def test_cleanup_failure_returns_nonzero_without_erasing_task_success(tmp_path, 
 
 @pytest.mark.parametrize('termination,code,reason', [
     ('launcher_failed', 2, 'exited with status 2'),
+    ('launcher_failed', 1, 'Choose an available model'),
     ('launcher_failed', 0, 'produced no output'),
     ('quota_limit', 0, 'reached its account quota'),
     ('sandbox_lost', 1, 'could not confirm the containers'),
@@ -200,7 +201,8 @@ def test_exec_reports_agent_failure(tmp_path, monkeypatch, proxy_address, capsys
     root = tmp_path / 'project'
     root.mkdir()
     monkeypatch.setitem(main.OPERATORS, 'agent', lambda _: {
-        'termination': termination, 'launcher_returncode': code})
+        'termination': termination, 'launcher_returncode': code,
+        'failure_hint': 'Choose an available model' if code == 1 else None})
     args = build_parser().parse_args(['--home', str(tmp_path / 'home'), 'bench', '--config', 'libero_pro',
                                      '--run-id', 'failed', '--task-suite', 'libero_goal_task',
                                      '--operator', 'agent'])

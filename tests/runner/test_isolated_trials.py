@@ -33,7 +33,7 @@ if task == 'no record':
 result = records / 'panda/trial/trials/task-0/seed0/result.json'
 result.parent.mkdir(parents=True)
 result.write_text(json.dumps(dict(termination='stopped' if task == 'interrupt' else 'self_finished',
-                                  success=False, cleanup=dict(status='failed' if task == 'cleanup' else 'completed'))))
+                                  scene_task_language='Lift', success=False, cleanup=dict(status='failed' if task == 'cleanup' else 'completed'))))
 sys.exit(130 if task == 'interrupt' else 0)
 """)
     executable.chmod(0o755)
@@ -51,7 +51,7 @@ def test_direct_then_installed_skill_keep_both_trials(tmp_path, run):
     second = tmp_path / 'two'
     task = 'Check "this" $(exit 1)'
     result = run(first, task, SOURCE)
-    assert result.returncode == 0 and "task success False" in result.stdout
+    assert result.returncode == 0 and "scene success False" in result.stdout
     args = json.loads((first / 'command.json').read_text())
     assert task in args and '--trust-workspace' not in args
     assert run(second, 'interrupt').returncode == 130

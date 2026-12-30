@@ -447,18 +447,18 @@ def _write_run_summary_locked(run_dir: Path, prov: dict) -> Path:
             "suite": r.get("task_suite", result.parents[1].name.rsplit("-", 1)[0]),
             "task": r.get("task_id"), "seed": r.get("init_state_id"),
             "success": r.get("success"), "termination": r.get("termination"),
+            "custom_task": "scene_task_language" in r,
             "wall_s": r.get("wall_seconds"), "turns": meta.get("num_turns"),
-            "model": meta.get("model"), "agent_version": r.get("agent_version"),
+            "model": meta.get("resolved_model") or meta.get("model"), "agent_version": r.get("agent_version"),
             "anomaly": r.get("anomaly"),
         })
     scored = [x for x in rows if x["success"] is not None]
     successes = sum(1 for x in scored if x["success"])
     agent = prov.get("agent_cli", {})
     cfg = prov.get("config", {})
-    # The model actually run: the config's, else the agent's default as
-    # the first trial recorded it.
-    model = cfg.get("agent", {}).get("model") or next(
-        (x["model"] for x in rows if x.get("model")), "?")
+    custom = any(x["custom_task"] for x in rows)
+    models = dict.fromkeys(x["model"] for x in rows if isinstance(x["model"], str) and x["model"])
+    model = ", ".join(models) or cfg.get("agent", {}).get("model") or "?"
     version = agent.get("version_pin") or next(
         (x["agent_version"] for x in rows if x.get("agent_version")), "")
     lines = [f"# {run_dir.name}", "",
@@ -474,9 +474,11 @@ def _write_run_summary_locked(run_dir: Path, prov: dict) -> Path:
              f"{str(prov.get('sandbox_image_digest', ''))[:19]}, proxy "
              f"{str(prov.get('proxy_image_digest', ''))[:19]}",
              f"- trials: {len(rows)} recorded; "
+             + ("scene goals: " if custom and scored else "")
              + (f"{successes}/{len(scored)} succeeded" if scored else "no automatic verdict")
              + f"; {sum(1 for x in rows if x['anomaly'])} anomalies", "",
-             "| suite | task | seed | success | termination | wall s | turns |",
+             *(["Success measures the original scene goal. Your custom task is unscored.", ""] if custom else []),
+             f"| suite | task | seed | {'scene success' if custom else 'success'} | termination | wall s | turns |",
              "|---|---|---|---|---|---|---|"]
     for x in rows:
         success = {True: "yes", False: "no", None: "n/a"}[x["success"]]

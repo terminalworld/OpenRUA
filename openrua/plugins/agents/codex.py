@@ -38,12 +38,28 @@ from typing import Any
 
 from openrua.agents.base import Agent, PreparedProfile, SkillLocations, _copy_profile, read_api_key
 from openrua.agents.conversation import Conversation
-from openrua.plugins.agents.codex_conversation import CodexConversation
+from openrua.plugins.agents.codex_conversation import CodexConversation, DEFAULT_MODEL
 
 QUOTA_PHRASES = ("rate limit", "usage limit", "quota")
 _ACTION_ITEMS = ("command_execution", "file_change", "agent_message")
 ROLLOUT = "rollout.jsonl"           # the session log kept beside the transcript
 _WINDOWS = {300: "five_hour", 10080: "seven_day"}
+
+
+def _model_args(model: str) -> list[str]:
+    return [] if model == DEFAULT_MODEL else ["--model", model]
+
+
+def _model_unavailable(error) -> bool:
+    """Codex wraps the service response in the failed turn's message."""
+    if not isinstance(error, dict):
+        return False
+    try:
+        response = json.loads(error.get("message"))
+    except (TypeError, json.JSONDecodeError):
+        return False
+    cause = response.get("error") if isinstance(response, dict) else None
+    return isinstance(cause, dict) and cause.get("code") == "model_not_found"
 
 
 class Codex(Agent):
@@ -101,7 +117,7 @@ class Codex(Agent):
             "--json",
             "--skip-git-repo-check",
             "--dangerously-bypass-approvals-and-sandbox",
-            "--model", model,
+            *_model_args(model),
             *self._config_flags(opts, limits),
             prompt,
         ]
@@ -115,7 +131,7 @@ class Codex(Agent):
             *self.exec_argv(sandbox, self._env(proxy), interactive=True),
             # --skip-git-repo-check is exec's flag; the interactive CLI refuses it.
             "codex",
-            "-C", "/workspace", "--model", model, *self._config_flags(opts, limits),
+            "-C", "/workspace", *_model_args(model), *self._config_flags(opts, limits),
             *([prompt] if prompt else []),
         ]
 
@@ -142,7 +158,7 @@ class Codex(Agent):
 
     def quota_probe_argv(self, model: str) -> list[str]:
         return ["codex", "exec", "--json", "--skip-git-repo-check", "--ephemeral",
-                "--model", model, "Reply with exactly: OK"]
+                *_model_args(model), "Reply with exactly: OK"]
 
     def quota_window_open(self, returncode: int, text: str) -> bool:
         return returncode == 0 and "limit" not in text.lower()
@@ -200,8 +216,15 @@ class Codex(Agent):
         segments = turns = 0
         thread = None
         by_thread = {}
+        details = {}
         for rec in _iter_records(transcript):
             t = rec.get("type")
+            if t in ("thread.started", "turn.started", "turn.completed"):
+                details.clear()
+            elif t == "turn.failed" and _model_unavailable(rec.get("error")):
+                details["failure_hint"] = (
+                    "Codex could not use the selected model with this account. "
+                    "Choose an available model with --model or change it in openrua --setup.")
             if t == "thread.started":
                 thread = rec.get("thread_id")
             elif t == "item.completed" and rec.get("item", {}).get("type") in _ACTION_ITEMS:
@@ -218,6 +241,10 @@ class Codex(Agent):
             responses = 0
             fine: dict[str, int] = {}
             for rec in rollout:
+                if rec.get("type") == "turn_context":
+                    model = (rec.get("payload") or {}).get("model")
+                    if isinstance(model, str) and model:
+                        details["resolved_model"] = model
                 if _event(rec) == "token_count":
                     responses += 1
                 elif rec.get("type") == "token_usage_record":
@@ -225,8 +252,8 @@ class Codex(Agent):
             if responses:
                 turns, usage = responses, fine
         if not segments and not turns:
-            return {}
-        return {"num_turns": turns, "hit_max_turns": False, "usage": usage or None,
+            return details
+        return {**details, "num_turns": turns, "hit_max_turns": False, "usage": usage or None,
                 "segments": segments}
 
     def read_rate_limits(self, transcript: Path) -> list[dict]:

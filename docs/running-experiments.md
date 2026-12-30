@@ -56,7 +56,10 @@ While the agent works, `exec` shows what it says and each command or tool
 it runs, with whether it worked and how long it took; the outputs stay in
 the transcript. Ctrl-C stops the agent and records the run as `stopped`.
 Interrupted real runs and runs cut short by a budget skip the verdict
-prompt so cleanup can proceed immediately. A simulation is judged as it stands. For a task using drivers launched by
+prompt so cleanup can proceed immediately. A simulation is judged as it stands.
+A time or turn limit can end a run with exit status zero. Check `termination`
+in `result.json` for `self_finished` before treating the agent as finished.
+For a task using drivers launched by
 OpenRUA, the runner also requests cancellation on the configured motion
 ports. Read `motion_cancellation` in the result for each reply. Acceptance
 can precede the final goal state. Check the physical robot directly.
@@ -218,6 +221,15 @@ under `.openrua/runs/<run id>/` (or the explicit `--runs-root` location), plus
 the opening `prompt.txt` template. Its `/workspace` is the project directory,
 retained in place instead of copied into the trial record.
 
+When you supply your own task in simulation, the scene still checks its
+original goal. For example, photographing a cube can leave Lift at
+`success: false`. Check the saved photo to judge the task you gave the agent.
+
+If no model is specified for Codex, the sandbox CLI chooses its default.
+`operator_meta.resolved_model` in `result.json` records the model from the
+native turn context when available. Pin a model with `--model` for controlled
+comparisons. If that model is unavailable, choose another explicitly.
+
 `config.yaml` contains the execution settings: the selected model, the agent's
 default options merged with explicit options, the active wall-clock budget and
 the run's network limits. For example, `--wall-clock-min 60` is recorded as
@@ -281,7 +293,7 @@ is still attempted.
 | field | meaning |
 |---|---|
 | `task_suite`, `task_id`, `init_state_id` | the trial key; `init_state_id` is the seed |
-| `task_language` | the task sentence the agent was given, from the benchmark's own files |
+| `task_language` | the task sentence the agent received. When it replaces the scene instruction, `scene_task_language` preserves the original. |
 | `init_state` | what the loader records about the episode's world (RoboCasa: the kitchen) |
 | `success` | the benchmark's own predicate, latched per step (any-step success); on a real robot, the person's answer when `exec` asked (`verdict: person`), else `null`. `verdict: pending` means judgment has not returned; `not_applicable` means no human verdict was supplied. A failed measurement also leaves the outcome unknown rather than inventing a failed task. |
 | `success_end_state` | the same predicate at the end of the episode |

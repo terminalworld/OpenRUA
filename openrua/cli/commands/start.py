@@ -57,7 +57,7 @@ def values_for(args, *, editing=True) -> tuple[dict[str, str], dict[str, str]]:
         'sim': sim or '',
         'bench': bench or '',
         'agent': chosen or '',
-        'model': model or models.get(chosen, ''),
+        'model': model or '',
         'name': args.name or history.new_id(),
     }
     try:
@@ -72,10 +72,13 @@ def values_for(args, *, editing=True) -> tuple[dict[str, str], dict[str, str]]:
             agents.manifest(selected['name'], version=selected.get('version'))
         values.update(robot=resolved.robot if not resolved.robot.startswith('(') else '',
                       sim=resolved.simulator or '',
-                      agent=selected['name'], model=model or selected.get('model') or '')
+                      agent=selected['name'])
         if resolved.cfg['machine']['backend']['kind'] == 'real' and bench is None:
             # a real robot takes no saved simulation defaults
             values['bench'] = ''
+    # Launch with the effective model. Setup edits only the project override.
+    if not getattr(args, 'setup', False) and (robot or bench) and not model:
+        values['model'] = selected.get('model') or ''
     auth = selected.get('auth') or {}
     values.update(auth_mode=auth.get('mode', 'native'), api_key_file=auth.get('key_file') or '')
     return values, models
@@ -97,7 +100,8 @@ def authentication_choices(home: Path, names: list[str], *, project: Path | None
         auth = selected.get('auth') or {}
         result[name] = {'api': 'prepare_api_profile' in adapter.capabilities,
                         'auth_mode': auth.get('mode', 'native'),
-                        'api_key_file': auth.get('key_file') or '', 'model': selected.get('model') or adapter.default_model,
+                        'api_key_file': auth.get('key_file') or '', 'model': '',
+                        'default_model': selected.get('model') or adapter.default_model,
                         'title': adapter.title or adapter.name, 'version': adapter.version,
                         'model_selection': adapter.model_selection,
                         'model_discovery': 'model_catalog' in adapter.capabilities,

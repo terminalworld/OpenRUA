@@ -7,6 +7,22 @@ removed, a default that changes what a run does, an incompatible plugin
 contract) raises b; any other release raises c. Changes collect under
 Unreleased until a release is cut, and the release decides its number.
 
+## Unreleased
+
+* Codex runs without a selected model use the sandbox CLI's default model for your account.
+  Your saved model and explicit selections still take precedence. If Codex
+  rejects an unavailable model, `openrua exec` explains how to change it.
+  To clear an old project selection, run `openrua config set --model null`.
+  Pin a model with `--model` for repeatable comparisons.
+* Run summaries and the isolated trials example label the scene score when
+  you give the agent a different task. Codex summaries include the model
+  reported in the native turn context when available.
+* Setup shows the configured default separately from your project choice.
+  The chat status line shows one startup indicator while the robot connects.
+
+Verified in Panda simulation with Codex and Claude Code reading each other's
+camera programs. Checked model selection and exit in an 80 by 24 terminal.
+
 ## 0.37.0
 
 **Take a picture with a simulated Panda, then hand the same project to

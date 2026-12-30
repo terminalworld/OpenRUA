@@ -1224,6 +1224,17 @@ test('interactive project context uses short names and never claims the robot is
   }
 });
 
+test('automatic startup shows one robot status and keeps independent updates', async () => {
+  const {status} = await import('../src/session.mjs');
+  for (const [robot, progress] of [['starting', 'running'], ['ready', 'completed']]) {
+    const state = {connected: true, messages: [], requests: {}, robot: {status: robot},
+      maintenance: {start: {operation: 'start', status: progress}}};
+    assert.deepEqual(status(state).notes.map(note => note.text), [`robot ${robot} · /robot`]);
+    state.maintenance.start.operation = 'restart';
+    assert.equal(status(state).notes.length, 2);
+  }
+});
+
 test('a failed startup is compact once while an independent build failure stays visible', async () => {
   const {status} = await import('../src/session.mjs');
   const details = 'build failed for image; inspect logs: ' + '/work/project/'.repeat(20);
@@ -1469,4 +1480,18 @@ test('manually entering the saved task plugin still requests chat capability val
   const running = setup.run();
   setup.update('agent', 'task');
   assert.equal((await running).action, 'agent');
+});
+
+test('setup clears an unavailable pin without saving the default label', async () => {
+  const {Setup} = await import('../src/setup.mjs');
+  const terminal = new Terminal();
+  const setup = new Setup({view: 'models', values: {agent: 'codex', model: 'old-id'},
+    authentication: {codex: {default_model: 'Codex default'}}}, terminal);
+  const running = setup.run();
+  assert.match(setup.body.render(100).join('\n'), /Use configured default/);
+  terminal.input('1');
+  assert.equal(setup.values.model, '');
+  assert.match(setup.body.render(100).join('\n'), /Model: Codex default/);
+  terminal.input('\x04');
+  await running;
 });

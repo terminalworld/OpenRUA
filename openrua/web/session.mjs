@@ -86,9 +86,11 @@ export function status(state, {readOnly = false} = {}) {
   if (state.robot) notes.push({tone: state.robot.status === 'ready' ? 'good' : 'warn', kind: 'robot',
     text: `robot ${state.robot.status} · /robot${state.robot.status === 'failed' ? ' logs' : ''}`});
   const maintenance = Object.values(state.maintenance ?? {}).at(-1);
-  const connectionFailure = state.robot?.status === 'failed' && maintenance?.status === 'failed'
-    && ['start', 'restart'].includes(maintenance.operation);
-  if (maintenance && !connectionFailure) notes.push({tone: maintenance.status === 'failed' || maintenance.status === 'unknown' ? 'warn' : 'plain',
+  const startup = {running: 'starting', completed: 'ready', failed: 'failed'};
+  const sameStatus = maintenance?.operation === 'start'
+    ? Boolean(state.robot) && state.robot.status === startup[maintenance.status]
+    : maintenance?.operation === 'restart' && maintenance.status === 'failed' && state.robot?.status === 'failed';
+  if (maintenance && !sameStatus) notes.push({tone: maintenance.status === 'failed' || maintenance.status === 'unknown' ? 'warn' : 'plain',
     text: `${maintenance.operation}: ${maintenance.status} · /robot`});
   const checks = Object.entries(state.checks ?? {});
   const settingUp = !state.robot && checks.length > 0;

@@ -146,7 +146,7 @@ export class Setup extends Screen {
     }, () => this.finish(), {close: true, summary: [
       ...(this.spec.previous_session ? [muted('This opens a new conversation. You can find this one in /resume.'), ''] : []),
       bold('Environment'), `  ${plain(environment)}`, bold('Agent'),
-      `  ${plain(this.authentication[this.values.agent]?.title || this.values.agent || 'Configured default agent')} · ${plain(this.values.model || 'Default model')}`]});
+      `  ${plain(this.authentication[this.values.agent]?.title || this.values.agent || 'Configured default agent')} · ${plain(this.modelLabel())}`]});
   }
   chooseAgent(step = true, close = false) {
     if (this.initOnly) return this.menu();
@@ -158,7 +158,7 @@ export class Setup extends Screen {
     const items = names.map(value => {
       const facts = this.authentication[value] || {};
       return {value, label: `${this.values.agent === value ? '✓ ' : ''}${plain(facts.title || value)}`,
-        description: [facts.version, facts.model || this.spec.models?.[value]].filter(Boolean).map(plain).join(' · ')};
+        description: [facts.version, facts.default_model || facts.model || this.spec.models?.[value]].filter(Boolean).map(plain).join(' · ')};
     });
     items.push({value: '\0custom', label: 'Other agent or configuration file…'});
     const back = () => !step ? this.agentSettings() : this.intent === 'connect' || !(this.values.sim || this.values.bench)
@@ -170,10 +170,14 @@ export class Setup extends Screen {
     }, close ? () => this.finish() : back, {selected: this.values.agent, close,
       summary: unavailable ? [plain(current.title) + ' does not support chat. Choose an agent to continue.'] : []});
   }
+  modelLabel() {
+    return this.values.model || (this.values.bench ? 'Use configured default'
+      : this.authentication[this.values.agent]?.default_model || 'Agent default');
+  }
   agentSettings() {
     const rows = [...(this.agentStep ? [{value: 'continue', label: 'Continue to review'}] : []),
       {value: 'agent', label: `Coding agent: ${plain(this.authentication[this.values.agent]?.title || this.values.agent || 'Configured default agent')}`},
-      {value: 'model', label: `Model: ${plain(this.values.model || 'Agent default')}`}];
+      {value: 'model', label: `Model: ${plain(this.modelLabel())}`}];
     if (Object.hasOwn(this.values, 'auth_mode')) rows.push({value: 'auth_mode', label: `Authentication: ${this.authLabel(this.values.auth_mode)}`});
     if (this.values.auth_mode === 'api') rows.push({value: 'api_key_file', label: `API key file: ${plain(this.values.api_key_file || 'Not selected')}`});
     rows.push({value: 'back', label: 'Back'});
@@ -190,8 +194,10 @@ export class Setup extends Screen {
     const rows = (selectionAllowed ? this.spec.model_choices || [] : []).map(row => ({value: row.value,
       label: plain(row.label || row.value), description: plain(row.description || '')}));
     this.list('Agent › Model', 'Select Model', [
-      ...rows,
-      ...(selectionAllowed ? [{value: '\0reload', label: 'Refresh model list'},
+      ...(selectionAllowed ? [
+        {value: '', label: 'Use configured default', description: 'Let the benchmark or agent choose the model'},
+        ...rows,
+        {value: '\0reload', label: 'Refresh model list'},
         {value: '\0custom', label: 'Enter a model ID…'}] : []),
       {value: '\0back', label: 'Back'},
     ], value => {
@@ -200,7 +206,7 @@ export class Setup extends Screen {
       else if (value === '\0custom') this.edit('model', 'Model ID', true, () => this.models(), () => this.agentSettings());
       else { this.values.model = value; this.agentSettings(); }
     }, () => this.agentSettings(), {selected: this.values.model,
-      summary: [muted(`Current model: ${plain(this.values.model || 'Agent default')}`),
+      summary: [muted(`Current model: ${plain(this.modelLabel())}`),
         ...(!selectionAllowed ? [muted('This agent is in preview. Its model comes from its configuration file and cannot be changed here.')] : [])]});
   }
   advanced() {

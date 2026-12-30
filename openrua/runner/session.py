@@ -200,7 +200,7 @@ def summarize(meta: dict, segments: list[dict], last_quota: dict, active_s: floa
     meta["segment_detail"] = segments
     if fin:
         meta["num_turns"] = fin.get("num_turns")
-        for k in ("usage", "cost_usd", "duration_ms"):
+        for k in ("usage", "cost_usd", "duration_ms", "resolved_model", "failure_hint"):
             if fin.get(k) is not None:
                 meta[k] = fin[k]
         if fin.get("hit_max_turns") and meta["termination"] == "self_finished":
