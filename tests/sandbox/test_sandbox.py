@@ -338,7 +338,7 @@ def test_workspace_template_says_nothing_only_a_simulator_does():
     import re
     words = re.compile(r"sim-time|sim-second|paused|\btick|agentview|panda|robot0|/clock",
                        re.IGNORECASE)
-    for path in (PKG / "workspace").rglob("*"):
+    for path in workspace.template_files(PKG / "workspace").values():
         if path.is_file() and "__pycache__" not in path.parts:
             hit = words.search(path.read_text())
             assert not hit, f"{path.relative_to(PKG)}: {hit.group(0)!r}"

@@ -31,9 +31,15 @@ GUIDANCE = """\
 ## OpenRUA robot project
 
 This directory is a persistent robot coding project, shared by its sessions.
-When connected, the robot's documentation, starter tools and machine.yaml are
-under /robot. Start with /robot/README.md. These files describe this connection;
-files from earlier sessions describe earlier observations and machines.
+Start with this project's README, programs and notes. Inside a managed session,
+read .openrua/runtime/machine.yaml for the current robot. Use the reference
+in .openrua/runtime/README.md as needed. Files saved from earlier sessions
+describe earlier observations and machines.
+
+For project tools that support it, pass --machine .openrua/runtime/machine.yaml.
+Review the code and confirm motion settings with the operator before moving.
+Optional starters can be copied on the host with openrua init --addons NAME.
+Run openrua init --help for the available names.
 
 For an upgrade, run openrua config check from this directory on the host
 if OpenRUA is installed there. Show the proposed changes before editing.
@@ -43,9 +49,9 @@ and driver startup to a separate review with the operator.
 For camera work, review the programs in tools/perception/ if present.
 Check the saved topics against the live graph. Check each tool's --help.
 Older copies of cam_snap.py read the project's machine.yaml. If supported, pass
---machine /robot/machine.yaml inside a session or --machine .openrua/cameras.yaml
-in a ROS shell outside a session. Run python3 tools/perception/check_cameras.py
-to check all named streams together. Use cam_snap.py for a fresh frame.
+--machine /workspace/.openrua/runtime/machine.yaml inside a session or --machine .openrua/cameras.yaml
+in a ROS shell outside a session. If installed, check_cameras.py checks all
+named streams together and cam_snap.py saves a fresh frame.
 
 Check the project README and scripts/ for recurring tasks. Keep a working
 check in one runnable program, collect independent readings together and
@@ -70,29 +76,46 @@ PROMPT = """\
 Your task: {task}
 
 You are working in a persistent robot project. Read AGENTS.md and follow the
-project entry points relevant to this task. The current robot's documentation and
-starter tools are at /robot; start with /robot/README.md. Inspect the current
+project entry points relevant to this task. Check .openrua/runtime/machine.yaml
+for the current connection. Prefer the project's own programs. Inspect the current
 scene before relying on saved observations. Work until the task is done,
 verify the result, and record what a later session needs to continue.
 """
+
+
+RUNTIME = '/workspace/.openrua/runtime'
+
+
+def runtime_mounts(root: Path, materials: Path, mounts: tuple) -> tuple:
+    """Keep one per-session source. Older projects also reach it through /robot."""
+    target = root / '.openrua/runtime'
+    if target.is_symlink() or (target.exists() and (not target.is_dir() or any(target.iterdir()))):
+        raise SandboxError(f'Move {target} before starting. This directory must be empty for the live connection.')
+    target.mkdir(exist_ok=True)
+    destinations = (RUNTIME, '/robot')
+    kept = (m for m in mounts if m.split(':')[1] not in destinations)
+    return (*kept, *(f'{materials}:{dest}:ro' for dest in destinations))
 
 
 def prepare(cfg: dict, root: Path, materials: Path, *, instructions_hook=None) -> None:
     """Preserve project contents; seed current robot materials outside them."""
     initialize(root, instructions_hook=instructions_hook)
     seed(cfg, materials, scene_defaults=True)
+    materials.mkdir(parents=True, exist_ok=True)
     for document in materials.rglob('*.md'):
-        text = document.read_text().replace('python3 tools/', 'python3 /robot/tools/')
-        text = re.sub(r'(?<![\w/.-])machine\.yaml\b', '/robot/machine.yaml', text)
+        text = document.read_text().replace('python3 tools/', f'python3 {RUNTIME}/tools/')
+        text = re.sub(r'(?<![\w/.-])machine\.yaml\b', f'{RUNTIME}/machine.yaml', text)
         text = text.replace('at the workspace root. Read it first.',
                             'in the read-only robot materials. Read it first.')
         if document == materials / 'README.md' and WORKFLOW not in text:
-            guidance = WORKFLOW
+            guidance = WORKFLOW + (
+                '\nCommands in this reference use the bundled examples. Prefer the project programs. '
+                'If a motion program refuses a target, investigate the reason before trying another program.\n')
             if (root / 'tools/perception').is_dir():
                 guidance += (
                     '\nFor camera work, inspect the project programs in tools/perception/ first. '
-                    'Use check_cameras.py for named cameras and cam_snap.py for a frame. '
-                    'If supported, pass --machine /robot/machine.yaml for this connection. '
+                    'If installed, use check_cameras.py for named cameras and cam_snap.py for a frame. '
+                    'If supported, pass --machine /workspace/.openrua/runtime/machine.yaml for this connection. '
                     'Check the live topics for cameras chosen by the scene.\n')
             text = text.replace('## Map', '## Working in this project\n\n' + guidance + '\n## Map', 1)
         document.write_text(text)
@@ -124,7 +147,7 @@ def initialize(root: Path, *, instructions_hook=None) -> None:
         if ignore.is_symlink():
             raise SandboxError(f'project ignore file must not be a symlink: {ignore}')
         lines = ignore.read_text().splitlines() if ignore.exists() else []
-        missing = [pattern for pattern in ('.openrua/runs/', '.openrua/connect/', '.openrua/*.lock')
+        missing = [pattern for pattern in ('.openrua/runs/', '.openrua/runtime/', '.openrua/connect/', '.openrua/*.lock')
                    if pattern not in lines]
         if missing:
             ignore.write_text('\n'.join([*lines, *missing]) + '\n')

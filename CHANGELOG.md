@@ -9,6 +9,17 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+* [Add editable programs](docs/projects.md#add-programs-to-your-project)
+  with `openrua init --addons camera,depth`. Review updates to tracked
+  sources with `openrua init --check-addons`. Your edits stay in place.
+  Project sessions expose current machine facts at `.openrua/runtime/machine.yaml`.
+  Older `/robot` paths still work. Move any files you already store in
+  `.openrua/runtime/` before starting a session.
+* Depth and motion starters accept `--machine`. Project motion tools use
+  the live manifest by default. The base example now parses tolerances
+  separately from its pose. The trial template hash changes with these
+  source revisions. Use the original release to reproduce earlier trials.
+
 * [Run a program from your editor](examples/managed-programs.md) with
   `openrua up --no-agent --detach` and `openrua run`. Inspect a named
   environment with `openrua ps --name NAME` and release it with `openrua down`.
@@ -27,6 +38,8 @@ Unreleased until a release is cut, and the release decides its number.
 * Setup shows the configured default separately from your project choice.
   The chat status line shows one startup indicator while the robot connects.
 
+Tested the editor commands in Panda simulation from a clean wheel install.
+Checked camera streams, a saved frame, depth projection and resource cleanup.
 Verified in Panda simulation with Codex and Claude Code reading each other's
 camera programs. Checked model selection and exit in an 80 by 24 terminal.
 

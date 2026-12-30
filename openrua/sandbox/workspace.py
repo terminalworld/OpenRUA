@@ -29,6 +29,26 @@ def template_dir(cfg: dict) -> Path | None:
     return (_HERE / name) if name else None
 
 
+ADDONS = _HERE / "addons"
+ADDON_NAMES = ("camera", "depth", "arm", "gripper", "base")
+
+
+def addon_files(name: str) -> dict[Path, Path]:
+    folder = ADDONS / name
+    return {path.relative_to(folder): path for path in sorted(folder.rglob("*"))
+            if path.is_file() and "__pycache__" not in path.parts}
+
+
+def template_files(root: Path) -> dict[Path, Path]:
+    """Trials receive the full tool set at its original relative paths."""
+    files = {path.relative_to(root): path for path in root.rglob("*")
+             if path.is_file() and "__pycache__" not in path.parts}
+    if root == _HERE / "workspace":
+        for name in ADDON_NAMES:
+            files.update(addon_files(name))
+    return files
+
+
 def seed(cfg: dict, dest: Path, *, scene_defaults: bool = False) -> None:
     """Fresh per-trial workspace: template copy + generated machine.yaml.
     No-op when no template is configured."""
@@ -40,8 +60,10 @@ def seed(cfg: dict, dest: Path, *, scene_defaults: bool = False) -> None:
         raise SandboxError(
             f"workspace_template {root.name!r} not found under the "
             f"sandbox package ({root.parent})")
-    shutil.copytree(root, dest, dirs_exist_ok=True,
-                    ignore=shutil.ignore_patterns("__pycache__"))
+    for relative, source in template_files(root).items():
+        target = dest / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
     write_machine_manifest(cfg, dest / "machine.yaml", scene_defaults=scene_defaults)
 
 
@@ -52,19 +74,10 @@ def template_hash(cfg: dict) -> str:
     if not root:
         return ""
     h = hashlib.sha256()
-    for p in sorted(root.rglob("*")):
-        # Byte trash (interpreter caches) must never move the method
-        # artifact's hash: importing a tool (preflight smoke) would
-        # otherwise mutate provenance.
-        if "__pycache__" in p.parts:
-            continue
-        if p.is_file():
-            # Delimited per-file records: bare path+content
-            # concatenation is collision-constructible
-            # (file "ab"+"c" == file "a"+"bc"); a NUL after the path and
-            # a content digest give every file an unambiguous record.
-            h.update(str(p.relative_to(root)).encode() + b"\0")
-            h.update(hashlib.sha256(p.read_bytes()).digest())
+    for relative, source in sorted(template_files(root).items()):
+        # Delimit names and hash contents separately so file boundaries matter.
+        h.update(str(relative).encode() + b"\0")
+        h.update(hashlib.sha256(source.read_bytes()).digest())
     return h.hexdigest()
 
 
@@ -84,8 +97,8 @@ _HEADER = """\
 # wrote it; the docs are generic. Like any robot config it can drift from
 # the running system: where the live graph disagrees (topic names,
 # message types, frames, limits, sensor behaviour), the live graph is
-# authoritative. Discrepancies go in machine-discrepancies.yaml next to
-# this file (key, declared, observed, evidence) for review and merging
+# authoritative. Discrepancies go in machine-discrepancies.yaml at the
+# workspace root (key, declared, observed, evidence) for review and merging
 # into the config; this file is regenerated from the config at every
 # bring-up.
 """

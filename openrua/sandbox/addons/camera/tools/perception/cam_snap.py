@@ -16,7 +16,8 @@ def camera_topic(name: str, stream: str, machine: Path | None = None) -> str:
     """The topic of one stream of a camera machine.yaml names."""
     import yaml
     root = Path(__file__).resolve().parents[2]
-    m = yaml.safe_load((machine or root / "machine.yaml").read_text())
+    live = root / ".openrua/runtime/machine.yaml"
+    m = yaml.safe_load((machine or (live if live.is_file() else root / "machine.yaml")).read_text())
     sensors = m.get("sensors", [])
     for e in sensors:
         if e["kind"] == "camera" and e["name"] == name:

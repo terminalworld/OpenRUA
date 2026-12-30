@@ -326,6 +326,8 @@ def open_terminal(home, client, name: str, frontend: str = 'pi', application=Non
         return result
     return terminal_chat(client, name, lambda: history.entries(home, Path(current['project'])), select,
                          setup_session=configure, version=__version__, application=application,
+                         notice=updates.addon_notice(Path(current['project']), home)
+                         if not getattr(client, 'read_only', False) else '',
                          retained_session=lambda name: history.open_session(home, name),
                          facts=lambda name: history.robot_facts(home, name),
                          list_all=lambda: history.entries(home), scope=current['project'],

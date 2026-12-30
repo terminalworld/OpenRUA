@@ -18,9 +18,10 @@ import numpy as np
 import yaml
 
 
-def manifest() -> dict:
+def manifest(machine=None) -> dict:
     root = Path(__file__).resolve().parents[2]
-    return yaml.safe_load((root / "machine.yaml").read_text())
+    default = root / (".openrua/runtime/machine.yaml" if (root / ".openrua").is_dir() else "machine.yaml")
+    return yaml.safe_load((machine or default).read_text())
 
 
 def parse_args(argv=None):
@@ -31,6 +32,7 @@ def parse_args(argv=None):
                         help="trajectory duration in seconds (default: 4)")
     parser.add_argument("--at", choices=("tcp", "hand"), default="hand",
                         help="point to place at the target pose (default: hand)")
+    parser.add_argument("--machine", type=Path, help="path to the machine manifest")
     return parser.parse_intermixed_args(argv)
 
 
@@ -41,7 +43,7 @@ def main(argv=None) -> None:
     seconds = args.seconds
     at_tcp = args.at == "tcp"
 
-    m = manifest()
+    m = manifest(args.machine)
     if not all(map(math.isfinite, (x, y, z, qx, qy, qz, qw))):
         raise SystemExit("pose must be finite")
     norm = math.hypot(qx, qy, qz, qw)

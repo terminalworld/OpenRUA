@@ -40,7 +40,7 @@ from openrua.runner.motion import request_cancellation, motion_actions
 from openrua.runner.preflight import failure_summary, run_preflight
 from openrua.runner.session import last_words
 from openrua.runner import project_setup
-from openrua.sandbox import workspace
+from openrua.sandbox import project, workspace
 from openrua.sandbox.down import down as sandbox_down
 from openrua.sandbox.down import stop_processes
 
@@ -465,8 +465,8 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
             materials = paths.sandbox_dir(stem, home) / 'robot-materials'
             project_setup.prepare(cfg, project_root, materials)
             from openrua.runner.skills import prepare as prepare_skills
-            mounts = (*mounts, *prepare_skills(project_root, paths.home(home), agent, materials),
-                      f'{materials}:/robot:ro')
+            mounts = project.runtime_mounts(project_root, materials, mounts)
+            mounts = (*mounts, *prepare_skills(project_root, paths.home(home), agent, materials))
         prompt_file = None
         if prompt_template is not None:
             prompt_file = trial_dir / 'prompt.txt'
@@ -505,7 +505,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
         # the trial as an anomaly; the agent never pays for a wrong
         # description.
         conf = run_preflight(cfg, sandbox_id, agent,
-                             **({'materials_root': '/robot'} if project_root is not None else {}))
+                             **({'materials_root': project.RUNTIME} if project_root is not None else {}))
         rec["preflight"] = conf["checks"]
         if not conf["ok"]:
             if conf.get("details"):

@@ -8,6 +8,7 @@ Exits 0 at the target; exits 3 on stall, printing the LAST POSE as a
 fact ("stalled at x y yaw"); why it stalled is yours to find out.
 Absent base_twist in the manifest = this machine's base is fixed.
 """
+import argparse
 import math
 import sys
 from pathlib import Path
@@ -39,18 +40,19 @@ def _read_odom(node, odom, timeout=10.0):
 
 
 def main() -> None:
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    if len(args) not in (2, 3):
-        raise SystemExit(__doc__)
-    gx, gy = float(args[0]), float(args[1])
-    gyaw = float(args[2]) if len(args) == 3 else None
-    tol = float(sys.argv[sys.argv.index("--tol") + 1]) \
-        if "--tol" in sys.argv else 0.05
-    ytol = float(sys.argv[sys.argv.index("--yaw-tol") + 1]) \
-        if "--yaw-tol" in sys.argv else 0.10
-
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("x", type=float)
+    parser.add_argument("y", type=float)
+    parser.add_argument("yaw", nargs="?", type=float)
+    parser.add_argument("--tol", type=float, default=0.05)
+    parser.add_argument("--yaw-tol", type=float, default=0.10)
+    parser.add_argument("--machine", type=Path, help="path to the machine manifest")
+    args = parser.parse_intermixed_args()
+    gx, gy, gyaw = args.x, args.y, args.yaw
+    tol, ytol = args.tol, args.yaw_tol
     root = Path(__file__).resolve().parents[2]
-    m = yaml.safe_load((root / "machine.yaml").read_text())
+    default = root / (".openrua/runtime/machine.yaml" if (root / ".openrua").is_dir() else "machine.yaml")
+    m = yaml.safe_load((args.machine or default).read_text())
     base = next((a for a in m["actuators"] if a["kind"] == "base_twist"), None)
     odom_entry = next((s for s in m["sensors"] if s["kind"] == "odometry"), None)
     if base is None or odom_entry is None:

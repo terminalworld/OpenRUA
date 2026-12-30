@@ -163,6 +163,59 @@ the robot. Verify drivers, calibration and motion separately before a hardware
 run. If you need to reproduce an older run, install the project's recorded
 version in a separate environment and keep the original project files.
 
+## Add programs to your project
+
+Start with a picture, then measure a point on the table. In the
+[editor walkthrough](../examples/managed-programs.md), keep the Panda scene
+running and add the depth program from your project directory.
+
+```sh
+openrua init --addons depth
+openrua run --name desk -- python3 tools/perception/px2world.py agentview 320 240
+```
+
+The program prints the world coordinates of the point at that pixel using
+depth, camera intrinsics and TF. Open `tools/perception/px2world.py` and
+ask your agent to explain how it computed the result. You can now change
+it, test it on a second view and commit your version.
+
+An addon is a set of ordinary source files. Choose several with
+`openrua init --addons camera,depth`. To prepare an environment without
+starter programs, use `openrua init --robot panda --sim robosuite --addons none`.
+This selection applies to that setup. Portable camera exports always include
+their two camera programs.
+
+| Addon | Files in your project | What you can inspect or change |
+| :--- | :--- | :--- |
+| `camera` | `tools/perception/check_cameras.py`, `cam_snap.py` | Stream checks and image capture |
+| `depth` | `tools/perception/px2world.py` | Pixel projection into the world frame |
+| `arm` | `tools/action/ik_move.py`, `fjt_send.py` | IK and joint trajectories |
+| `gripper` | `tools/action/gripper_cmd.py` | Gripper goals and feedback |
+| `base` | `tools/action/base_goto.py` | A simulation example using velocity commands and odometry |
+
+Adding files alone leaves the saved environment unchanged. OpenRUA skips
+existing files and lists them so you can check how your code works with
+the new files. The arm example imports the trajectory sender beside it.
+Motion examples can move a robot. Review both the programs and the robot's
+settings with the operator before using them. Test changes in simulation.
+
+### Review updates
+
+OpenRUA keeps the original file hashes in `.openrua/addons.json`. Keep
+this record with your project. When an installed starter changes in a
+new version, the terminal offers a reminder. To compare your files with
+the bundled sources, run this on the host.
+
+```sh
+openrua init --check-addons
+```
+
+The comparison includes your own edits. Ask your agent to explain the
+differences and propose a patch for review. Only apply the changes you
+want. Upgrades leave your copies and deletions alone. An explicit
+`openrua init --addons NAME` fills missing files again. Files that predate
+the record remain yours and are excluded from the comparison.
+
 ## Use the same camera programs inside and outside OpenRUA
 
 When you save an environment with cameras, OpenRUA offers two programs in
@@ -181,8 +234,8 @@ In an OpenRUA session, use the current connection's description. For example,
 in a Panda simulation, save a frame from the scene's main camera.
 
 ```sh
-python3 tools/perception/check_cameras.py --machine /robot/machine.yaml --timeout 10
-python3 tools/perception/cam_snap.py agentview observations/scene.png --machine /robot/machine.yaml
+python3 tools/perception/check_cameras.py --machine .openrua/runtime/machine.yaml --timeout 10
+python3 tools/perception/cam_snap.py agentview observations/scene.png --machine .openrua/runtime/machine.yaml
 ```
 
 In a ROS 2 shell connected to the intended graph, check the saved topics
@@ -277,7 +330,8 @@ cup-sorting/
   AGENTS.md                project instructions, including OpenRUA guidance
   CLAUDE.md                imports AGENTS.md in new projects
   scripts/                 maintained project programs
-  tools/perception/        editable camera programs when cameras are configured
+  tools/perception/        camera and optional depth programs
+  tools/action/            optional motion programs
   notes/                   findings, progress and program entry points
   observations/            saved sensor data, identified by acquisition time
   .openrua/
@@ -297,17 +351,15 @@ The sandbox's working directory is `/workspace`; its HOME is separate so native
 agents can distinguish project skills from personal ones. Save maintained
 programs and notes in the project, rather than relying on `~` to name it.
 
-The current connection's machine description, documentation and starter tools
-are mounted read-only at `/robot`. Read `/robot/README.md` or run a tool by
-its full path, for example:
+Inside a running sandbox, read `.openrua/runtime/machine.yaml` for this
+connection and `.openrua/runtime/README.md` for reference. The directory
+is a read-only mount. Each sandbox sees its own machine description, even
+when two sessions share a project. On the host the mount point is empty.
+OpenRUA keeps any historical `machine.yaml` at the project root intact.
 
-```sh
-python3 /robot/tools/perception/cam_snap.py agentview observations/current.png
-```
-
-Each connection gets its own generated materials. Reopening a project does
-not replace its programs, notes, tools or historical `machine.yaml`. Current
-machine facts come from `/robot/machine.yaml`.
+Older commands that use `/robot` still reach the same reference files.
+For new programs, start from the project and use the current connection
+as the source of machine facts.
 
 Project files outlive containers. Declare the dependencies your programs need
 so their environment can be rebuilt; an installation made only inside a
@@ -375,8 +427,8 @@ openrua exec -C /path/to/project "Inspect the saved program"
 
 Each invocation starts a new agent session. It reads existing instructions,
 code and notes; it does not automatically continue an earlier conversation.
-The current robot materials remain under `/robot`, and the project is
-`/workspace`. Files written there remain after the robot and sandbox stop.
+The project is mounted at `/workspace`. Files you write there remain
+after shutdown. Each sandbox gets a fresh `.openrua/runtime/` mount.
 Explicit `--robot`, `--sim`, `--bench`, `--agent` and `--model` arguments
 override the project's selection. The original `exec <robot> "<task>"`
 spelling also works.

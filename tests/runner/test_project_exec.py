@@ -91,7 +91,8 @@ def test_two_exec_tasks_share_project_and_keep_separate_records(
     assert all(kw['recovery'] is not None for _, _, kw in calls)
     for dest, mounts, kw in calls:
         assert kw['workspace'] == root and kw['seed_workspace'] is False
-        assert any(m.endswith(':/robot:ro') for m in mounts)
+        old, = [m for m in mounts if m.endswith(':/robot:ro')]
+        assert old.replace(':/robot:ro', ':/workspace/.openrua/runtime:ro') in mounts
         rec = json.loads((dest / 'result.json').read_text())
         prov = json.loads((dest / 'provenance.json').read_text())
         assert rec['project'] == prov['project'] == str(root)
@@ -101,7 +102,7 @@ def test_two_exec_tasks_share_project_and_keep_separate_records(
         assert 'robot_materials_template_sha256' in rec
         assert prov['prompt_sha256'] == hashlib.sha256(project.PROMPT.encode()).hexdigest()
         assert rec['anomaly'] is None
-    assert checks == [{'materials_root': '/robot'}] * 2
+    assert checks == [{'materials_root': '/workspace/.openrua/runtime'}] * 2
     assert prompts == [project.PROMPT] * 2
     assert (root.stat().st_mode & 0o777) == 0o750
     for name, content in historical.items():

@@ -255,8 +255,7 @@ def leave(client, name, screen=run_screen, *, application=None, after_end=None):
 
 
 def chat(client, name, list_sessions, open_session, screen=run_screen, *, facts=None,
-         list_all=None, scope=None, setup_session=None, version='', application=None, retained_session=None):
-    notice = ''
+         list_all=None, scope=None, setup_session=None, version='', application=None, retained_session=None, notice=''):
     while True:
         spec = {'mode': 'chat', 'name': name, 'connection': connection(client),
                 'facts': facts(name) if facts else {}, 'version': version,

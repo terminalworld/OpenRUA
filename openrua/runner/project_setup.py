@@ -1,7 +1,6 @@
 """Prepare project files on an explicit setup, independently of session startup."""
 
 import fcntl
-from importlib.metadata import distribution
 import os
 from pathlib import Path
 import tempfile
@@ -11,7 +10,7 @@ import yaml
 from openrua import agents
 from openrua.config import compose, projects, startup
 from openrua.errors import UsageError
-from openrua.runner import check_cameras
+from openrua.runner import addons
 from openrua.sandbox import project, workspace
 
 
@@ -43,32 +42,17 @@ def camera_sensors(cfg, *, keep_pattern=False):
     return sensors
 
 
-def camera_tools(root: Path) -> None:
-    """Offer two editable starters once. Never replace existing programs."""
-    folder = root
-    for name in ('tools', 'perception'):
-        folder = folder / name
-        if folder.is_symlink() or (folder.exists() and not folder.is_dir()):
-            raise UsageError(f'Cannot put camera programs in {folder}. Use a regular project directory.')
-        folder.mkdir(exist_ok=True)
-    snap = Path(workspace.__file__).parent / 'workspace/tools/perception/cam_snap.py'
-    license_text = distribution('openrua').read_text('licenses/LICENSE')
-    files = {folder / source.name: source.read_bytes() for source in (Path(check_cameras.__file__), snap)}
-    if license_text:
-        files[root / 'OpenRUA-LICENSE'] = license_text.encode()
-    for path, data in files.items():
-        try:
-            with path.open('xb') as stream:
-                stream.write(data)
-        except FileExistsError:
-            if path.is_symlink() or not path.is_file():
-                raise UsageError(f'Expected a regular project file at {path}.')
-
-
 HEADER = '# Generated from the saved project environment. Run openrua init to refresh.\n'
 
 
-def save(root: Path, values: dict, cfg: dict | None, home: Path) -> None:
+def add_tools(root: Path, names) -> list[str]:
+    initialize(root)
+    with (root / '.openrua/initialize.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return addons.copy(root, names) if names else []
+
+
+def save(root: Path, values: dict, cfg: dict | None, home: Path, *, selected=None) -> list[str]:
     """Save the selection and refresh only the derived camera topic list."""
     initialize(root)
     target = root / '.openrua' / 'cameras.yaml'
@@ -83,11 +67,12 @@ def save(root: Path, values: dict, cfg: dict | None, home: Path) -> None:
             cfg = compose(local['robot'], local['sim'] or None, local['bench'], home,
                           agent=local['agent'] or None, model=local['model'] or None).cfg
         sensors = camera_sensors(cfg) if cfg else []
-        if not target.exists():
-            if not sensors:
-                projects.write_selection(root, local)
-                return
-            camera_tools(root)
+        if selected is None and sensors and not target.exists():
+            selected = ('camera',)
+        created = addons.copy(root, selected) if selected else []
+        if not target.exists() and not sensors:
+            projects.write_selection(root, local)
+            return created
         content = HEADER + yaml.safe_dump({'sensors': sensors}, sort_keys=False)
         with tempfile.NamedTemporaryFile('w', dir=target.parent, delete=False) as stream:
             try:
@@ -97,3 +82,4 @@ def save(root: Path, values: dict, cfg: dict | None, home: Path) -> None:
                 os.replace(stream.name, target)
             finally:
                 Path(stream.name).unlink(missing_ok=True)
+        return created

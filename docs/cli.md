@@ -176,7 +176,7 @@ options:
 ```
 usage: openrua init [-h] [--trust-workspace] [--robot ROBOT] [--sim SIM]
                     [--bench BENCH] [--include-simulator]
-                    [--include-discovery]
+                    [--include-discovery] [--addons NAMES | --check-addons]
                     [directory]
 
 Prepare the current directory or a chosen folder. Use openrua on its own to
@@ -196,6 +196,11 @@ options:
                        panda --sim robosuite
   --include-discovery  include private ROS discovery addresses for a real
                        robot camera client
+  --addons NAMES       copy missing project files from a comma-separated list
+                       of camera, depth, arm, gripper, base or none (default:
+                       camera for camera projects)
+  --check-addons       show changes to installed starters without modifying
+                       the project
 ```
 
 ## openrua build

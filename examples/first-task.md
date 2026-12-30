@@ -119,8 +119,9 @@ can inspect the live graph to discover available interfaces. Recorded runs
 not perform that trial-level validation. The tools are ordinary `rclpy` scripts the agent may read, copy or
 ignore.
 
-In a project, use `/robot/README.md`, `/robot/machine.yaml` and tool paths
-under `/robot/tools/`. See [robot projects](../docs/projects.md).
+In a project, start with its README and programs in `tools/`. Read
+`.openrua/runtime/machine.yaml` for the current connection. See
+[robot projects](../docs/projects.md#add-programs-to-your-project).
 
 ## 3. What a session looks like
 

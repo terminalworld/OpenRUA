@@ -249,7 +249,7 @@ python3 /openrua-runtime/robot.py restart --wait
 This command reaches only the current session's declared resources through a
 private Unix socket. Ordinary robot sessions receive no general Docker socket.
 For an external robot configuration, `/adapter/` exposes its maintained source
-folder; `robot.py status` names its configuration. `/robot/machine.yaml` remains
+folder; `robot.py status` names its configuration. `/workspace/.openrua/runtime/machine.yaml` remains
 connection material generated from configuration, not a live observation.
 
 The status field `service_owner` identifies who runs the simulator or drivers.

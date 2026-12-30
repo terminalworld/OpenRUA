@@ -35,13 +35,13 @@ def test_project_files_and_instructions_survive_new_connections(tmp_path):
         if name != 'AGENTS.md':
             assert (root / name).read_text() == content
     assert (root / 'AGENTS.md').read_text() == instructions
-    assert instructions.startswith(existing['AGENTS.md']) and '/robot/README.md' in instructions
+    assert instructions.startswith(existing['AGENTS.md']) and '.openrua/runtime/README.md' in instructions
     assert (first / 'machine.yaml').read_text() == 'old connection'
     assert (second / 'machine.yaml').read_text() != 'old connection'
-    assert 'python3 /robot/tools/' in (second / 'README.md').read_text()
+    assert 'python3 /workspace/.openrua/runtime/tools/' in (second / 'README.md').read_text()
     for name in ('10-machine.md', '20-perception.md', '30-action.md'):
         document = (second / 'docs' / name).read_text()
-        assert 'open("/robot/machine.yaml")' in document
+        assert 'open("/workspace/.openrua/runtime/machine.yaml")' in document
         assert 'open("machine.yaml")' not in document
     assert 'in the read-only robot materials. Read it first.' in (second / 'docs/10-machine.md').read_text()
     assert '`machine-discrepancies.yaml` at the workspace root' in (second / 'docs/10-machine.md').read_text()

@@ -178,7 +178,7 @@ def install(source: Path, destination: Path) -> Path:
 GUIDANCE = """\
 ## OpenRUA skills
 
-In OpenRUA, read /robot/skills.md before using or saving a method. Follow
+In OpenRUA, read /workspace/.openrua/runtime/skills.md before using or saving a method. Follow
 .openrua/skills.json when present, including outside a session. Keep skills as ordinary SKILL.md files
 with optional scripts and references in .agents/skills/<name>/. Existing native
 skill directories remain usable. Skills describe how to work; current robot

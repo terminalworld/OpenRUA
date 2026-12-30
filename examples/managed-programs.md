@@ -44,13 +44,15 @@ The sandbox runs your programs without mounting a coding agent profile.
 Give your agent these commands or run them yourself from the project root.
 
 ```sh
-openrua run --name desk -- python3 tools/perception/check_cameras.py --machine /robot/machine.yaml
-openrua run --name desk -- python3 tools/perception/cam_snap.py agentview observations/table.png --machine /robot/machine.yaml
+openrua run --name desk -- python3 tools/perception/check_cameras.py --machine .openrua/runtime/machine.yaml
+openrua run --name desk -- python3 tools/perception/cam_snap.py agentview observations/table.png --machine .openrua/runtime/machine.yaml
 ```
 
 Open `observations/table.png` in your editor. Try changing `agentview`
 to `robot0_eye_in_hand` and the output to `observations/wrist.png`.
-Both pictures stay in your project.
+Both pictures stay in your project. To measure the point at the center
+of the table image, [add the depth program](../docs/projects.md#add-programs-to-your-project)
+before you stop the scene.
 
 Everything after `--` runs inside the sandbox in `/workspace`. The command
 returns the program's output and exit status. Use `openrua exec` when you

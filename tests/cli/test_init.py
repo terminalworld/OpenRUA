@@ -223,7 +223,7 @@ def test_init_refresh_and_session_manifests_are_independent(tmp_path, monkeypatc
         project.prepare(cfg, root, tmp_path / name)
     for name in ('one', 'two'):
         assert f'/{name}/new' in (tmp_path / name / 'machine.yaml').read_text()
-        assert '--machine /robot/machine.yaml' in (tmp_path / name / 'README.md').read_text()
+        assert '--machine /workspace/.openrua/runtime/machine.yaml' in (tmp_path / name / 'README.md').read_text()
     assert '/palm/new' in manifest.read_text()
     assert Path('machine.yaml').read_text() == 'old machine'
     assert tool.read_text().startswith('raise AssertionError')

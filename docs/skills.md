@@ -89,7 +89,7 @@ Project methods live in `.agents/skills/<name>/SKILL.md`. OpenRUA connects
 Claude Code's `.claude/skills/` to the same source. Existing native directories
 are preserved; when both already contain files, missing names are linked on
 project startup. Independent definitions with the same name remain separate
-and are reported in `/robot/skills.md` for review. Moving, renaming or removing
+and are reported in `/workspace/.openrua/runtime/skills.md` for review. Moving, renaming or removing
 linked methods should be followed by checking the native directories.
 
 Skills belong in the project's Git repository alongside maintained code and

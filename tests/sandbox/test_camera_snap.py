@@ -31,7 +31,7 @@ def camera(monkeypatch):
         'cv_bridge': NS(CvBridge=lambda: NS(imgmsg_to_cv2=lambda *a, **kw: image)),
         'cv2': NS(imwrite=write_image),
     }.items(): monkeypatch.setitem(sys.modules, name, value)
-    path = Path(workspace.__file__).parent / 'workspace/tools/perception/cam_snap.py'
+    path = workspace.ADDONS / 'camera/tools/perception/cam_snap.py'
     spec = importlib.util.spec_from_file_location('cam_snap', path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

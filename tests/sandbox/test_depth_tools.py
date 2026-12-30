@@ -18,7 +18,7 @@ def tool(monkeypatch):
         'tf2_ros': NS(Buffer=NS, TransformListener=NS),
     }.items():
         monkeypatch.setitem(sys.modules, name, value)
-    path = Path(workspace.__file__).parent / 'workspace/tools/perception/px2world.py'
+    path = workspace.ADDONS / 'depth/tools/perception/px2world.py'
     spec = importlib.util.spec_from_file_location('px2world', path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -111,7 +111,7 @@ def test_px2world_rejects_uncalibrated_camera_info(tool, monkeypatch, capsys):
         shutdown=lambda: None,
         time=NS(Time=lambda: None),
     )
-    monkeypatch.setattr(tool, "camera_entry", lambda _: ({"depth": "/depth", "info": "/info"}, "world"))
+    monkeypatch.setattr(tool, "camera_entry", lambda name, machine: ({"depth": "/depth", "info": "/info"}, "world"))
     monkeypatch.setattr(tool, "_grab", lambda _node, topic, *_args: (
         message() if topic == "/depth" else
         NS(k=[0, 0, 0, 0, 0, 0, 0, 0, 0], header=NS(frame_id="camera"))
