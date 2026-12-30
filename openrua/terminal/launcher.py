@@ -125,6 +125,7 @@ def setup(values, choices, location, save, check, launch, agent_models,
     authentication = dict(authentication or {})
     drafts = {}
     view, intent = None, 'start'
+    previous_environment = None
     model_choices = []
     agent_step = None
     def perform(title, operation, native=False):
@@ -135,7 +136,8 @@ def setup(values, choices, location, save, check, launch, agent_models,
                          'environments': environments, 'authentication': authentication,
                          'project': scope, 'view': view, 'intent': intent, 'model_choices': model_choices,
                          'previous_session': previous_session,
-                         'agent_step': agent_step})
+                         'previous_environment': previous_environment, 'agent_step': agent_step})
+        previous_environment = result.get('previous_environment')
         action = result['action']
         view = result.get('view') or 'review'
         agent_step = result.get('agent_step', view == 'agent-step')

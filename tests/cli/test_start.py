@@ -575,3 +575,15 @@ def test_chat_setup_uses_fresh_launch_options_and_returns_the_new_session(tmp_pa
     assert request.resume is None
     assert context['previous_session'] == 'old-session'
     assert callable(context['before_launch'])
+
+
+def test_custom_benchmark_in_setup_supplies_its_own_robot_and_simulator(tmp_path):
+    root = tmp_path / 'project'
+    projects.save_selection(root, dict(robot='panda', sim='robosuite', bench='libero_pro', agent='codex', model=''))
+    saved = projects.selection(root)
+    values = start.setup_values(root, {**saved, 'robot': '', 'sim': '',
+        'bench': './' + str(Path(saved['bench']).relative_to(root))})
+    assert Path(values['sim']).stem == 'robosuite'
+    assert Path(values['robot']).stem == 'panda'
+    start.save_guided_values(tmp_path, values, root)
+    assert projects.selection(root) == saved

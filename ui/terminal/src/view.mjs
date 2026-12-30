@@ -44,6 +44,13 @@ const markdownTheme = {heading: bold, link: accent, linkUrl: muted, code: accent
   codeBlock: text => text, codeBlockBorder: muted, quote: muted, quoteBorder: muted,
   hr: muted, listBullet: accent, bold, italic: style(3, 23), strikethrough: style(9, 29), underline: style(4, 24)};
 
+export function compactPath(path, width) {
+  const parts = path.split(/[\\/]/);
+  let project = path;
+  while (visibleWidth(project) > width && parts.length > 1) { parts.shift(); project = '…/' + parts.join('/'); }
+  return truncateToWidth(project, width, '…');
+}
+
 // The first thing on the screen, as a coding agent's own terminal greets you:
 // where you are and what you can say, in OpenRUA's own words (no model has
 // looked at anything yet). Facts are the session's, as recorded at start.
@@ -70,9 +77,7 @@ export class Welcome {
     const scene = [configName(f.simulator), configName(f.benchmark)].filter(Boolean).join(' · ');
     const environment = [runtime, scene].filter(Boolean).join(' · ');
     const path = plain(f.project || f.workspace || '');
-    const parts = path.split(/[\\/]/);
-    let project = path;
-    while (visibleWidth(project) > inside && parts.length > 1) { parts.shift(); project = '…/' + parts.join('/'); }
+    const project = compactPath(path, inside);
     const greeting = this.returning ? 'Welcome back to OpenRUA' : 'Welcome to OpenRUA';
     const commands = '/help Commands · Esc Interrupt';
     const rows = [];

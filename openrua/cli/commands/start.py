@@ -120,8 +120,11 @@ def discover_models(home, values, intent, application, interact):
 
 
 def setup_values(project: Path, incoming: dict) -> dict:
-    values = {**incoming, **projects.options(project,
-        {key: incoming[key] for key in projects.FIELDS}, relative_to=project)}
+    overrides = {key: incoming[key] for key in projects.FIELDS}
+    if overrides['bench']:
+        for key in ('robot', 'sim'):
+            overrides[key] = overrides[key] or None
+    values = {**incoming, **projects.options(project, overrides, relative_to=project)}
     if values.get('api_key_file'):
         values['api_key_file'] = str((project / Path(values['api_key_file']).expanduser()).resolve())
     return values

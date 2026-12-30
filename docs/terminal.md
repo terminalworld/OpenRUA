@@ -38,7 +38,9 @@ Codex, Kimi Code and ZCode, plus **Other agent or configuration file…**. Selec
 review its model and authentication, then choose **Continue to review**.
 **Advanced options** holds the session name and preparation check.
 Arrows and Enter select, number keys choose compatible menu entries, and Escape
-cancels the current view without applying a selection. Confirmations require Enter.
+closes setup from the review screen. When changing the environment, Escape
+returns to the previous menu. Leaving the environment picker restores the
+selection from review. Confirmations require Enter.
 Maintained files remain editable in the project.
 **Connect a new robot** opens `openrua connect` inside
 the current coding project ([connect.md](connect.md)).

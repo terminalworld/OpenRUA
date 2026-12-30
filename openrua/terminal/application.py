@@ -59,7 +59,7 @@ class Application:
                                          '--parent-pid', str(os.getpid())],
                                         pass_fds=(child.fileno(),), return_completed_process=True)
                 if result.returncode:
-                    self.failure = RuntimeError(f'Terminal frontend exited with status {result.returncode}; inspect the retained session before retrying.')
+                    self.failure = RuntimeError(f'The terminal interface exited with status {result.returncode}.')
             except BaseException as exc:
                 self.failure = exc
             finally:
@@ -75,7 +75,10 @@ class Application:
     def _receive(self):
         line = self.reader.readline()
         if not line:
-            raise RuntimeError(str(self.failure or 'Terminal frontend disconnected; inspect the retained session before retrying.'))
+            reason = str(self.failure or 'The terminal interface disconnected.')
+            if self.pid:
+                reason += ' If you started a session, check openrua --resume before starting another.'
+            raise RuntimeError(reason)
         return json.loads(line)
 
     def _send(self, message):
