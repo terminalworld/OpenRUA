@@ -1425,3 +1425,48 @@ test('compact menus show the full focused label, even for models with the same p
     menu.handleInput('\x1b[B');
   }
 });
+
+test('a saved task plugin opens the chat agent picker and can be left unchanged', async () => {
+  const {Setup} = await import('../src/screens.mjs');
+  const values = {agent: './plugin/observe.yaml', robot: 'panda', sim: 'robosuite'};
+  for (const key of ['\x1b', '\r']) {
+    const terminal = new Terminal();
+    const setup = new Setup({values, choices: {agent: ['chat']},
+      authentication: {[values.agent]: {conversation: false, title: 'Table camera'}}}, terminal);
+    const running = setup.run();
+    const page = setup.body.render(80).join('\n');
+    assert.match(page, /Table camera does not support chat/);
+    assert.doesNotMatch(page, /observe.yaml/);
+    terminal.input(key);
+    const result = await running;
+    if (key === '\x1b') assert.equal(result.action, 'quit');
+    else {
+      assert.equal(result.agent, 'chat');
+      assert.deepEqual(result.values, values);
+    }
+  }
+});
+
+test('review abbreviates only files inside the project and leaves launch paths intact', async () => {
+  const {Setup} = await import('../src/screens.mjs');
+  const values = {robot: '/home/arm/panda.yaml', sim: '/home/arm-two/custom.yaml', agent: 'chat'};
+  const terminal = new Terminal();
+  const setup = new Setup({project: '/home/arm', values, choices: {agent: ['chat']}}, terminal);
+  const running = setup.run();
+  const page = setup.body.render(48).join('\n');
+  assert.match(page, /\.\/panda.yaml/);
+  assert.match(page, /\/home\/arm-two\/custom.yaml/);
+  terminal.input('\r');
+  assert.deepEqual((await running).values, values);
+});
+
+test('manually entering the saved task plugin still requests chat capability validation', async () => {
+  const {Setup} = await import('../src/screens.mjs');
+  const terminal = new Terminal();
+  const values = {agent: 'task', robot: 'panda'};
+  const setup = new Setup({values, choices: {agent: ['chat']},
+    authentication: {task: {conversation: false, title: 'Task'}}}, terminal);
+  const running = setup.run();
+  setup.update('agent', 'task');
+  assert.equal((await running).action, 'agent');
+});

@@ -81,15 +81,19 @@ def values_for(args, *, editing=True) -> tuple[dict[str, str], dict[str, str]]:
     return values, models
 
 
-def authentication_choices(home: Path, names: list[str], *, project: Path | None = None) -> dict:
+def authentication_choices(home: Path, names: list[str], *, project: Path | None = None,
+                           current: str | None = None) -> dict:
     """Describe plugin capabilities and saved choices, without reading keys."""
     result = {}
     for name in names:
         spec = projects.options(project, {'agent': name}, relative_to=project)['agent'] if project else name
         adapter, selected = agent_settings.resolve(home, spec)
         if 'conversation' not in adapter.capabilities:
+            if name == current:
+                result[name] = {'conversation': False, 'title': adapter.title or adapter.name}
+                continue
             raise UsageError(f'{adapter.name} does not support shared chat',
-                             hint='use this plugin in its own terminal (openrua up, then openrua agent) or select a conversation-capable agent')
+                             hint='Run openrua --setup to choose a chat agent. Use openrua exec for a scripted task.')
         auth = selected.get('auth') or {}
         result[name] = {'api': 'prepare_api_profile' in adapter.capabilities,
                         'auth_mode': auth.get('mode', 'native'),
@@ -163,7 +167,7 @@ def validate_values(home: Path, values: dict[str, str]) -> dict:
         raise UsageError(str(exc), hint='choose native login, or API key file with a readable raw-key file') from exc
     if 'conversation' not in adapter.capabilities:
         raise UsageError(f'{adapter.name} does not support shared chat',
-                         hint='use this plugin in its own terminal (openrua up, then openrua agent) or select a conversation-capable agent')
+                         hint='Run openrua --setup to choose a chat agent. Use openrua exec for a scripted task.')
     return cfg
 
 
@@ -285,7 +289,8 @@ def setup_project(args, selected: Path, application=None, *, values=None, models
                             list_all=lambda: history.entries(args.home), scope=str(selected),
                             **({'screen': application.screen, 'application': application} if application else {}),
                             environments=environments, prepare=lambda v, progress: prepare(args.home, v, progress, limit_overrides(args), environment_only=True),
-                            authentication=authentication_choices(args.home, list(dict.fromkeys(choices['agent'] + [values['agent']])), project=selected),
+                            authentication=authentication_choices(args.home, list(dict.fromkeys(choices['agent'] + [values['agent']])),
+                                                                  project=selected, current=values['agent']),
                             resolve_agent=lambda name: authentication_choices(args.home, [name], project=selected)[name],
                             ready=lambda values: docker_setup.ensure(**({'interact': interact('Docker setup')} if application else {})),
                             save_connect=lambda values: connect.save_values(args.home, values),

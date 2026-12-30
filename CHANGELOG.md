@@ -9,6 +9,10 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- When your saved plugin only runs tasks, `openrua --setup` lets you
+  switch to a chat agent. Press Esc to keep your plugin. Review shows
+  project files relative to the folder named at the top.
+
 - OpenRUA now checks Docker network routing before reserving a session
   name. If Docker cannot confirm which ROS domains are in use, startup
   stops. Check the reported network with `docker network inspect NAME`
