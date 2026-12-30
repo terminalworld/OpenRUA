@@ -87,8 +87,7 @@ class Progress:
             self._clear()
             kind = step.get("kind")
             if kind == "begin":
-                self._write(f"[exec] {step['agent']} is at work; Ctrl-C stops it and powers "
-                            "the robot off\n")
+                self._write(f"[exec] {step['agent']} is working. Press Ctrl-C to stop the task.\n")
             elif kind == "text":
                 lines = [part for line in step["text"].strip().splitlines()
                          for part in (textwrap.wrap(line, max(20, self.width() - len(AGENT)))

@@ -26,7 +26,7 @@ def test_each_command_shows_once_done_with_its_outcome_and_time():
     now[0] = 75
     view({"kind": "end", "id": "2", "ok": False})
     lines = out.getvalue().splitlines()
-    assert lines[0].startswith("[exec] claude-code is at work; Ctrl-C stops it")
+    assert lines[0] == "[exec] claude-code is working. Press Ctrl-C to stop the task."
     assert lines[1] == "agent  Looking around first." and lines[2] == "       Then the cube."
     assert lines[3].startswith("$ ros2 topic list") and lines[3].endswith("✓ 1.2s")
     assert lines[4].startswith("· Read /workspace/README.md") and lines[4].endswith("✗ 1m13s")

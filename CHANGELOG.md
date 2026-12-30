@@ -9,6 +9,13 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- After a simulated `openrua exec` crashes, use [`openrua ps --run DIR`
+  and `openrua down --run DIR`](docs/running-experiments.md#if-an-exec-process-disappears)
+  to find and release its sandbox and simulator. This works for new runs.
+  Keep `--home` outside the writable project so the run record stays private.
+  Run names can include spaces. The Ctrl-C hint now describes stopping the
+  task without promising power off.
+
 - [Simulator builds](docs/simulation.md#the-image) copy the ROS 2 bridge
   from the OpenRUA installation running the build. This keeps local fixes
   in the image even when PyPI has a different build with the same version.

@@ -838,7 +838,7 @@ usage: openrua down [-h] [--json] [--run DIR | --name NAME]
 options:
   -h, --help   show this help message and exit
   --json       machine-readable output
-  --run DIR    release a real exec run's resources after its runner exits
+  --run DIR    release an exec run's resources after its runner exits
   --name NAME  the robot's handle (default: openrua)
 ```
 
@@ -959,7 +959,7 @@ next run.
 
 options:
   -h, --help            show this help message and exit
-  --run DIR             inspect a real exec run by its recorded directory
+  --run DIR             inspect an exec run by its recorded directory
   --all, -a             also list stale claims (crashed attempts, and claims
                         archived under attempts/)
   --runs-root RUNS_ROOT

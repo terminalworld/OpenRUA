@@ -261,7 +261,7 @@ When a host launcher starts driver containers, pass it the literal slot
 Have the script pass that argument as `docker run --label LABEL` to every
 container it owns. Keep the launcher in the foreground and handle SIGINT
 by releasing the controllers and stopping the drivers in the required order.
-After a runner crash, a label authorizes [explicit cleanup](running-experiments.md#if-the-real-robots-exec-process-disappears)
+After a runner crash, a label authorizes [explicit cleanup](running-experiments.md#if-an-exec-process-disappears)
 of remaining containers once the launcher exits. Use it only for drivers
 that can then handle a Docker stop. OpenRUA labels a direct `backend.image`
 container itself. External services stay under their existing owner.

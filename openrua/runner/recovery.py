@@ -1,4 +1,4 @@
-"""Inspect or stop a real exec attempt after its runner has disappeared.
+"""Inspect or stop an exec attempt after its runner has disappeared.
 
 Only a host record authorizes cleanup. A project, writable by the agent,
 can identify the run directory but cannot supply a PID or a Docker ID.
@@ -100,7 +100,9 @@ class Resources:
         self.label = facts["label"]
 
     def started(self, proc):
-        if proc is not None:
+        # The simulator is a labeled container. Its attached Docker client
+        # exits on pipe EOF and needs no host signal.
+        if proc is not None and self.facts["driver"] != "sim":
             identity = _process(proc.pid)
             if identity is None:
                 raise RuntimeError("Driver exited during startup. Check bridge.log.")
@@ -113,15 +115,23 @@ class Resources:
         record.write_json(self.path, self.facts)
 
 
+def check_home(home, project):
+    if home.resolve().is_relative_to(project):
+        raise ValueError("Keep the OpenRUA home outside the writable project. "
+                         "Use openrua --home /path/outside/project exec ...")
+
+
 def register(home, run, sandbox, machine, project):
     path = _path(home, run)
-    if home.resolve().is_relative_to(project) or path.resolve().is_relative_to(project):
-        raise ValueError("Choose an OpenRUA home outside the writable project with --home.")
+    check_home(home, project)
+    check_home(path, project)
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     backend = machine["backend"]
     launch = backend.get("launch") or ""
     driver = "external"
-    if launch:
+    if backend.get("kind") == "sim":
+        driver = "sim"
+    elif launch:
         driver = "managed" if "{run_label}" in launch else "script"
         if backend.get("image"):
             driver = "image"
@@ -159,7 +169,7 @@ def _stop(facts, containers):
             time.sleep(.1)
     # With backend.image the launcher is an attached Docker client. It waits for
     # the container to exit, even when the driver ignores the interrupt.
-    if facts["driver"] == "image" or (facts["driver"] == "managed" and not _alive(launcher)):
+    if facts["driver"] in ("image", "sim") or (facts["driver"] == "managed" and not _alive(launcher)):
         grace = math.ceil(facts["timeout"])
         for name, (cid, state) in _containers(facts["label"]).items():
             if name == facts["sandbox"]:
@@ -178,7 +188,7 @@ def _stop(facts, containers):
 def inspect_run(home, run, *, stop=False):
     path = _path(home, run)
     if not path.is_file():
-        raise ValueError(f"No local real exec record for {run}. Check the run directory and --home.")
+        raise ValueError(f"No local exec record for {run}. Check the run directory and --home.")
     with (path.parent / "lock").open("a") as directory:
         fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
         facts = json.loads(path.read_text())
@@ -197,8 +207,9 @@ def inspect_run(home, run, *, stop=False):
         launcher = _alive(facts.get("launcher"))
         if facts["driver"] == "script":
             problems.append("The project launcher does not label its drivers. Check them independently.")
-        if not owner and not facts.get("started"):
-            problems.append("Startup was interrupted. Check for late driver or sandbox startup.")
+        if not owner and not (facts.get("started") or facts.get("finished")):
+            problems.append("Startup was interrupted before the runner could confirm ownership. "
+                            "Check docker ps -a for containers that started late.")
         if owner:
             state = "running"
         elif containers or launcher:

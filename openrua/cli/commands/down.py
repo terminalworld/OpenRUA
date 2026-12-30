@@ -58,6 +58,6 @@ def add_parser(sub) -> None:
     from openrua.cli.output import add_json
     add_json(p)
     target = p.add_mutually_exclusive_group()
-    target.add_argument("--run", metavar="DIR", help="release a real exec run's resources after its runner exits")
+    target.add_argument("--run", metavar="DIR", help="release an exec run's resources after its runner exits")
     target.add_argument("--name", default=DEFAULT_NAME, help=f"the robot's handle (default: {DEFAULT_NAME})")
     p.set_defaults(fn=run)

@@ -81,13 +81,14 @@ def test_two_exec_tasks_share_project_and_keep_separate_records(
     for words in ([robot, 'inspect', *scene], ['continue']):
         # Two runs with the same requested name must not replace either record.
         args = build_parser().parse_args(['--home', str(home), 'exec', *words,
-                                         '--run-id', 'same', '--no-record', *records])
+                                         '--run-id', 'trial @ one', '--no-record', *records])
         assert execute.run(args) == 0
     assert (root / 'count.txt').read_text() == '2'
     assert len(contexts) == 2 and contexts[0]['profile_dir'] != contexts[1]['profile_dir']
     assert ('Your custom task is unscored.' in capsys.readouterr().out) == (backend == 'sim')
     assert [ctx['task_language'] for ctx in contexts] == ['inspect', 'continue']
-    assert calls[0][0] != calls[1][0]
+    assert [dest.parents[2].name for dest, _, _ in calls] == ['trial @ one', 'trial @ one-1']
+    assert all(kw['recovery'] is not None for _, _, kw in calls)
     for dest, mounts, kw in calls:
         assert kw['workspace'] == root and kw['seed_workspace'] is False
         assert any(m.endswith(':/robot:ro') for m in mounts)
@@ -231,3 +232,6 @@ def test_missing_simulator_suggests_the_project_recipe(tmp_path, monkeypatch, pr
     lines = capsys.readouterr().out.splitlines()
     command, = [line for line in lines if line.startswith('openrua build')]
     assert shlex.split(command) == ['openrua', 'build', '--sim', projects.selection(root)['sim']]
+    monkeypatch.setattr(trial.recovery, '_containers', lambda label: {})
+    run, = (root / '.openrua/runs').iterdir()
+    assert trial.recovery.inspect_run(home, run)['state'] == 'released'

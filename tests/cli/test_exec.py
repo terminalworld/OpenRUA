@@ -174,3 +174,11 @@ def test_a_new_project_task_keeps_the_saved_scene_and_is_not_a_robot_path(tmp_pa
     assert ran[-1][3] == 'libero_pro'
     assert ran[-1][2].task == 'read notes/machine.yaml'
     assert projects.selection(project_root)['bench'] == str(project_root / '.openrua/configs/benchmarks/libero_pro.yaml')
+
+
+def test_exec_rejects_a_private_home_inside_the_project_before_setup(project_root):
+    home = project_root / "settings"
+    args = build_parser().parse_args(["--home", str(home), "exec", "--trust-workspace", "inspect"])
+    with pytest.raises(UsageError, match="outside"):
+        execute.run(args)
+    assert not (project_root / ".openrua/runs").exists()
