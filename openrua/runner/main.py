@@ -343,6 +343,11 @@ def _run_set(cfg: dict, cfg_path: Path, args: argparse.Namespace, home: Path,
                     _say(build)
                 _say(f"[exec] {rec['anomaly']}; inspect {trial_dir / 'result.json'}")
                 return 1
+            if project_root is not None and rec["termination"] in ("quota_limit", "sandbox_lost"):
+                reason = ("The agent reached its account quota." if rec["termination"] == "quota_limit"
+                          else "OpenRUA could not confirm the containers needed to resume.")
+                _say(f"[exec] {reason} Check {trial_dir / 'result.json'} before retrying.")
+                return 1
             if project_root is not None and rec["termination"] == "launcher_failed":
                 code = rec["operator_meta"].get("launcher_returncode")
                 reason = f"exited with status {code}" if code else "produced no output"

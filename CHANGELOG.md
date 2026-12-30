@@ -9,6 +9,13 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- `openrua exec` exits with status 1 when an unresolved quota rejection
+  stops the agent or the containers needed to resume cannot be verified.
+  Scripts that continue after a failed attempt should check
+  [the recorded termination reason](docs/running-experiments.md#budgets-and-quota-walls).
+  Quota waits apply only to simulations. A successful retry within a turn
+  can still finish normally.
+
 - After a simulated `openrua exec` crashes, use [`openrua ps --run DIR`
   and `openrua down --run DIR`](docs/running-experiments.md#if-an-exec-process-disappears)
   to find and release its sandbox and simulator. This works for new runs.

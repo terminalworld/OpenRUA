@@ -38,7 +38,7 @@ def harness(tmp_path, monkeypatch):
     monkeypatch.setattr(R.time, "sleep", lambda s: slept.append(s))
     monkeypatch.setattr(R, "_container_running", lambda name: True)
 
-    def build(segments, wait_min=1.0, on_end=None, codes=(), **protocol):
+    def build(segments, wait_min=1.0, on_end=None, codes=(), sim="rc-x-sim", **protocol):
         """segments: list of record-lists, one per launcher invocation."""
         transcript = tmp_path / "transcript.jsonl"
         pending = list(segments)
@@ -75,7 +75,7 @@ def harness(tmp_path, monkeypatch):
                "proxy": "http://p",
                "limits": {"internet": "model-only", "web_search": False,
                           "account_connectors": False},
-               "sim": "rc-x-sim",
+               "sim": sim,
                "active_wall_clock_min": 240}
         if on_end:
             from openrua.runner.trial import operate
@@ -271,6 +271,7 @@ def test_wall_without_a_reset_time_is_not_counted_as_resolved(harness):
     # truncated trial into the denominator.
     meta = harness([[INIT, WALL, _result(1, "error_during_execution")],
                     [INIT, WALL_NO_RESET]])
+    assert meta["termination"] == "quota_limit"
     assert meta["resumes"] == 1                 # the first wall was waited out
     assert meta["quota_resolved"] is False      # the second one ended it
 
@@ -308,20 +309,21 @@ def test_unreadable_reset_time_ends_the_trial_instead_of_crashing(harness):
            "rate_limit_info": {"status": "rejected", "rateLimitType": "five_hour",
                                "resetsAt": "soon-ish"}}
     meta = harness([[INIT, bad, _result(1, "error_during_execution")]])
+    assert meta["termination"] == "quota_limit"
     assert meta["quota_gave_up_on"] == "unreadable-reset-time"
     assert meta["quota_resolved"] is False
     assert harness.slept == []
 
 
 def test_switched_off_a_wall_ends_the_trial_as_it_always_did(harness):
-    # The default. Byte-for-byte the pre-suspension path: one segment, no
-    # waiting, the wall left unresolved for post-hoc classification to void.
+    # The default is one segment with no waiting.
     meta = harness([[INIT, WALL, _result(1, "error_during_execution")],
                     [INIT, _result(2)]],
                    resume_on_quota_wall=False)
     assert meta["segments"] == 1 and meta["resumes"] == 0
     assert meta["quota_resolved"] is False
     assert harness.slept == []
+    assert meta["termination"] == "quota_limit"
     assert meta["resume_on_quota_wall"] is False
 
 
@@ -378,3 +380,37 @@ def test_known_limits_take_precedence_over_exit_code(harness):
 def test_max_turns_exit_keeps_its_reason(harness):
     meta = harness([[INIT, _result(10, "error_max_turns")]], codes=[1])
     assert meta["termination"] == "max_turns"
+
+
+@pytest.mark.parametrize("code", [0, 1])
+def test_rejection_without_reset_is_a_failed_attempt(harness, code):
+    meta = harness([[INIT, WALL_NO_RESET]], codes=[code])
+    assert meta["termination"] == "quota_limit"
+    assert not harness.slept
+
+
+def test_success_after_a_transient_rejection_ends_the_same_segment(harness):
+    meta = harness([[INIT, WALL, _result(1)]])
+    assert meta["termination"] == "self_finished"
+    assert not harness.slept
+
+
+@pytest.mark.parametrize("settings", [{"sim": None}, {"max_turns": 1}])
+def test_no_wait_without_a_simulator_and_remaining_budget(harness, settings):
+    meta = harness([[INIT, WALL, _result(1, "error_during_execution")]], **settings)
+    assert meta["termination"] == "quota_limit"
+    assert not harness.slept
+
+
+def test_error_text_does_not_hide_the_reset_time(harness):
+    error = {**_result(1, "error_during_execution"), "result": "You have reached your session limit"}
+    meta = harness([[INIT, WALL, error], [INIT, _result(2)]])
+    assert meta["termination"] == "self_finished" and meta["quota_resolved"]
+    assert len(harness.slept) == 1
+
+
+def test_simulator_disappears_during_wait(harness, monkeypatch):
+    monkeypatch.setattr(R, "_container_running", lambda name: name != "rc-x-sim" or not harness.slept)
+    meta = harness([[INIT, WALL]])
+    assert meta["termination"] == "sandbox_lost"
+    assert len(harness.launched) == 1 and len(harness.slept) == 1
