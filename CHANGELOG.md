@@ -7,12 +7,16 @@ removed, a default that changes what a run does, an incompatible plugin
 contract) raises b; any other release raises c. Changes collect under
 Unreleased until a release is cut, and the release decides its number.
 
-## Unreleased
+## 0.36.0
+
+**Your coding project is your robot workspace.** Keep robot setup, programs
+and experiments together, from the first camera check to the next agent's
+improvements. [Try a project](https://github.com/terminalworld/OpenRUA/blob/v0.36.0/docs/projects.md).
 
 - Prepare the current project with `openrua init` or choose a folder with
   `openrua init DIR`. This saves files without opening a session or starting
   drivers. You can still start directly with `openrua`.
-- Keep [camera programs](docs/projects.md#use-the-same-camera-programs-inside-and-outside-openrua)
+- Keep [camera programs](https://github.com/terminalworld/OpenRUA/blob/v0.36.0/docs/projects.md#use-the-same-camera-programs-inside-and-outside-openrua)
   in your project. Run `openrua init` in an existing configured project to
   add them. The snapshot tool now accepts `--machine`, which changes the
   workspace template hash. Tested with separate session descriptions and
@@ -22,11 +26,16 @@ Unreleased until a release is cut, and the release decides its number.
   with the current session's named cameras or the project's topic snapshot.
 - See who manages the robot service in session status and trial records.
   External drivers keep running. Container name conflicts leave the existing
-  container alone. For older sessions without a live owner or recorded IDs,
+  container alone. Remove `--replace` from sandbox run arguments if present.
+  For older sessions without a live owner or recorded IDs,
   inspect the original resources before cleaning up.
-- Run [isolated trials](examples/isolated-trials/README.md) from a host script
+- Run [isolated trials](https://github.com/terminalworld/OpenRUA/blob/v0.36.0/examples/isolated-trials/README.md) from a host script
   or a project skill. Tested in simulation and with synthetic ROS 2 publishers,
   including interruption and video export. Physical hardware checks are pending.
+
+Known issue in the standalone Panda simulation: the gripper action can report
+zero even when the hand is open. Read `panda_right_finger_joint1` on
+`/joint_states` for the measured position.
 
 ## 0.35.1
 
