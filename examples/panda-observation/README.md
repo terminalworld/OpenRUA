@@ -53,7 +53,7 @@ a fresh scene.
 
 ## Run the same program through OpenRUA
 
-On the current main branch, you can also keep a small agent plugin in
+With OpenRUA 0.37.0 or later, you can also keep a small agent plugin in
 the project and run the check with `openrua exec`. The [example plugin](plugin/adapter.py)
 runs a fixed program without a model or login. The words `wrist view`
 select the wrist camera. Every other prompt selects the table camera.
@@ -93,3 +93,11 @@ image, a depth preview, the raw array and a measurement. The scene reports
 `success=False` because its goal is to lift the cube. This example only
 takes pictures. If the program fails, `exec` returns a nonzero exit status
 and tells you where to find the logs.
+
+## Continue with a chat agent
+
+In `managed`, run `openrua --setup` and choose a chat agent. Review your
+selection before saving. You can ask it to compare the two images and
+explain why the depth changed. To keep the camera plugin for future
+`exec` runs, press Esc before saving and use `openrua --agent codex` for a
+single conversation. Chat requires an account or an API key.

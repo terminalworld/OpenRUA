@@ -7,11 +7,66 @@ removed, a default that changes what a run does, an incompatible plugin
 contract) raises b; any other release raises c. Changes collect under
 Unreleased until a release is cut, and the release decides its number.
 
-## Unreleased
+## 0.37.0
 
+**Take a picture with a simulated Panda, then hand the same project to
+another agent.** The [camera example](https://github.com/terminalworld/OpenRUA/blob/v0.37.0/examples/panda-observation/README.md)
+saves color, depth and a measurement without a model login.
+
+### Upgrade notes
+
+Run `openrua config check` in your project after installing the update.
+If you run experiments from a script, check the exit status and
+`result.json` before starting the next task. For a custom robot sandbox,
+use `openrua build sandbox --robot FILE`. To pick up simulation fixes,
+rebuild the simulator image from the project.
+
+### Running experiments
+
+- `openrua exec` exits with status 1 when an unresolved quota rejection
+  stops the agent or the containers needed to resume cannot be verified.
+  Scripts that continue after a failed attempt should check
+  [the recorded termination reason](https://github.com/terminalworld/OpenRUA/blob/v0.37.0/docs/running-experiments.md#budgets-and-quota-walls).
+  Quota waits apply only to simulations. A successful retry within a turn
+  can still finish normally.
+- `openrua exec` now exits with status 1 for a failed agent launcher,
+  even if it printed progress. Scripts that check the exit status can
+  inspect the [trial logs](https://github.com/terminalworld/OpenRUA/blob/v0.37.0/docs/running-experiments.md) before continuing.
+  Custom simulation tasks now label the scene score separately.
+- After a simulated `openrua exec` crashes, use [`openrua ps --run DIR`
+  and `openrua down --run DIR`](https://github.com/terminalworld/OpenRUA/blob/v0.37.0/docs/running-experiments.md#if-an-exec-process-disappears)
+  to find and release its sandbox and simulator. This works for new runs.
+  Keep `--home` outside the writable project so the run record stays private.
+  Run names can include spaces. The Ctrl-C hint now describes stopping the
+  task without promising power off.
+
+### Projects and setup
+
+- [Check a saved project after upgrading](https://github.com/terminalworld/OpenRUA/blob/v0.37.0/docs/projects.md#check-a-project-after-upgrading)
+  with `openrua config check`. Use `--user` for personal settings alone.
+  At terminal startup, fix an invalid file and check again without starting
+  a session. Older personal robot defaults, `--replace`, duplicate arm labels
+  and removed chat commands now have specific guidance. Tested with archived
+  robot configurations, bundled benchmarks and terminal sessions.
 - When your saved plugin only runs tasks, `openrua --setup` lets you
   switch to a chat agent. Press Esc to keep your plugin. Review shows
   project files relative to the folder named at the top.
+- In setup, Esc returns to the previous choice or closes the project review.
+  Canceling an environment change restores the saved project. Narrow terminals
+  show the selected option in full. Existing benchmark files can supply the
+  robot and simulator when you choose a project configuration.
+
+- Keep a [local agent plugin](https://github.com/terminalworld/OpenRUA/blob/v0.37.0/examples/panda-observation/README.md#run-the-same-program-through-openrua)
+  with a project when moving it or connecting a robot. Parent directory
+  names can contain `@`. Personal agent defaults now preserve CLI pins.
+  If your settings show a directory before a bundled name such as
+  `codex@0.163.0`, save it again with `openrua config set --user --agent codex@0.163.0`.
+
+- Project instructions now explain how to check which camera options an
+  existing script supports. See the [upgrade guide](https://github.com/terminalworld/OpenRUA/blob/v0.37.0/docs/projects.md#use-the-same-camera-programs-inside-and-outside-openrua)
+  for snapshots exported with 0.35.1.
+
+### Environment and simulation
 
 - OpenRUA now checks Docker network routing before reserving a session
   name. If Docker cannot confirm which ROS domains are in use, startup
@@ -21,27 +76,7 @@ Unreleased until a release is cut, and the release decides its number.
   for the selected project. An explicit `openrua build sandbox --distro`
   builds a shared sandbox. Use `--robot FILE` for a robot's custom packages.
   A missing local proxy image no longer triggers a registry download.
-
-- In setup, Esc returns to the previous choice or closes the project review.
-  Canceling an environment change restores the saved project. Narrow terminals
-  show the selected option in full. Existing benchmark files can supply the
-  robot and simulator when you choose a project configuration.
-
-- `openrua exec` exits with status 1 when an unresolved quota rejection
-  stops the agent or the containers needed to resume cannot be verified.
-  Scripts that continue after a failed attempt should check
-  [the recorded termination reason](docs/running-experiments.md#budgets-and-quota-walls).
-  Quota waits apply only to simulations. A successful retry within a turn
-  can still finish normally.
-
-- After a simulated `openrua exec` crashes, use [`openrua ps --run DIR`
-  and `openrua down --run DIR`](docs/running-experiments.md#if-an-exec-process-disappears)
-  to find and release its sandbox and simulator. This works for new runs.
-  Keep `--home` outside the writable project so the run record stays private.
-  Run names can include spaces. The Ctrl-C hint now describes stopping the
-  task without promising power off.
-
-- [Simulator builds](docs/simulation.md#the-image) copy the ROS 2 bridge
+- [Simulator builds](https://github.com/terminalworld/OpenRUA/blob/v0.37.0/docs/simulation.md#the-image) copy the ROS 2 bridge
   from the OpenRUA installation running the build. This keeps local fixes
   in the image even when PyPI has a different build with the same version.
   Rebuild existing images to pick up changes. Run the main CLI on the host.
@@ -49,36 +84,14 @@ Unreleased until a release is cut, and the release decides its number.
 - When a generated simulator image is missing, `openrua exec` shows the
   project build command. OpenRUA no longer tries to pull that local name
   from a registry.
-
-- Keep a [local agent plugin](examples/panda-observation/README.md#run-the-same-program-through-openrua)
-  with a project when moving it or connecting a robot. Parent directory
-  names can contain `@`. Personal agent defaults now preserve CLI pins.
-  If your settings show a directory before a bundled name such as
-  `codex@0.163.0`, save it again with `openrua config set --user --agent codex@0.163.0`.
-- `openrua exec` now exits with status 1 for a failed agent launcher,
-  even if it printed progress. Scripts that check the exit status can
-  inspect the [trial logs](docs/running-experiments.md) before continuing.
-  Custom simulation tasks now label the scene score separately.
 - MoveIt starts in project paths containing spaces and reports early exits
   promptly. Simulation camera checks wait for discovery and read color,
   depth and intrinsics from the same camera. Wrench and odometry checks
   allow time for their topics to appear.
-
-- [Check a saved project after upgrading](docs/projects.md#check-a-project-after-upgrading)
-  with `openrua config check`. Use `--user` for personal settings alone.
-  At terminal startup, fix an invalid file and check again without starting
-  a session. Older personal robot defaults, `--replace`, duplicate arm labels
-  and removed chat commands now have specific guidance. Tested with archived
-  robot configurations, bundled benchmarks and terminal sessions.
-- [Try the Panda camera example](examples/panda-observation/README.md)
-  to reuse a measurement program across sessions without an agent login.
-- Project instructions now explain how to check which camera options an
-  existing script supports. See the [upgrade guide](docs/projects.md#use-the-same-camera-programs-inside-and-outside-openrua)
-  for snapshots exported with 0.35.1.
 - Simulated grippers with a mapped finger joint now return its measured
   position in the ROS 2 action result. Verified against `/joint_states`
   on a standalone Panda through open, close and reopen. [Update the
-  simulation](docs/simulation.md#check-the-simulated-gripper) to use the fix.
+  simulation](https://github.com/terminalworld/OpenRUA/blob/v0.37.0/docs/simulation.md#check-the-simulated-gripper) to use the fix.
 
 ## 0.36.0
 
