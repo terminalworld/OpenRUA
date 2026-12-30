@@ -23,6 +23,13 @@ def image_exists(image: str) -> bool:
                           capture_output=True, timeout=30).returncode == 0
 
 
+def simulator_build(composed, benchmark: str | None = None) -> list[str]:
+    """Build the exact simulator or benchmark selected by the project."""
+    if composed.benchmark:
+        return ['build', '--bench', benchmark or composed.source]
+    return ['build', '--sim', composed.simulator]
+
+
 def image_commands(composed, benchmark: str | None = None,
                    limits: dict | None = None) -> list[tuple[str, list[str]]]:
     """``(image, openrua build arguments)`` for every image this selection
@@ -34,8 +41,7 @@ def image_commands(composed, benchmark: str | None = None,
     agent = paths.agent_spec(selected['name'], version=selected.get('version'))
     commands = []
     if backend['kind'] == 'sim':
-        selector = ['--bench', benchmark or composed.source] if composed.benchmark else ['--sim', composed.simulator]
-        commands.append((backend['image'], ['build', *selector]))
+        commands.append((backend['image'], simulator_build(composed, benchmark)))
     robot_file = None
     if backend['kind'] == 'real' and (backend.get('build') or backend.get('sandbox_install')):
         robot_file = str(paths.find('robots', composed.robot).resolve())

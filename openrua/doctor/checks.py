@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import shlex
 import shutil
 import subprocess
 from collections.abc import Callable
@@ -201,7 +202,8 @@ def check_robot_ready(ctx: Context) -> list[CheckResult]:
 
 
 def _build_hint(ctx: Context) -> str:
-    return f"openrua build --bench {ctx.bench}" if ctx.bench else f"openrua build --sim {ctx.sim}"
+    selector = ["--bench", ctx.bench] if ctx.bench else ["--sim", str(ctx.sim)]
+    return shlex.join(["openrua", "build", *selector])
 
 
 def check_robot_images(ctx: Context) -> list[CheckResult]:
@@ -222,11 +224,11 @@ def check_robot_images(ctx: Context) -> list[CheckResult]:
             have = artifact_label(sim, sim_build.LABEL_FINGERPRINT)
             want = None
             if ctx.install and ctx.owner:
-                dockerfile, files = installer.render(ctx.install, ctx.owner, paths.code_root())
+                dockerfile, files = installer.render(ctx.install, ctx.owner)
                 want = installer.fingerprint(dockerfile, files)
             if want and have and have != want:
                 out.append(CheckResult("robot-image", f"robot image {sim} present", "warning",
-                                       detail="the install declaration changed since it was built",
+                                       detail="the bridge or install declaration changed since it was built",
                                        hint=_build_hint(ctx)))
             else:
                 out.append(CheckResult("robot-image", f"robot image {sim} present",

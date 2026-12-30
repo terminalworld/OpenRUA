@@ -79,7 +79,7 @@ def build_simulator(install: dict, name: str, code_root: Path,
     distro = install.get("ros_distro", "jazzy")
     if not image_exists(installer.base_image(distro)):
         build_base(distro)
-    dockerfile, files = installer.render(install, name, code_root)
+    dockerfile, files = installer.render(install, name)
     labels = {
         LABEL_FINGERPRINT: installer.fingerprint(dockerfile, files),
         LABEL_VERSION: __version__,

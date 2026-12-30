@@ -21,11 +21,12 @@ the limit flags say otherwise.
 from __future__ import annotations
 
 import argparse
+import shlex
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from openrua.cli import updates, workspace
+from openrua.cli import preparation, updates, workspace
 from openrua.cli.progress import Progress
 from openrua.config import compose, paths, projects
 from openrua.errors import UsageError
@@ -110,6 +111,8 @@ def run(args) -> int:
         runs_root=args.runs_root, run_id=run_id, ros_domain=args.ros_domain,
         credentials_dir=None, account_alias=None, script=None, token_file=None,
         **{key: getattr(args, key) for key in LIMITS})
+    if not real:
+        trials.simulator_build = shlex.join(["openrua", *preparation.simulator_build(composed)])
     updates.notice(composed, home)
     print(f"[exec] {label}: {suite}:{task_id} seed {args.seed}; project {root}", flush=True)
     trials.progress = Progress()

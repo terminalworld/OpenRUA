@@ -110,8 +110,7 @@ def sandbox_dir(name: str, home_dir: Path | None = None) -> Path:
 def code_root() -> Path:
     """The directory holding the installed ``openrua`` package: the git
     checkout under an editable install, site-packages under a wheel.
-    A checkout goes into the simulator images as source (openrua build)
-    and is where provenance looks for a git commit."""
+    Provenance uses the checkout to look up its Git commit."""
     return Path(str(resources.files("openrua"))).resolve().parent
 
 

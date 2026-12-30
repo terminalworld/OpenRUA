@@ -8,7 +8,7 @@ dict into a Dockerfile on top of the ROS base image; ``context`` lays
 the files it references next to it; ``openrua build`` builds the result
 as ``openrua-sim-<name>``. Everything the bridge needs is then inside
 the image: the checkouts under ``ROOT``, one venv at ``VENV`` on the
-image's own Python, and this package. Nothing is mounted at run time
+image's own Python, and the bridge. Nothing is mounted at run time
 but the trial directory.
 
 ``fingerprint`` hashes the rendered Dockerfile together with the files
@@ -23,11 +23,7 @@ from __future__ import annotations
 import hashlib
 import shlex
 import shutil
-import subprocess
-import sys
 from pathlib import Path
-
-from openrua import __version__
 
 ROOT = "/opt/openrua/simulators"   # checkouts, inside the image
 VENV = f"{ROOT}/.venv"             # the one venv the bridge runs in, next to the checkouts:
@@ -41,13 +37,10 @@ def base_image(distro: str) -> str:
     return f"{BASE_IMAGE}-{distro}"
 
 
-def render(install: dict, name: str, code_root: Path, *, portable: bool = False) -> tuple[str, dict[str, Path]]:
+def render(install: dict, name: str, *, portable: bool = False) -> tuple[str, dict[str, Path]]:
     """The Dockerfile for one resolved ``install:`` dict, and the files
     it needs in its build context (``{context path: host path}``).
-    ``name`` names the declaration in comments; ``code_root`` is the
-    directory holding the installed package (a checkout goes into the
-    image as source; otherwise the release at this version comes from
-    PyPI)."""
+    Both build modes use the bridge shipped with this installation."""
     python = install.get("python")
     if not python:
         raise ValueError(f"{name}: install.python is not declared; the image's Python "
@@ -113,22 +106,15 @@ def render(install: dict, name: str, code_root: Path, *, portable: bool = False)
         tail = tail.replace("{root}", ROOT).replace("{venv}", VENV)
         lines.append("# the declaration's shell tail")
         lines.append(f"RUN bash <<'{_HEREDOC}'\n{_PRELUDE}{tail.strip(chr(10))}\n{_HEREDOC}")
-    if portable:
-        # The bridge has no imports from the host application. Keep its
-        # module path so resolved engine and environment names still work.
-        files["bridge"] = Path(__file__).parent / "bridge"
-        lines.append(f"COPY bridge {ROOT}/openrua/robot/sim/bridge")
-    elif (code_root / "pyproject.toml").is_file():
-        for item in ("pyproject.toml", "README.md", "LICENSE", "openrua", "hatch_build.py",
-                     "scripts/terminal_assets.py", "ui/terminal/src",
-                     "ui/terminal/package.json", "ui/terminal/package-lock.json"):
-            if (code_root / item).exists():
-                files[f"src/{item}"] = code_root / item
-        lines.append(f"COPY src {FILES}/src")
-        lines.append(f"RUN {cache} uv pip install -q --python {PYTHON} --no-deps {FILES}/src")
-    else:
-        lines.append(f"RUN {cache} uv pip install -q --python {PYTHON} --no-deps --refresh-package openrua "
-                     f"openrua=={__version__}")
+    # The bridge has no imports from the host application. Keep its
+    # module path so resolved engines and environment names still work.
+    files["bridge"] = Path(__file__).parent / "bridge"
+    lines.append(f"COPY bridge {ROOT}/openrua/robot/sim/bridge")
+    if not portable:
+        # Keep the console entry point available for existing image users.
+        command = f'cd {ROOT} && exec {PYTHON} -m openrua.robot.sim.bridge.main "$@"'
+        lines.append(f"RUN printf '%s\\n' '#!/bin/sh' '{command}' > {VENV}/bin/openrua-bridge "
+                     f"&& chmod +x {VENV}/bin/openrua-bridge")
     lines.append(f"ENV PATH={VENV}/bin:$PATH")
     return "\n".join(lines) + "\n", files
 
@@ -148,38 +134,31 @@ _PRELUDE = ("set -euo pipefail\n"
             "run()  { printf '    $ %s\\n' \"$*\"; \"$@\"; }\n")
 
 
+_IGNORE = shutil.ignore_patterns("__pycache__", ".venv*", "*.pyc")
+
+
 def context(dockerfile: str, files: dict[str, Path], dest: Path) -> Path:
     """Lay a build context out under ``dest``: the Dockerfile and every
     referenced file or directory at its context path."""
-    if "src/hatch_build.py" in files:
-        # Check source package preparation before an expensive simulator build.
-        subprocess.run([sys.executable, str(files["src/scripts/terminal_assets.py"]), 'verify',
-                        '--source', str(files["src/ui/terminal/src"].parent),
-                        '--output', str(files["src/openrua"] / 'terminal/assets')], check=True)
     dest.mkdir(parents=True, exist_ok=True)
     (dest / "Dockerfile").write_text(dockerfile)
     for key, host in files.items():
         target = dest / key
         target.parent.mkdir(parents=True, exist_ok=True)
         if host.is_dir():
-            shutil.copytree(host, target, dirs_exist_ok=True,
-                            ignore=shutil.ignore_patterns("__pycache__", ".venv*", "*.pyc"))
+            shutil.copytree(host, target, dirs_exist_ok=True, ignore=_IGNORE)
         else:
             shutil.copyfile(host, target)
     return dest
 
 
 def fingerprint(dockerfile: str, files: dict[str, Path]) -> str:
-    """sha256 over the Dockerfile and the declaration's own files (locks,
-    patches, the ``here`` directory); the package source is left out, so
-    the label says whether the declaration changed, not the code."""
+    """Hash the recipe, bridge and files actually staged for Docker."""
     h = hashlib.sha256(dockerfile.encode())
-    for key in sorted(files):
-        if key.startswith("src/"):
-            continue
-        host = files[key]
+    for key, host in sorted(files.items()):
         for f in sorted(host.rglob("*")) if host.is_dir() else [host]:
-            if f.is_file():
-                h.update(str(f.relative_to(host) if host.is_dir() else f.name).encode())
-                h.update(f.read_bytes())
+            relative = f.relative_to(host)
+            if f.is_file() and not _IGNORE("", relative.parts):
+                h.update(str(Path(key) / relative).encode())
+                h.update(hashlib.sha256(f.read_bytes()).digest())
     return h.hexdigest()

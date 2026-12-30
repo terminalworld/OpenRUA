@@ -5,7 +5,7 @@ import shutil
 
 import yaml
 
-from openrua.config import normalize_arms, paths
+from openrua.config import normalize_arms
 from openrua.robot.sim import install
 
 
@@ -16,7 +16,7 @@ def add_simulator(dest: Path, resolved) -> None:
     """Write only the inputs used by the bridge and its isolated camera client."""
     cfg = normalize_arms(resolved.cfg)
     scene = {key: cfg[key] for key in ('machine', 'task', 'protocol')}
-    recipe, files = install.render(resolved.install, resolved.simulator, paths.code_root(), portable=True)
+    recipe, files = install.render(resolved.install, resolved.simulator, portable=True)
     folder = install.context(recipe, files, dest / 'simulation')
     (folder / 'scene.yaml').write_text(yaml.safe_dump(scene, sort_keys=False))
     (dest / 'environment').mkdir()

@@ -9,6 +9,15 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- [Simulator builds](docs/simulation.md#the-image) copy the ROS 2 bridge
+  from the OpenRUA installation running the build. This keeps local fixes
+  in the image even when PyPI has a different build with the same version.
+  Rebuild existing images to pick up changes. Run the main CLI on the host.
+  Managed images still provide `openrua-bridge`.
+- When a generated simulator image is missing, `openrua exec` shows the
+  project build command. OpenRUA no longer tries to pull that local name
+  from a registry.
+
 - Keep a [local agent plugin](examples/panda-observation/README.md#run-the-same-program-through-openrua)
   with a project when moving it or connecting a robot. Parent directory
   names can contain `@`. Personal agent defaults now preserve CLI pins.

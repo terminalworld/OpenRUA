@@ -323,14 +323,16 @@ def check(dist: Path, version: str) -> None:
 from importlib.resources import files
 from importlib.util import find_spec
 from pathlib import Path
-from openrua import __version__
 from openrua.robot.sim.install import render
 from openrua.web import assets
 assert all(content for mime, content in assets().values())
 assert find_spec('openrua.cli.commands.chat') is None
-dockerfile, _ = render({'python': '3.12'}, 'installed-release', Path.cwd())
-assert f'--no-deps --refresh-package openrua openrua=={__version__}' in dockerfile
+dockerfile, inputs = render({'python': '3.12'}, 'installed-release')
+assert 'COPY bridge ' in dockerfile and 'openrua==' not in dockerfile
 root = files('openrua')
+assert inputs['bridge'] == root.joinpath('robot/sim/bridge')
+for path in ('main.py', 'ros/launch/panda.srdf', 'ros/launch/moveit.launch.py'):
+    assert (inputs['bridge'] / path).read_bytes() == (Path('panda/simulation/bridge') / path).read_bytes()
 for path in ('sandbox/workspace/README.md', 'configs/agents/codex.yaml',
              'configs/agents/kimi.yaml', 'configs/agents/zcode.yaml',
              'plugins/agents/kimi_server.py', 'terminal/assets/src/update.mjs',
