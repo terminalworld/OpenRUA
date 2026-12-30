@@ -12,7 +12,7 @@ export class Repair extends Screen {
     } else {
       this.ui.addChild(new Text(plain(spec.message), 0, 1));
       if (spec.hint) this.ui.addChild(new Text(plain(spec.hint), 0, 0));
-      this.ui.addChild(new Text('Make your changes in another window, then check again. No robot will start.', 0, 1));
+      this.ui.addChild(new Text('Edit in another window. Checking will not start the robot.', 0, 1));
     }
     const rows = spec.passed ? [{value: 'quit', label: 'Close'}] : [
       {value: 'check', label: 'Check again'},
@@ -22,7 +22,7 @@ export class Repair extends Screen {
     const menu = selection(rows, 3);
     menu.onSelect = item => this.finish({action: item.value});
     menu.onCancel = () => this.finish();
-    this.ui.setFooter(new Text(muted(spec.passed ? 'Enter Close' : '↑/↓ Select · Enter Confirm · PgUp/PgDn Scroll · Esc Exit'), 0, 0));
+    this.ui.setFooter(new Text(muted(spec.passed ? 'Enter Close' : '↑/↓ Select · Enter Confirm · Esc Exit\nPgUp/PgDn Scroll'), 0, 0));
     this.ui.addChild(menu); this.ui.setFocus(menu);
   }
 }

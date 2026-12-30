@@ -81,6 +81,8 @@ def test_bad_personal_config_keeps_config_exit_code_and_repair_hint(tmp_path, co
 @pytest.mark.parametrize('contents, detail', [
     ('{', 'line 1, column 2'), ('{"unknown": "value"}', 'unknown project settings: unknown'),
     ('{"robot": 123}', 'robot must be text'),
+    ('{"simulator":"a"}', 'Use sim instead of simulator'),
+    ('{"bench":"a","benchmark":"b"}', 'Compare benchmark and bench'),
 ])
 def test_bad_project_config_is_a_config_error_before_resources_start(tmp_path, contents, detail, capsys, monkeypatch):
     path = projects.settings_path(tmp_path / 'project')

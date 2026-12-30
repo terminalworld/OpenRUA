@@ -387,8 +387,9 @@ def _repair_settings(application, root: Path, home: Path, error: OpenRUAError) -
     from openrua.cli.commands.config import check_personal, check_project
     while True:
         personal = isinstance(error, PersonalConfigError)
+        message = error.message if personal else error.message.replace(f'{root}/', './')
         choice = application.screen(dict(mode='repair', project=str(root), personal=personal,
-                                         message=error.message, hint=error.hint))
+                                         message=message, hint=error.hint))
         if choice['action'] == 'agent' and not personal:
             # Print after closing the alternate screen so the user can copy it.
             command = ['openrua']

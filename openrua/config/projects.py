@@ -74,6 +74,14 @@ def selection(directory: Path) -> dict[str, str]:
         raise ConfigError(f'{path}: expected a JSON object.', hint=hint)
     unknown = sorted(set(value) - set(FIELDS))
     if unknown:
+        alternatives = {'simulator': 'sim', 'benchmark': 'bench'}
+        if set(unknown) <= alternatives.keys():
+            changes = []
+            for old in unknown:
+                new = alternatives[old]
+                changes.append(f'Compare {old} and {new}, then keep only {new}.' if new in value
+                               else f'Use {new} instead of {old} in this file.')
+            hint = ' '.join(changes) + ' Run openrua config check after editing.'
         raise ConfigError(f'{path}: unknown project settings: {", ".join(unknown)}.', hint=hint)
     for key, item in value.items():
         if not isinstance(item, str):
