@@ -6,9 +6,11 @@ read_when:
 
 # OpenRUA documentation
 
-Start with [installation](install.md), then follow
-[your first shared robot session](../examples/shared-session.md).
-For hardware, use [connect a real robot](connect.md).
+[Browse examples by task](../examples/README.md) or choose a starting point.
+
+* **Try it without a model login.** [Capture two views of a simulated cube](../examples/first-view.md) from your terminal.
+* **Talk to a robot.** [Install OpenRUA](install.md), then [start your first shared session](../examples/shared-session.md).
+* **Bring your own hardware.** [Connect a real robot](connect.md) and keep its setup in your project.
 
 ## User guides
 

@@ -9,6 +9,10 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+* [Browse examples by task](examples/README.md). The new [camera walkthrough](examples/first-view.md)
+  shows how to capture table and wrist images in simulation without a model
+  login, then reuse the same project to measure depth. Existing projects
+  need no changes.
 * Codex runs without a selected model use the sandbox CLI's default model for your account.
   Your saved model and explicit selections still take precedence. If Codex
   rejects an unavailable model, `openrua exec` explains how to change it.

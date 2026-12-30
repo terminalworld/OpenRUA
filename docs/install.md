@@ -14,7 +14,7 @@ read_when:
 |---|---|
 | OS | Linux, with [Docker](#docker) (or rootless Podman providing the `docker` command: [podman.md](podman.md)) |
 | Python | 3.10 or newer on the host; everything else (ROS 2, the simulators, the agent CLIs) lives in the images |
-| Agent | [Claude Code or Codex, signed in](#your-agents-login): a Claude or ChatGPT subscription, or an API key |
+| Agent | For chat, [sign in to Claude Code or Codex](#your-agents-login) with a subscription or an API key. The [two camera walkthrough](../examples/first-view.md) works without an agent login. |
 
 ## Docker
 
