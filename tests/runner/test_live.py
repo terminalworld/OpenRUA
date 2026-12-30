@@ -28,7 +28,7 @@ def resources(monkeypatch, tmp_path):
     machine = SimpleNamespace(shutdown=lambda: calls.append("robot stopped"))
     def bring_up(cfg, workdir, sim, sandbox, suite, task_id, network, internet, *a, **kw):
         calls.append(("internet", internet))
-        return None, machine, 0
+        return None, machine, 0, sandbox
     monkeypatch.setattr(live, "bring_up", bring_up)
     monkeypatch.setattr(live, "sandbox_down", lambda _: calls.append("sandbox stopped"))
     return live.RobotRequest(home=tmp_path, name="robot", task="inspect"), calls, machine
@@ -165,7 +165,7 @@ def test_interactive_environment_is_available_before_robot_startup_checks(resour
     request, calls, _ = resources
     adapter = live.agents.get('fake')
     adapter.version = None
-    monkeypatch.setattr(live, 'prepare_sandbox', lambda *a, **kw: (request.home / 'config.yaml', 7))
+    monkeypatch.setattr(live, 'prepare_sandbox', lambda *a, **kw: (request.home / 'config.yaml', 7, 'sandbox-id'))
     def forbidden(_):
         pytest.fail('robot readiness must not prevent the interactive agent environment')
     monkeypatch.setattr(live, 'not_ready', forbidden)
@@ -177,7 +177,18 @@ def test_interactive_environment_is_available_before_robot_startup_checks(resour
         assert not [call for call in calls if call == 'robot stopped']
         facts = live_state.load(request.name, request.home)
         assert facts['interactive'] and facts['status'] == 'running'
+        assert facts['service_owner'] == 'external' and facts['sandbox'] == 'sandbox-id'
         assert any('/openrua-runtime' in mount for mount in facts['mounts'])
     finally:
         robot.power_off()
     assert _stops(calls) == ['sandbox stopped']
+
+
+def test_interactive_name_conflict_cannot_release_another_sandbox(resources, monkeypatch):
+    request, calls, _ = resources
+    def conflict(*a, **kw):
+        raise RuntimeError("name is in use")
+    monkeypatch.setattr(live, "prepare_sandbox", conflict)
+    with pytest.raises(UnavailableError, match="name is in use"):
+        live.open_robot(request, interactive=True)
+    assert not _stops(calls)

@@ -9,6 +9,7 @@ through the one mount it has on that directory.
 
 from __future__ import annotations
 
+from ipaddress import IPv4Address
 import json
 import shutil
 import subprocess
@@ -169,8 +170,15 @@ def address_on(container: str, network: str, timeout_s: float = 30.0) -> str:
     while True:
         r = subprocess.run(["docker", "inspect", "--format", form, container],
                            capture_output=True, text=True)
-        if r.returncode == 0 and r.stdout.strip():
-            return r.stdout.strip()
+        if r.returncode == 0:
+            # Docker can print "invalid IP" between create and network attachment.
+            try:
+                address = IPv4Address(r.stdout.strip())
+            except ValueError:
+                pass
+            else:
+                if not address.is_unspecified:
+                    return str(address)
         if time.monotonic() > deadline:
             raise UnavailableError(f"{container} has no address on {network}",
                                    hint=r.stderr.strip() or f"docker inspect {container}")
@@ -184,7 +192,9 @@ def graph_probe(sandbox_name: str, *, discovery_wait_s: float = 2.0) -> list[str
     # this fresh native client a discovery interval instead of borrowing
     # another connection's daemon cache.
     return ["docker", "exec", sandbox_name, "bash", "-c",
-            f"ros2 node list --no-daemon --spin-time {discovery_wait_s} 2>/dev/null | grep -q ."]
+            f"nodes=$(ros2 node list --no-daemon --spin-time {discovery_wait_s}) || exit $?\n"
+            'if [ -z "$nodes" ]; then echo "No ROS nodes found. Check the ROS domain, discovery '
+            'settings and running drivers." >&2; exit 1; fi']
 
 
 # The routed network a simulated robot's sandbox joins for an open
@@ -251,36 +261,36 @@ def free_domain(used: dict[int, tuple[str, str]], skip: set[int] = frozenset()) 
 
 
 def claim_domain(network: str, requested: int | None,
-                 start: Callable[[int], str], stop: Callable[[str], None]) -> int:
+                 start: Callable[[int], tuple[str, str]], stop: Callable[[str], None]) -> tuple[int, str]:
     """Start the first container of a bring-up on a ROS domain nobody
-    else on ``network`` uses, and return the domain.
+    else on ``network`` uses, and return the domain and container ID.
 
     A requested domain is taken as given. Otherwise the lowest free one
     is tried: ``start(domain)`` starts the container (returning its
-    name), then the network is read again, because between reading and
+    name and ID), then the network is read again, because between reading and
     starting another bring-up may have chosen the same number. The
     earlier-started container keeps the domain; the later one is stopped
-    with ``stop(name)`` and the next free domain is tried. Bounded by the
+    with ``stop(cid)`` and the next free domain is tried. Bounded by the
     number of domains, so two bring-ups racing each other converge.
     """
     if requested is not None:
-        start(requested)
-        return requested
+        _, cid = start(requested)
+        return requested, cid
     lost: set[int] = set()
     while True:
         domain = free_domain(domains_in_use(network), skip=lost)
-        name = start(domain)
+        name, cid = start(domain)
         try:
             holder = domains_in_use(network).get(domain)
         except BaseException:
-            stop(name)      # never leave the container we just started behind
+            stop(cid)      # never leave the container we just started behind
             raise
         if holder is None or holder[1] == name:
             print(f"[bringup] ROS_DOMAIN_ID {domain}: lowest free on {network}", flush=True)
-            return domain
+            return domain, cid
         print(f"[bringup] ROS_DOMAIN_ID {domain} was taken by {holder[1]} first; "
               "trying the next", flush=True)
-        stop(name)
+        stop(cid)
         lost.add(domain)
 
 
@@ -291,7 +301,7 @@ def bring_up(cfg: dict, dest: Path, sim_name: str, sandbox_name: str,
              record_cameras: tuple[str, ...] | None = None,
              record_every: int = 1, record_size: str | None = None,
              workspace: Path | None = None, seed_workspace: bool = True,
-             recovery=None) -> tuple[Path, robot.Handle, int]:
+             recovery=None) -> tuple[Path, robot.Handle, int, str]:
     """Write the config, start the sandbox, then the robot.
 
     Sandbox first: the robot's ROS_STATIC_PEERS must resolve the
@@ -307,7 +317,7 @@ def bring_up(cfg: dict, dest: Path, sim_name: str, sandbox_name: str,
     robot joins its own graph, domain 0 unless told otherwise.
 
     Returns the config path, the robot's handle, ready (``wait_ready``
-    done), and the domain the pair runs on. If the robot fails to come
+    done), the ROS domain and the sandbox ID. If the robot fails to come
     up, the sandbox this call started is torn down before the error
     propagates: the caller never inherits half a bring-up.
     ``record_cameras`` (camera names; empty = the profile's
@@ -316,24 +326,24 @@ def bring_up(cfg: dict, dest: Path, sim_name: str, sandbox_name: str,
     (WxH; default the profile's camera resolution); None records nothing.
     """
     resolve_robot_files(cfg, dest, home)
-    config_path, domain = prepare_sandbox(cfg, dest, sim_name, sandbox_name, network,
+    config_path, domain, cid = prepare_sandbox(cfg, dest, sim_name, sandbox_name, network,
                                           internet, mounts, ros_domain, workspace, seed_workspace,
                                           extra_args=("--label", recovery.label) if recovery else ())
     try:
         machine = start_robot(cfg, config_path, sim_name, sandbox_name, task_suite, task_id,
                               network, domain, robot_log, record_cameras, record_every, record_size,
-                              recovery=recovery)
+                              recovery=recovery, sandbox_id=cid)
     except BaseException:
-        sandbox_down(sandbox_name)
+        sandbox_down(cid)
         raise
-    return config_path, machine, domain
+    return config_path, machine, domain, cid
 
 
 def prepare_sandbox(cfg: dict, dest: Path, sim_name: str, sandbox_name: str,
                     network: str, internet: str, mounts: tuple[str, ...],
                     ros_domain: int | None,
                     workspace: Path | None = None, seed_workspace: bool = True,
-                    extra_args: tuple[str, ...] = ()) -> tuple[Path, int]:
+                    extra_args: tuple[str, ...] = ()) -> tuple[Path, int, str]:
     """Prepare the agent environment without starting or waiting for a robot."""
     config_path = record.write_config(dest, cfg)
     backend = cfg.get("machine", {}).get("backend", {})
@@ -345,8 +355,8 @@ def prepare_sandbox(cfg: dict, dest: Path, sim_name: str, sandbox_name: str,
     for routed in reach["networks"]:
         ensure_network(routed, internal=False)
 
-    def start_sandbox(domain: int) -> str:
-        sandbox_up(
+    def start_sandbox(domain: int) -> tuple[str, str]:
+        cid = sandbox_up(
             cfg,
             workspace if workspace is not None else dest / "workspace",
             image=backend["sandbox_image"],
@@ -358,12 +368,12 @@ def prepare_sandbox(cfg: dict, dest: Path, sim_name: str, sandbox_name: str,
             preserve_permissions=workspace is not None,
             **reach,
         )
-        return sandbox_name
+        return sandbox_name, cid
 
     if backend.get("kind") != "sim":
         ros_domain = 0 if ros_domain is None else ros_domain
-    ros_domain = claim_domain(network, ros_domain, start_sandbox, sandbox_down)
-    return config_path, ros_domain
+    ros_domain, cid = claim_domain(network, ros_domain, start_sandbox, sandbox_down)
+    return config_path, ros_domain, cid
 
 
 def start_robot(cfg: dict, config_path: Path, sim_name: str, sandbox_name: str,
@@ -371,7 +381,7 @@ def start_robot(cfg: dict, config_path: Path, sim_name: str, sandbox_name: str,
                 ros_domain: int, robot_log: Path,
                 record_cameras: tuple[str, ...] | None = None,
                 record_every: int = 1, record_size: str | None = None,
-                wait_ready: bool = True, recovery=None) -> robot.Handle:
+                wait_ready: bool = True, recovery=None, *, sandbox_id: str) -> robot.Handle:
     """Start a robot against an existing sandbox; leave that sandbox on failure."""
     backend = cfg.get("machine", {}).get("backend", {})
     dest = config_path.parent
@@ -383,7 +393,7 @@ def start_robot(cfg: dict, config_path: Path, sim_name: str, sandbox_name: str,
         backend.get("ros_distro", "jazzy") not in NAMES_RESOLVE
     machine = None
     try:
-        sandbox_peer = address_on(sandbox_name, network) if by_address else sandbox_name
+        sandbox_peer = address_on(sandbox_id, network) if by_address else sandbox_name
         machine = robot.up(
             backend,
             name=sim_name,
@@ -396,7 +406,7 @@ def start_robot(cfg: dict, config_path: Path, sim_name: str, sandbox_name: str,
             static_peer=sandbox_name,
             peers_xml=peers_profile([sandbox_peer]),
             ros_domain=ros_domain,
-            probe_argv=graph_probe(sandbox_name),
+            probe_argv=graph_probe(sandbox_id),
             record=str(dest / "frames") if record_cameras is not None else None,
             record_cameras=record_cameras or (),
             record_every=record_every,
@@ -406,7 +416,7 @@ def start_robot(cfg: dict, config_path: Path, sim_name: str, sandbox_name: str,
         if recovery:
             recovery.started(machine.proc)
         if by_address:
-            sandbox_peers(sandbox_name, peers_profile([address_on(sim_name, network)]))
+            sandbox_peers(sandbox_id, peers_profile([address_on(machine.container_id, network)]))
         if wait_ready:
             machine.wait_ready()
     except BaseException:

@@ -84,7 +84,7 @@ def test_standalone_probe_needs_no_model_proxy_and_preserves_distro(
     calls = []
     stopped = []
     monkeypatch.setattr(bringup, "proxy_url_from_network", unexpected_proxy)
-    monkeypatch.setattr(probe, "sandbox_up", lambda *args, **kwargs: calls.append(kwargs))
+    monkeypatch.setattr(probe, "sandbox_up", lambda *args, **kwargs: calls.append(kwargs) or "probe-id")
     monkeypatch.setattr(probe, "sandbox_down", stopped.append)
     monkeypatch.setattr(probe, "read_graph", lambda run: {
         "topics": {}, "actions": {}, "services": [], "urdf": None})
@@ -104,7 +104,7 @@ def test_standalone_probe_needs_no_model_proxy_and_preserves_distro(
     if discovery["discovery_server"]:
         assert "ROS_DISCOVERY_SERVER=192.0.2.20:11811" in calls[0]["env"]
         assert "ROS_SUPER_CLIENT=TRUE" in calls[0]["env"]
-    assert stopped == [calls[0]["name"]]
+    assert stopped == ["probe-id"]
 
 
 def test_named_probe_preserves_the_running_configuration(tmp_path, monkeypatch, capsys):

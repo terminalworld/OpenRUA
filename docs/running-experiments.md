@@ -65,6 +65,20 @@ This changes the record location, not the working directory.
 do for `bench`; the rest of the protocol comes from the benchmark's config,
 else its defaults.
 
+### Run a series of independent tasks
+
+For daily work, reuse the project so the next task can build on its programs.
+For separate trials, give each `exec` a fresh `-C` directory containing only
+the allowed inputs. Keep the outer experiment plan and records outside it.
+The [isolated trials example](../examples/isolated-trials/README.md) runs
+the same Python script directly or through a project skill. For benchmark
+protocols, use `bench` and its per-trial workspace.
+
+Check `service_owner` in `result.json` or `provenance.json`. With `openrua`,
+the run manages its simulator or driver launcher. With `external`, the
+existing service stays up between runs. A completed cleanup only covers
+resources managed by this run. Verify the scene before the next task.
+
 ### If the real robot's exec process disappears
 
 From another terminal on the same host, use the directory printed by

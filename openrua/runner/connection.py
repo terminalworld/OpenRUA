@@ -10,6 +10,7 @@ from openrua.config import apply_suite_overrides, compose, normalize_arms
 from openrua.errors import UnavailableError
 from openrua.runner import bringup, live_state, record
 from openrua.runner.motion import cancel_motion, motion_actions
+from openrua.runner import project_setup
 from openrua.sandbox import project
 from openrua.robot.cameras import camera_topics
 
@@ -41,6 +42,10 @@ class Connection:
         self.environment = environment(resolved.cfg)
         self.robot_log = directory / 'robot.log'
 
+    @property
+    def service_owner(self):
+        return robot.service_owner(self.resolved.cfg['machine']['backend'])
+
     def read_config(self):
         """Read maintained files, including when a broken prerequisite needs building."""
         request = self.request
@@ -54,6 +59,10 @@ class Connection:
     def prepare(self):
         """Check maintained configuration before stopping an existing connection."""
         resolved = self.read_config()
+        if robot.service_owner(resolved.cfg['machine']['backend']) != self.service_owner:
+            raise UnavailableError(
+                'The project changed who manages the drivers. This connection has kept its original settings.',
+                hint='Check which drivers are still running and start a new session with the updated project.')
         failed = robot.not_ready(resolved.cfg['machine']['backend'])
         if failed:
             raise UnavailableError('robot startup checks failed: ' + '; '.join(
@@ -82,16 +91,16 @@ class Connection:
         self.config_path, self.robot_log = config_path, directory / 'robot.log'
         if self.request.project is not None:
             materials = live_state.path(self.request.name, self.request.home).parent / 'robot-materials'
-            project.prepare(cfg, self.request.project, materials)
+            project_setup.prepare(cfg, self.request.project, materials)
             from openrua.runner.robot_client import guide
             guide(materials)
         try:
             check_cancelled()
             self.machine = bringup.start_robot(
-                cfg, config_path, live_state.container_names(self.request.name)[0], self.sandbox,
+                cfg, config_path, *live_state.container_names(self.request.name),
                 self.request.task_suite or resolved.suite,
                 self.request.task_id if self.request.task_id is not None else resolved.task_id,
-                self.network, self.domain, self.robot_log, wait_ready=False)
+                self.network, self.domain, self.robot_log, wait_ready=False, sandbox_id=self.sandbox)
             self.machine.wait_ready(**({'cancelled': cancelled} if cancelled is not None else {}))
             check_cancelled()
             if cfg['machine']['backend']['kind'] == 'sim':

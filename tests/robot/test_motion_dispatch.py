@@ -41,7 +41,7 @@ def test_ready_ports_do_not_wait_for_missing_ones(monkeypatch):
 
 
 def test_busy_or_old_bridge_leaves_the_request_to_the_sandbox(monkeypatch):
-    bridge = BridgeClient(None, "test")
+    bridge = BridgeClient(None, "test", "test-id")
     calls = []
 
     def rpc(obj, **kw):
@@ -58,7 +58,7 @@ def test_busy_or_old_bridge_leaves_the_request_to_the_sandbox(monkeypatch):
 
 
 def test_lost_answer_does_not_reissue_cancel_against_later_goals(monkeypatch):
-    bridge = BridgeClient(None, "test")
+    bridge = BridgeClient(None, "test", "test-id")
 
     def no_answer(*args, **kw):
         raise RuntimeError("bridge rpc timeout")

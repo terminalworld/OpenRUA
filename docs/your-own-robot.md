@@ -243,6 +243,19 @@ settings after changing controllers and reconnect to refresh the manifest.
 
 ## Bringing it up
 
+Choose who starts the drivers before connecting.
+
+* **OpenRUA starts them.** Set `backend.launch` to the project's foreground
+  launcher. Keep the startup order and shutdown procedure with the drivers.
+  OpenRUA calls the launcher and manages its lifetime.
+* **They already run.** Omit `backend.launch`. Use the existing service's
+  discovery settings and check that its topics belong to the intended robot.
+  The lab or project that started the service keeps responsibility for it.
+  Closing OpenRUA leaves it running.
+
+In both cases review `startup_checks` for side effects. A project command
+can reach hardware even when someone else started the drivers.
+
 When a host launcher starts driver containers, pass it the literal slot
 `{run_label}`, for example `launch: python3 driver/up.py --label {run_label}`.
 Have the script pass that argument as `docker run --label LABEL` to every

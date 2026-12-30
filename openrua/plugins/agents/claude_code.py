@@ -75,6 +75,13 @@ class ClaudeCode(Agent):
     default_permissions = ClaudeConversation.DEFAULT_PERMISSIONS
     legacy_permission_modes = {'ask': 'default', 'auto-review': 'auto', 'auto': 'bypassPermissions'}
 
+    def initialize_instructions(self, root: Path) -> None:
+        for path in (root / 'CLAUDE.md', root / '.claude/CLAUDE.md'):
+            if path.exists() or path.is_symlink():
+                return
+        with (root / 'CLAUDE.md').open('x') as stream:
+            stream.write('@AGENTS.md\n')
+
     def prepare_profile(self, source: Path, dest: Path, *,
                         require_credentials: bool = True,
                         limits: dict | None = None) -> PreparedProfile:

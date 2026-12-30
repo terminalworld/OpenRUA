@@ -90,11 +90,11 @@ def initialize(args):
         project_setup.save(root, {key: value or '' for key, value in values.items()}, resolved.cfg, args.home)
         if new and args.robot and args.sim and not args.bench:
             # Preserve the portable camera example created by the original command.
-            sensors = project_setup.camera_sensors(resolved.cfg, scene_defaults=False)
+            sensors = project_setup.camera_sensors(resolved.cfg, keep_pattern=True)
             if sensors:
                 write_camera_guide(root, sensors, resolved.cfg['machine']['backend']['ros_distro'], '# Camera workspace\n')
     else:
-        project.initialize(root)
+        project_setup.initialize(root)
     print(f'Project ready in {root}. Run openrua there to start a session.')
     return 0
 
@@ -121,6 +121,7 @@ def export(args, dest):
     (dest / 'AGENTS.md').write_text(
         'Read README.md and machine.yaml first. Use the intended ROS graph. '
         'The camera tools only observe. Leave existing drivers running.\n\n' + project.WORKFLOW)
+    project_setup.instruction_files(dest)
     write_camera_guide(dest, sensors, backend['ros_distro'], guide)
     print(f'Camera workspace created in {dest}. Open README.md to check the connection and save a frame.')
     return 0
@@ -131,13 +132,13 @@ def write_camera_guide(dest, sensors, distro, guide):
         stream.write(
             '# Camera configuration at initialization. Verify topics on the current graph.\n'
             + yaml.safe_dump({'sensors': sensors}, sort_keys=False))
-    named = sensors[0]['kind'] == 'camera'
+    named = [s['name'] for s in sensors if s['kind'] == 'camera']
     check = """Check all named streams at once.
 
 ```sh
 python3 tools/perception/check_cameras.py --timeout 10
 ```""" if named else 'Use a camera name from a live topic in place of `<name>`.'
-    example = sensors[0]['name'] if named and sensors[0]['name'].isidentifier() else 'NAME'
+    example = named[0] if named and named[0].isidentifier() else 'NAME'
     with (dest / 'README.md').open('x') as stream:
         stream.write(f"""{guide}
 ## Camera tools in a ROS shell

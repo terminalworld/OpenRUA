@@ -36,7 +36,9 @@ def export_videos(trial_dir: Path, rec: dict, *, secrets=()) -> None:
         return
     rec["video_export"] = {"status": "exporting"}
     record.write_result(trial_dir, rec)
-    _say("[trial] Exporting camera videos. The task has ended and its resources are stopped.")
+    detail = ("External drivers are unchanged." if rec.get("service_owner") == "external"
+              else "OpenRUA released this run's resources.")
+    _say(f"[trial] The task has ended. {detail} Exporting camera videos.")
     try:
         rec["video_export"] = export_camera_videos(trial_dir / "frames", trial_dir / "videos")
     except KeyboardInterrupt:

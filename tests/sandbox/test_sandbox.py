@@ -173,7 +173,7 @@ def test_up_surfaces_docker_stderr_on_bad_network(tmp_path):
     with pytest.raises(Exception) as e:
         hup.up(_cfg(), tmp_path / "ws", image="openrua-sandbox-jazzy",
                network="openrua-definitely-missing-net")
-    assert "docker run failed" in str(e.value) \
+    assert any(reason in str(e.value) for reason in ("docker create failed", "docker start failed")) \
         and "openrua-definitely-missing-net" in str(e.value)
 
 
@@ -189,7 +189,7 @@ def test_up_refuses_a_corpse(tmp_path, docker_daemon):
                network="openrua-internal", name="sandbox-corpse-test")
     # Either guard may catch it (docker refuses at exec, or the liveness
     # check finds an exited container); both are instructive errors.
-    assert "docker run failed" in str(e.value) or "docker logs" in str(e.value)
+    assert "docker start failed" in str(e.value) or "docker logs" in str(e.value)
     subprocess.run(["docker", "rm", "-f", "sandbox-corpse-test"],
                    capture_output=True)
 

@@ -29,7 +29,7 @@ def template_dir(cfg: dict) -> Path | None:
     return (_HERE / name) if name else None
 
 
-def seed(cfg: dict, dest: Path) -> None:
+def seed(cfg: dict, dest: Path, *, scene_defaults: bool = False) -> None:
     """Fresh per-trial workspace: template copy + generated machine.yaml.
     No-op when no template is configured."""
     root = template_dir(cfg)
@@ -42,7 +42,7 @@ def seed(cfg: dict, dest: Path) -> None:
             f"sandbox package ({root.parent})")
     shutil.copytree(root, dest, dirs_exist_ok=True,
                     ignore=shutil.ignore_patterns("__pycache__"))
-    write_machine_manifest(cfg, dest / "machine.yaml")
+    write_machine_manifest(cfg, dest / "machine.yaml", scene_defaults=scene_defaults)
 
 
 def template_hash(cfg: dict) -> str:
@@ -155,6 +155,14 @@ def _has_joints(m: dict) -> bool:
                                       for a in m.get("arms", [])))
 
 
+def scene_cameras(cams: dict) -> list[dict]:
+    """Keep dynamic topic discovery alongside the scene's default views."""
+    entries = camera_entries(cams)
+    if cams.get("list") is None and cams.get("record"):
+        entries.extend(camera_entries(dict(cams, list=cams["record"])))
+    return entries
+
+
 def camera_entries(cams: dict) -> list[dict]:
     """One sensor entry per declared camera, its topics filled in from
     its type (machine.cameras.types, read by the loader). A scene that
@@ -222,7 +230,7 @@ def _notes(m: dict, manifest: dict) -> dict:
     return {k: v for k, v in (m.get("notes") or {}).items() if k in present and v}
 
 
-def write_machine_manifest(cfg: dict, out: Path) -> None:
+def write_machine_manifest(cfg: dict, out: Path, *, scene_defaults: bool = False) -> None:
     """Generate the workspace machine.yaml from the resolved config.
 
     The manifest is a curated index of the ROS graph; typed port entries
@@ -263,7 +271,8 @@ def write_machine_manifest(cfg: dict, out: Path) -> None:
         arm_sensors.append(
             {"kind": "wrench", "port": aports.get("wrench"),
              "type": "geometry_msgs/msg/WrenchStamped", **tag})
-    camera_sensors = camera_entries(m.get("cameras") or {})
+    cameras = m.get("cameras") or {}
+    camera_sensors = scene_cameras(cameras) if scene_defaults else camera_entries(cameras)
     manifest = {
         "schema": "openrua/machine-manifest v1",
         "robot": m.get("robot", {}),

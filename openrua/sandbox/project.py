@@ -39,6 +39,14 @@ For camera work, review the programs in tools/perception/ if present.
 Check the saved topics against the live graph. In a ROS shell outside a
 session, pass --machine .openrua/cameras.yaml to the project camera tools.
 Inside a session, pass --machine /robot/machine.yaml for this connection.
+Run python3 tools/perception/check_cameras.py with that option to check
+all named streams together. Use cam_snap.py for a fresh frame. See --help.
+
+Check the project README and scripts/ for recurring tasks. Keep a working
+check in one runnable program, collect independent readings together and
+report each failure. Document where it runs, what it changes and when to
+stop. For status requests use read-only checks. Confirm who manages a
+running driver before starting another one or restarting it.
 
 Follow this project's instructions and read the code and notes relevant to
 your task. Keep programs and their usage together so the next conversation
@@ -64,10 +72,10 @@ verify the result, and record what a later session needs to continue.
 """
 
 
-def prepare(cfg: dict, root: Path, materials: Path) -> None:
+def prepare(cfg: dict, root: Path, materials: Path, *, instructions_hook=None) -> None:
     """Preserve project contents; seed current robot materials outside them."""
-    initialize(root)
-    seed(cfg, materials)
+    initialize(root, instructions_hook=instructions_hook)
+    seed(cfg, materials, scene_defaults=True)
     for document in materials.rglob('*.md'):
         text = document.read_text().replace('python3 tools/', 'python3 /robot/tools/')
         text = re.sub(r'(?<![\w/.-])machine\.yaml\b', '/robot/machine.yaml', text)
@@ -85,7 +93,7 @@ def prepare(cfg: dict, root: Path, materials: Path) -> None:
         document.write_text(text)
 
 
-def initialize(root: Path) -> None:
+def initialize(root: Path, *, instructions_hook=None) -> None:
     """Add project guidance once, retaining existing files and instructions."""
     root.mkdir(parents=True, exist_ok=True)
     metadata = root / ".openrua"
@@ -102,6 +110,8 @@ def initialize(root: Path) -> None:
             raise SandboxError(f"project marker must not be a symlink: {marker}")
         if not marker.exists():
             instructions = root / "AGENTS.md"
+            if instructions_hook is not None:
+                instructions_hook(root)
             with instructions.open("a") as stream:
                 stream.write(("\n\n" if instructions.stat().st_size else "") + GUIDANCE)
             marker.write_text("OpenRUA robot project\n")

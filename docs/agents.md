@@ -123,6 +123,15 @@ transcript, so agents never read each other's). The
 manifest's fields are available on `self`. An agent's `capabilities` is
 the set of hooks its class overrides; `openrua agents` lists them.
 
+### Project instructions
+
+On first setup, OpenRUA calls the optional `initialize_instructions(root)`
+hook on bundled adapters. It runs even when another agent is selected,
+so the next agent can pick up the same project. Keep the hook local to the
+project. Preserve existing instructions and avoid network or login checks.
+The default does nothing. The Claude Code adapter points new projects at
+the shared [project instructions](projects.md#hand-the-project-to-another-agent).
+
 ### The run's limits
 
 Every launch hook (`launch_argv`, `interactive_argv`, `conversation`)

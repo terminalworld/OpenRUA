@@ -166,6 +166,17 @@ choice alone does not establish real-hardware reliability. See
 
 ## Interactive resource ownership
 
+The project describes how to start a service. Each connection retains
+who manages it. A real backend without `launch` connects to an existing
+graph. The owner of that service handles shutdown. Programs in the project
+use the same native ROS 2 interfaces in either case.
+
+For containers it creates directly, OpenRUA keeps the full ID returned by
+Docker and uses it for startup and cleanup. A name conflict fails creation.
+A new container reusing the same name belongs to its own creator.
+A host launcher manages its own children and can label them for
+[explicit recovery](your-own-robot.md#bringing-it-up).
+
 `runner.live.open_robot(RobotRequest(...))` creates a live robot and sandbox
 through the existing `bring_up` path and returns a `LiveRobot` handle. The
 caller retains this handle and calls `power_off()` when it ends the resource

@@ -8,8 +8,8 @@ from uuid import uuid4
 import pytest
 
 from openrua import agents
+from openrua.runner import project_setup
 from openrua.runner.skills import prepare
-from openrua.sandbox import project
 from tests.conftest import image_present
 from tests.test_skills import write_skill
 
@@ -31,9 +31,8 @@ def test_native_discovery_after_new_process_and_profile(tmp_path, agent_name, re
         if agent_name == 'claude-code':
             (source / 'settings.json').write_text(json.dumps({'hooks': {'InstructionsLoaded': [
                 {'hooks': [{'type': 'command', 'command': 'cat >> /workspace/loaded-instructions.jsonl'}]}]}}))
-        project.prepare({}, root, materials)
-        original = 'User-authored native project instructions.\n'
-        (root / 'CLAUDE.md').write_text(original)
+        project_setup.prepare({}, root, materials)
+        original = '@AGENTS.md\n'
         write_skill(root / '.agents/skills', 'native-probe')
         write_skill(home / 'skills', 'personal-probe')
         for index in (1, 2):
@@ -94,10 +93,14 @@ def test_native_discovery_after_new_process_and_profile(tmp_path, agent_name, re
                     assert result.returncode == 0, result.stderr
                     paths = loaded.read_text()
                     assert '/workspace/CLAUDE.md' in paths
+                    if index == 1:
+                        assert '/workspace/AGENTS.md' in paths
                     assert '/workspace/.claude/rules/openrua-skills.md' in paths
             finally:
                 subprocess.run(['docker', 'rm', '-f', name], capture_output=True, timeout=30)
             if index == 1:
+                original = 'User-authored native project instructions.\n'
+                (root / 'CLAUDE.md').write_text(original)
                 write_skill(root / '.agents/skills', 'later-probe')
         assert (home / 'skills/personal-probe/SKILL.md').is_file()
         assert (root / 'AGENTS.md').read_text().count('## OpenRUA skills') == 1

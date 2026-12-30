@@ -24,7 +24,8 @@ from openrua.robot.sim.down import down
 
 
 class BridgeClient(Handle):
-    def __init__(self, proc: subprocess.Popen, name: str):
+    def __init__(self, proc: subprocess.Popen, name: str, container_id: str):
+        self.container_id = container_id
         self.name = name
         self.proc = proc
         # The watchdog probe thread and the main thread share one pipe;
@@ -116,11 +117,12 @@ class BridgeClient(Handle):
         remove the container."""
         if self._cancelled:
             # A booting bridge cannot answer shutdown until initialization ends.
-            down(self.name)
+            down(self.container_id)
             self.proc.wait(timeout=30)
             return
         try:
             self.rpc({"cmd": "shutdown"}, timeout_s=15.0)
             self.proc.wait(timeout=30)
         except Exception:  # noqa: BLE001
-            down(self.name)
+            down(self.container_id)
+            self.proc.wait(timeout=30)

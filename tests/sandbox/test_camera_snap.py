@@ -54,7 +54,7 @@ def test_nested_camera_output_exists_before_success(camera, tmp_path, monkeypatc
 def test_opencv_write_failure_is_not_reported_as_success(camera, tmp_path, monkeypatch, capsys, depth):
     tool, message = camera
     if depth: message.encoding = '32FC1'
-    monkeypatch.setattr(tool.cv2, 'imwrite', lambda *args: False)
+    monkeypatch.setattr(sys.modules['cv2'], 'imwrite', lambda *args: False)
     monkeypatch.setattr(sys, 'argv', ['cam_snap', '/camera/image', str(tmp_path / 'camera.png')])
     with pytest.raises(OSError, match='could not save image'):
         tool.main()

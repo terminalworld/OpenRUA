@@ -178,8 +178,8 @@ def install(source: Path, destination: Path) -> Path:
 GUIDANCE = """\
 ## OpenRUA skills
 
-Before using or saving a reusable method, read /robot/skills.md and the current
-.openrua/skills.json policy if present. Keep skills as ordinary SKILL.md files
+In OpenRUA, read /robot/skills.md before using or saving a method. Follow
+.openrua/skills.json when present, including outside a session. Keep skills as ordinary SKILL.md files
 with optional scripts and references in .agents/skills/<name>/. Existing native
 skill directories remain usable. Skills describe how to work; current robot
 facts and observations must be checked again for each task.

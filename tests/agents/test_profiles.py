@@ -129,7 +129,7 @@ def test_live_and_trial_consume_the_external_profile_hook(external_profile, tmp_
 
     def bring_up(cfg, workdir, sim, sandbox, suite, task_id, network, proxy, mounts, *a, **kw):
         seen.append(mounts)
-        return workdir / "config.yaml", machine, 0
+        return workdir / "config.yaml", machine, 0, sandbox
 
     monkeypatch.setattr(agents, "get", lambda *a, **kw: agent)
     monkeypatch.setattr(live, "compose", lambda *a, **kw: SimpleNamespace(

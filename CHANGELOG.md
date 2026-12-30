@@ -17,6 +17,16 @@ Unreleased until a release is cut, and the release decides its number.
   add them. The snapshot tool now accepts `--machine`, which changes the
   workspace template hash. Tested with separate session descriptions and
   synthetic ROS 2 streams, including a missing depth stream.
+- Share project instructions between Codex and Claude Code on first setup.
+  Existing Claude instructions are preserved. Use the same camera checks
+  with the current session's named cameras or the project's topic snapshot.
+- See who manages the robot service in session status and trial records.
+  External drivers keep running. Container name conflicts leave the existing
+  container alone. For older sessions without a live owner or recorded IDs,
+  inspect the original resources before cleaning up.
+- Run [isolated trials](examples/isolated-trials/README.md) from a host script
+  or a project skill. Tested in simulation and with synthetic ROS 2 publishers,
+  including interruption and video export. Physical hardware checks are pending.
 
 ## 0.35.1
 

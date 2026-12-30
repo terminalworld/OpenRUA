@@ -45,9 +45,9 @@ export function displayStatus(value) {
 
 export function robotPrompt(operation) {
   const message = {
-    start: 'Start the robot?\n\nOpenRUA will start the simulator or drivers configured in this project. Chat stays open.',
-    restart: 'Restart the robot connection?\n\nOpenRUA will apply your project settings and restart the simulator or drivers it started. Chat stays open. Check the scene before sending more robot instructions.',
-    stop: 'Stop the simulator or drivers OpenRUA started?\n\nChat stays open. Drivers you started yourself keep running. OpenRUA uses the stop procedure configured for its drivers. This is not the robot emergency stop.',
+    start: 'Connect to the robot?\n\nOpenRUA will start the configured simulator or drivers, or check the existing service. Chat stays open.',
+    restart: 'Restart the robot connection?\n\nOpenRUA will apply your project settings and restart the simulator or drivers it started. External drivers keep running while OpenRUA checks the connection. Chat stays open. Check the scene before sending more robot instructions.',
+    stop: 'Stop this connection?\n\nOpenRUA stops the simulator or drivers it started. External drivers keep running and remain accessible over ROS. Chat stays open. This is not an emergency stop.',
     build: 'Prepare the robot software?\n\nOpenRUA will build the software configured in this project. Running drivers keep running.',
   }[operation];
   return message && message + '\nInstructions waiting for your review will not run automatically.';

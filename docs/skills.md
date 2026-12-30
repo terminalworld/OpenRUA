@@ -47,6 +47,14 @@ Native discovery decides which skills the active agent can actually use;
 `/skills` in a shared Codex conversation queries that agent directly. A saved
 method still needs its dependencies and current machine assumptions checked.
 
+## Let a project script organize an experiment
+
+The [isolated trials skill](../examples/isolated-trials/README.md) explains
+when to run a task and how to interpret its result. Its script creates a
+fresh project and calls `openrua exec` once. Run it from the host that
+manages the experiment. The agent inside each trial needs only its own
+project and robot connection.
+
 ## Choose how methods accumulate
 
 You can tell the agent your preference, for example, "From now on, suggest

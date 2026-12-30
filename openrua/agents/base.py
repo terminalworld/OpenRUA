@@ -155,6 +155,7 @@ def read_api_key(path: Path) -> str:
 # The optional hooks, in the order they are documented below. An agent
 # "has" a capability when its hooks class overrides the hook.
 HOOK_NAMES = (
+    "initialize_instructions",
     "inspect_login", "prepare_profile", "prepare_api_profile", "interactive_argv", "conversation", "sandbox_cli_check", "login_hint", "token_hint",
     "quota_probe_argv", "quota_window_open", "matches_quota_anomaly", "model_catalog",
     "read_rate_limits", "quota_since", "read_final", "scan_transcript",
@@ -264,6 +265,9 @@ class Agent:
                          if getattr(type(self), h) is not getattr(Agent, h))
 
     # ---- optional hooks; each docstring states the default ----------
+    def initialize_instructions(self, root: Path) -> None:
+        """Optionally point a new project at its shared AGENTS.md."""
+
     def prepare_api_profile(self, key_file: Path, dest: Path, *,
                             limits: dict | None = None) -> PreparedProfile:
         """Prepare explicitly selected API auth using this CLI's native format.

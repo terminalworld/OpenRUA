@@ -61,7 +61,7 @@ def test_cancelled_sim_startup_removes_its_owned_container_without_waiting_for_r
         process.wait(timeout=2)
 
     monkeypatch.setattr(module, 'down', down)
-    handle = module.BridgeClient(process, 'owned-boot')
+    handle = module.BridgeClient(process, 'owned-boot', 'boot-id')
     timer = threading.Timer(.1, cancelled.set)
     try:
         timer.start()
@@ -74,7 +74,7 @@ def test_cancelled_sim_startup_removes_its_owned_container_without_waiting_for_r
         assert time.monotonic() - started < 2
         assert process.poll() is None
         handle.shutdown()
-        assert stopped == ['owned-boot']
+        assert stopped == ['boot-id']
         assert process.poll() is not None
     finally:
         timer.cancel()
@@ -122,7 +122,7 @@ def test_real_launch_runs_in_the_driver_image_when_one_is_named():
     assert launch_argv("r", "ros2 launch x y.py", None) == ["bash", "-lc", "ros2 launch x y.py"]
     argv = launch_argv("r", "ros2 launch x y.py", "vendor/driver:foxy", ros_domain=37)
     assert argv[argv.index("--env") + 1] == "ROS_DOMAIN_ID=37"
-    assert argv[:2] == ["docker", "run"] and "--network" in argv and "host" in argv
+    assert argv[:2] == ["docker", "create"] and "--network" in argv and "host" in argv
     assert "r-driver" in argv and argv[-3:] == ["bash", "-lc", "ros2 launch x y.py"]
 
 

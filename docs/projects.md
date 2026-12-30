@@ -29,6 +29,23 @@ and existing files. It adds project guidance to `AGENTS.md` once, retaining
 any existing instructions. Project settings and run records live under
 `.openrua/`. You can start here without running `init` first.
 
+## Hand the project to another agent
+
+Open the same directory in Codex or Claude Code. Ask it to find the last
+working camera check, run it against the current setup and explain any
+missing streams. Keep the program, its prerequisites and one example command
+together. A new conversation can then reproduce the check from files alone.
+
+On first setup, OpenRUA adds a small `CLAUDE.md` that imports `AGENTS.md`
+unless the project already has `CLAUDE.md` or `.claude/CLAUDE.md`. If you
+maintain your own instructions, link the shared guidance where it fits.
+The same files work with your own ROS 2 environment. For a prepared sandbox
+use `openrua` or [the agent's own terminal](../examples/first-task.md).
+
+Record what each program changes. Reading a camera, restarting a driver
+and calibrating a gripper require different conditions. Keep the verified
+procedure near the program and dated observations in the run record.
+
 ## Prepare files without opening a session
 
 Use `openrua init` in the project or `openrua init DIR` to prepare a different
@@ -116,6 +133,7 @@ In an OpenRUA session, use the current connection's description. For example,
 in a Panda simulation, save a frame from the scene's main camera.
 
 ```sh
+python3 tools/perception/check_cameras.py --machine /robot/machine.yaml --timeout 10
 python3 tools/perception/cam_snap.py agentview observations/scene.png --machine /robot/machine.yaml
 ```
 
@@ -209,6 +227,7 @@ your files. For a new project, one possible layout is:
 ```text
 cup-sorting/
   AGENTS.md                project instructions, including OpenRUA guidance
+  CLAUDE.md                imports AGENTS.md in new projects
   scripts/                 maintained project programs
   tools/perception/        editable camera programs when cameras are configured
   notes/                   findings, progress and program entry points

@@ -68,7 +68,7 @@ def test_real_robot_opens_without_a_benchmark_or_reset(monkeypatch, tmp_path, pr
         assert cfg["machine"]["backend"]["kind"] == "real"
         assert "task" not in cfg
         assert (suite, task_id) == (None, None)
-        return dest / "config.yaml", machine, 7
+        return dest / "config.yaml", machine, 7, sandbox
 
     monkeypatch.setattr(live, "bring_up", bring_up)
     monkeypatch.setattr(live, "ensure_internal_network", lambda: "internal")

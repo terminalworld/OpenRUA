@@ -176,6 +176,10 @@ def build_checks(
     # (all carry __main__ guards, so an import checks dependencies and
     # syntax without side effects).
     if m.get("workspace_template"):
+        # cam_snap defers its ROS and image imports until after --help.
+        if entries or (entries is None and types):
+            checks.append(("camera_dependencies",
+                           "timeout 60 python3 -c 'import cv2, cv_bridge, sensor_msgs.msg, rclpy.qos, yaml'"))
         code = ('import glob, importlib.util as u; '
                 f'fs = glob.glob({(materials_root + "/tools/*/*.py")!r}); '
                 "assert fs, 'no tools in robot materials'; "

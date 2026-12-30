@@ -75,14 +75,14 @@ def run(args) -> int:
     reach = sandbox_reachability(backend, "host", "probe", "none")
     name = f"openrua-probe-{uuid.uuid4().hex[:6]}"
     with tempfile.TemporaryDirectory(prefix="openrua-probe-") as tmp:
-        sandbox_up({"machine": {"workspace_template": None}}, Path(tmp) / "ws",
-                   image=args.image or sandbox_image(args.distro), ros_domain=args.ros_domain,
-                   name=name, seed_workspace=False, **reach)
+        cid = sandbox_up({"machine": {"workspace_template": None}}, Path(tmp) / "ws",
+                         image=args.image or sandbox_image(args.distro), ros_domain=args.ros_domain,
+                         name=name, seed_workspace=False, **reach)
         try:
-            print(draft_profile(read_graph(_exec_in(name)), discovery,
+            print(draft_profile(read_graph(_exec_in(cid)), discovery,
                                 ros_distro=args.distro), end="")
         finally:
-            sandbox_down(name)
+            sandbox_down(cid)
     return 0
 
 

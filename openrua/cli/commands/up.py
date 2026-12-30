@@ -1,8 +1,8 @@
 """``openrua up <robot> --sim <simulator> [--bench <benchmark>]``: a live
 robot with a sandbox terminal on it.
 
-Stays in the foreground: the robot holds its control line to this
-process and powers itself off when the process ends. Open a second
+Stays in the foreground and releases its sandbox and any simulator or drivers
+it started when the process ends. External drivers keep running. Open a second
 terminal for ``openrua agent``, the coding agent's own terminal on it.
 """
 
@@ -44,10 +44,10 @@ class Session(LiveRobot):
     def banner(self) -> str:
         return f"""
 {self.header("up")}
-[up] sandbox   {self.sandbox}, on the robot's ROS 2 graph
+[up] sandbox   {self.sandbox[:12]}, on the robot's ROS 2 graph
 
      openrua agent --name {self.name}            # your coding agent, on the robot
-     docker exec -it -u robot -w /workspace {self.sandbox} bash   # or you
+     docker exec -it -u robot -w /workspace {self.sandbox[:12]} bash   # or you
 
      Ctrl-C releases this session's resources and keeps the workspace."""
 

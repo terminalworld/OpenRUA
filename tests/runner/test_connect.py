@@ -87,7 +87,7 @@ def test_probe_uses_project_connection_even_before_robot_facts_are_complete(
         'machine': {'backend': backend, 'robot': {'model': 'TODO'},
                     'cameras': {'list': [{'name': 'camera', 'type': 'not-written-yet.yaml'}]}}}))
     started, stopped = [], []
-    monkeypatch.setattr(probe, 'sandbox_up', lambda *a, **kw: started.append(kw))
+    monkeypatch.setattr(probe, 'sandbox_up', lambda *a, **kw: started.append(kw) or "probe-id")
     monkeypatch.setattr(probe, 'sandbox_down', stopped.append)
 
     def graph(run):
@@ -118,7 +118,7 @@ def test_probe_uses_project_connection_even_before_robot_facts_are_complete(
     assert draft['backend']['ros_distro'] == 'humble'
     assert started[0]['image'] == (custom_image or sandbox_image('humble', backend['sandbox_install']))
     assert 'review' in summary.lower()
-    assert stopped == [started[0]['name']]
+    assert stopped == ["probe-id"]
 
 
 @pytest.mark.parametrize('invalid', [
@@ -330,12 +330,14 @@ def test_connect_keeps_the_project_workspace_from_the_first_turn(tmp_path, monke
     monkeypatch.setattr(connect.agents, 'resolve_profile', lambda *a, **kw: tmp_path / 'credentials')
     monkeypatch.setattr(connect, 'check_agent_cli', lambda *a: None)
     launched = []
-    monkeypatch.setattr(connect, 'sandbox_up', lambda cfg, directory, **kw: launched.append((directory, kw)))
+    monkeypatch.setattr(connect, 'sandbox_up', lambda cfg, directory, **kw: launched.append((directory, kw)) or 'a' * 64)
     monkeypatch.setattr(connect, 'sandbox_down', lambda *a: None)
     resource = connect.open_connect(request)
     try:
         facts = live_state.load(request.name, home)
         assert launched[0][0] == root
+        assert facts['sandbox'] == 'a' * 64
+        assert (root / 'CLAUDE.md').read_text() == '@AGENTS.md\n'
         assert facts['workspace'] == facts['project'] == str(root)
         assert facts['robot'] == str(root / 'robot/robot.yaml')
         assert '/workspace/robot/CONNECT.md' in connect.opening_message(root / 'robot', 'fixture', root)
