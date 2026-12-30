@@ -2,10 +2,25 @@
 
 Start with a simulated Panda. Save a color image and measure depth near
 the middle of the table view. Then open the same folder in a new session
-and use the program again for the wrist camera. You can follow the whole
-example without an agent login.
+and use the program again for the wrist camera. The camera checks and
+depth measurements need no agent login.
 
-## Make the first observation
+## Add a depth measurement to your project
+
+**Already tried [both cameras](../first-view.md)?** Open your
+`panda/` folder. Save [observe_table.py](observe_table.py) as
+`scripts/observe_table.py`, creating `scripts/` if needed. Leave any existing
+programs in place. From `panda/`, run the two commands below, then
+[check the measurement](#check-the-measurement).
+
+```sh
+python3 sim.py up
+python3 sim.py run python3 scripts/observe_table.py --camera agentview
+```
+
+**Starting from a checkout?** Open `examples/panda-observation/` in a
+copy of the [OpenRUA repository](../../README.md). These commands create
+a new `panda/` directory.
 
 On Linux with Python 3, Docker Compose v2 and OpenRUA 0.36.0 or later,
 run these commands from this example directory. The first build downloads
@@ -21,12 +36,16 @@ python3 sim.py up
 python3 sim.py run python3 scripts/observe_table.py --camera agentview
 ```
 
-Open the new directory in `observations/`. Compare `color.png` and
+## Check the measurement
+
+Open the new timestamped directory in `observations/`. Compare `color.png` and
 `depth.png`. The program records the pixel and its depth in metres in
 `measurement.txt`. It reads the original floating point values from
 `depth.npy`, using the closest valid pixel within five pixels of the
 image center. The color and depth frames are captured separately.
-The depth describes the visible surface at that pixel.
+The depth describes the visible surface at that pixel. If the cube is off
+center, the pixel may fall on the table. Check the coordinates before
+calling the value the depth of the cube.
 
 ## Hand over the folder
 
@@ -58,7 +77,8 @@ the project and run the check with `openrua exec`. The [example plugin](plugin/a
 runs a fixed program without a model or login. The words `wrist view`
 select the wrist camera. Every other prompt selects the table camera.
 
-Start in this example directory and use a fresh project. Read the plugin
+Start in `examples/panda-observation/` in a repository checkout and use
+a fresh project. Read the plugin
 before trusting it. OpenRUA loads the adapter on the host and runs the
 camera program in the sandbox.
 

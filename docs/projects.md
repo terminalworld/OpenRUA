@@ -31,6 +31,9 @@ any existing instructions. Project settings and run records live under
 
 ## Hand the project to another agent
 
+Try it in simulation with [two camera views](../examples/first-view.md)
+and [a depth measurement](../examples/panda-observation/README.md).
+
 Open the same directory in Codex or Claude Code. Ask it to find the last
 working camera check, run it against the current setup and explain any
 missing streams. Keep the program, its prerequisites and one example command

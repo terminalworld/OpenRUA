@@ -117,6 +117,8 @@ See [connect a real robot](docs/connect.md) for the walkthrough.
 | [The agent's own terminal](examples/first-task.md#1a-the-agents-own-terminal) | `openrua agent` |
 | [One recorded task](docs/projects.md#run-a-task-without-the-interactive-interface) | `openrua exec "<task>"` |
 
+[Explore examples](examples/README.md) · [Try two cameras without an agent login](examples/first-view.md) · [Hand a project to another agent](examples/panda-observation/README.md)
+
 ## <img src="docs/media/fluent/light-bulb.svg" width="30" height="24" alt="">Why OpenRUA
 
 - <img src="docs/media/fluent/laptop.svg" width="20" height="20" alt=""> **Your coding agent, ready for robot work.** Use Claude Code or Codex with

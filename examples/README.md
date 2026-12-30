@@ -1,15 +1,52 @@
-# Examples
+# What would you like to do with your robot?
 
-Choose the interaction you want:
+**[See the same cube through two cameras](first-view.md)**
 
-| Tutorial | What you will do |
-|---|---|
-| [Pass a camera check to the next agent](panda-observation/README.md) | Measure depth in a Panda simulation and reuse the program for the wrist camera in a fresh terminal |
-| [Your first shared robot session](shared-session.md) | Start one simulated robot, chat through the terminal or browser, inspect saved images, and reconnect without losing the running session |
-| [First task in simulation](first-task.md) | Give the agent one task with `openrua exec`, which records the run, or use its original terminal with `openrua agent` |
-| [Isolated trials](isolated-trials/README.md) | Run a project script directly or as a skill and inspect the task result and cleanup for each trial |
-| [Your real robot](real-robot.md) | Connect a ROS 2 robot with `openrua connect` ([guide](../docs/connect.md)), which goes on into a conversation on it and makes it your default robot, or describe it in a profile yourself; then talk to the agent on it or record a run with `openrua exec`; hardware validation is separate from the simulation walkthroughs |
+Find the red cube in both pictures. In the wrist view, the gripper is
+right in front of you. Capture both images yourself, then open the project
+in your favorite coding agent. You can take the pictures without a robot,
+a model login or a copy of this repository.
 
-Start with [Install](../docs/install.md) for Docker, your agent's login, and
-image preparation. For scored trials and experiment artifacts, use
-[Running experiments](../docs/running-experiments.md).
+| Table camera | Wrist camera |
+|:---:|:---:|
+| [![A red cube on the table in front of the Panda](../docs/media/panda-table.png)](first-view.md) | [![The same cube between the fingertips in the wrist camera's field of view](../docs/media/panda-wrist.png)](first-view.md) |
+
+## Start with a robot
+
+* [Talk to a robot in simulation](shared-session.md). Ask what it sees, inspect
+  saved images in the browser and reconnect to the same conversation.
+* [Connect your own robot](../docs/connect.md). Work with your agent to identify
+  hardware, prepare drivers and save startup checks. If your ROS 2 drivers
+  are already running, [start from the live graph](real-robot.md).
+  Verify the setup on your hardware before requesting motion.
+
+## Work with your coding agent
+
+* [Stay in your editor](first-view.md). Open the
+  simulation folder in your current agent and ask it to capture a new view.
+* [Open your agent's own terminal](first-task.md#1a-the-agents-own-terminal).
+  Use `openrua agent` to start a terminal in a prepared sandbox. Keep the
+  scene running if you want to come back to it.
+
+## Grow your project
+
+* [Give the next agent a camera check](panda-observation/README.md).
+  Measure depth near the center of one image. Reuse the same program on
+  the wrist camera in a fresh conversation.
+* [Keep a method as a skill](../docs/skills.md). Save the steps and the
+  evidence that tell a future agent when to use your program.
+* [Share camera tools with a teammate](../docs/projects.md#take-camera-tools-to-another-computer).
+  Give them a folder they can run in their own ROS 2 environment.
+
+## Run experiments
+
+* [Record one task](first-task.md#1-one-command). Ask an agent to open a
+  drawer in simulation with `openrua exec`. Inspect the commands and the
+  benchmark's verdict.
+* [Run independent trials](isolated-trials/README.md). Use a script or a
+  skill to give each task a fresh directory. Check the result and which
+  resources stopped after each run.
+* [Make a video](../docs/running-experiments.md#making-a-demo-video).
+  Replay the terminal alongside the camera recording.
+
+[Installation](../docs/install.md) · [All guides and references](../docs/README.md)
