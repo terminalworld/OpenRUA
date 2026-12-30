@@ -9,10 +9,11 @@ from openrua.cli import main
 
 
 @pytest.mark.parametrize('argv', [['--cli'], ['chat'], ['chat', '--tui']])
-def test_removed_plain_chat_entry_points_are_rejected(argv):
+def test_removed_plain_chat_entry_points_are_rejected(argv, capsys):
     with pytest.raises(SystemExit) as exc:
         main(argv)
     assert exc.value.code == 2
+    assert "Use openrua for terminal chat" in capsys.readouterr().err
 
 
 def test_missing_tui_dependency_has_an_actionable_repair_error():

@@ -64,3 +64,7 @@ class ConfigError(OpenRUAError, ValueError):
     """A config file that does not fit the schema; the message names the
     file and every offending key path."""
     code = "config"
+
+
+class PersonalConfigError(ConfigError):
+    """A personal file that needs attention outside the project."""

@@ -55,7 +55,11 @@ def main(argv: list[str] | None = None) -> int:
     # The one place the environment is read: OPENRUA_HOME seeds --home's
     # default; from here on the user directory travels as a parameter.
     ap = build_parser(default_home=os.environ.get("OPENRUA_HOME") or None)
-    args = ap.parse_args(sys.argv[1:] if argv is None else argv)
+    words = sys.argv[1:] if argv is None else argv
+    if words and words[0] in ('--cli', 'chat'):
+        ap.error(f'{words[0]} was removed. Use openrua for terminal chat or openrua --name NAME '
+                 'to reconnect. For scripts, use openrua session send.')
+    args = ap.parse_args(words)
     if not args.verb and not (sys.stdin.isatty() and sys.stdout.isatty()) and not (args.gui or args.setup or args.resume is not None):
         ap.print_help()
         return 0

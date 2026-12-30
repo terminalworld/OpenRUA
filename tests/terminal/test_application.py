@@ -328,7 +328,7 @@ def test_real_startup_reports_invalid_preferences_then_opens_after_explicit_repa
                     assert time.monotonic() < deadline, output.decode(errors='replace')
                 time.sleep(.2)
                 while select.select([master], [], [], 0)[0]: output.extend(os.read(master, 65536))
-                frame.clear(); os.write(master, key)
+                frame.clear(); os.write(master, key() if callable(key) else key)
             deadline = time.monotonic() + 10
             while child.poll() is None and time.monotonic() < deadline:
                 if select.select([master], [], [], .05)[0]:
@@ -340,20 +340,26 @@ def test_real_startup_reports_invalid_preferences_then_opens_after_explicit_repa
                 except OSError: break
             assert output.count(b'\x1b[?1049h') == output.count(b'\x1b[?1049l') == 1
             assert not (home / 'sandboxes').exists()
-            assert not (project / '.openrua/settings.json').exists()
             return code, bytes(output)
         finally:
             if child.poll() is None: child.kill()
             child.wait(); os.close(master)
 
-    code, output = run([('Trust this project directory?', b'\r')])
+    code, output = run([('Trust this project directory?', b'\r'), ('Check again', b'\x1b')])
     assert code == 78
     assert b'config schema --user' in output
     assert b'session may still be running' not in output
     assert config.read_bytes() == original
 
     # The schema stays strict. Repair is explicit and retains personal facts.
-    config.write_text(yaml.safe_dump(preferences))
+    def repair():
+        config.write_text(yaml.safe_dump(preferences))
+        return b'\r'
+
+    code, output = run([('Check again', repair), ('Personal settings check passed', b'\r')])
+    assert code == 0
+    assert b'Get a prompt' not in output
+    assert b'Choose your environment' not in output
     cleaned = config.read_bytes()
     code, output = run([
         ('Choose your environment', b'2'), ('Choose a simulation', b'1'),
@@ -363,6 +369,27 @@ def test_real_startup_reports_invalid_preferences_then_opens_after_explicit_repa
     ])
     assert code == 0
     assert config.read_bytes() == cleaned
+    saved = project / '.openrua/settings.json'
+    assert not saved.exists()
+    saved.parent.mkdir(exist_ok=True)
+    saved.write_text('{"robot":')
+    code, output = run([('Get a prompt', b'\x1b[B\r')])
+    assert code == 78 and b'config check' in output and b'Ask before editing' in output
+    assert saved.read_text() == '{"robot":'
+
+    def fix_json():
+        saved.write_text('{"robot":"./missing.yaml"}')
+        return b'\r'
+
+    def fix_robot():
+        saved.write_text('{"robot":"panda","sim":"robosuite"}')
+        return b'\r'
+
+    code, output = run([('Check again', fix_json), ('robot file not found', fix_robot),
+                        ('Configuration check passed', b'\r')])
+    assert code == 0
+    assert b'No robot was started' in output
+    assert saved.read_text() == '{"robot":"panda","sim":"robosuite"}'
 
 
 @pytest.mark.parametrize('columns,rows', [(100, 30), (40, 18)])

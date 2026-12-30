@@ -1,16 +1,16 @@
-"""View or save project settings, or personal preferences with --user."""
+"""View, check or save project settings, or personal preferences with --user."""
 
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
 import json
 from pathlib import Path
-
 
 from openrua import agents, config
 from openrua.config import paths, projects, settings
 from openrua.cli import workspace
-from openrua.errors import OpenRUAError, UsageError
+from openrua.errors import ConfigError, OpenRUAError, UsageError
 from openrua.runner import project_setup
 
 # flag -> key path in the defaults file; an agent's facts go under
@@ -19,7 +19,61 @@ NAMES = {"robot": "robot", "sim": "simulator", "bench": "benchmark", "agent": "a
 FACTS = {"model": "model", "credentials_dir": "credentials_dir", "version": "version"}
 
 
+def check_personal(home: Path) -> str:
+    path = paths.config_path(home)
+    config.load_user_config(path)
+    if not path.is_file():
+        return f'No personal settings file at {path}. Package defaults apply.'
+    return f'Personal settings check passed: {path}'
+
+
+def check_project(root: Path, home: Path, overrides: dict) -> str:
+    """Read a trusted project's declarations without running its code."""
+    chosen = projects.options(root, overrides, relative_to=Path.cwd())
+    if not (chosen['robot'] or chosen['bench']):
+        config.load_user_config(paths.config_path(home))
+        raise UsageError(f'No robot or benchmark selected in {root}.',
+                         hint='Choose an environment with openrua init or check a file with openrua config check --robot ./robot.yaml.')
+    result = config.compose(chosen['robot'], chosen['sim'], chosen['bench'], home,
+                            agent=chosen['agent'], model=chosen['model'])
+    for suite in result.cfg.get('suite_overrides', {}):
+        try:
+            config.apply_suite_overrides(deepcopy(result.cfg), suite)
+        except ConfigError as exc:
+            raise ConfigError(f'{result.source}: {exc}', hint=exc.hint) from exc
+    selected = result.cfg['agent']
+    manifest = agents.manifest(selected['name'], version=selected.get('version'))
+    return f'Configuration check passed for {root} (agent manifest: {manifest.name}).'
+
+
+def check(args) -> int:
+    overrides = {key: getattr(args, key) for key in projects.FIELDS}
+    if (any(getattr(args, k) is not None for k in ('credentials_dir', 'version', 'auth', 'api_key_file'))
+            or (args.user and any(value is not None for value in overrides.values()))):
+        raise UsageError('Check saved personal settings with config check --user. '
+                         'Use project options with config check, without --user.')
+    try:
+        if args.user:
+            print(check_personal(args.home))
+            return 0
+        root = projects.resolve(args.workspace or Path.cwd())
+        if not root.is_dir():
+            raise UsageError(f'Project directory not found: {root}')
+        if not args.trust_workspace and not projects.trusted(root, args.home):
+            raise UsageError(f'OpenRUA has not been given permission to read this project: {root}',
+                             hint='If you trust the project, add --trust-workspace for this check only.')
+        print(check_project(root, args.home, overrides))
+        print('Only configuration files were checked. No drivers or agents were started.')
+        return 0
+    except OpenRUAError:
+        raise
+    except (OSError, ValueError) as exc:
+        raise ConfigError(f'Cannot check the configuration: {exc}') from exc
+
+
 def run(args) -> int:
+    if args.what == 'check':
+        return check(args)
     if not args.user and args.what != 'schema':
         try:
             return project_config(args)
@@ -103,16 +157,17 @@ def project_config(args) -> int:
 
 
 def add_parser(sub) -> None:
-    p = sub.add_parser('config', help='view or save project settings; --user for personal preferences',
-                       description='Save this project in .openrua/settings.json. Bundled environment choices '
+    p = sub.add_parser('config', help='view, check or save project settings; --user for personal preferences',
+                       description='Use config check to validate files without starting an agent or robot. '
+                       'Save this project in .openrua/settings.json. Bundled environment choices '
                        'create maintained configuration files in .openrua/configs/. --user selects personal agent '
                        'preferences and authentication in ~/.openrua/config.yaml.')
-    p.add_argument("what", choices=("show", "set", "schema"), help="what to do")
+    p.add_argument("what", choices=("show", "check", "set", "schema"), help="what to do")
     p.add_argument('--user', action='store_true', help='read or change personal agent preferences')
     p.add_argument('-C', '--cd', '--workspace', dest='workspace', default=argparse.SUPPRESS,
                    help='project directory (default: the current directory)')
     p.add_argument('--trust-workspace', action='store_true', default=argparse.SUPPRESS,
-                   help='explicitly trust this project before saving')
+                   help='trust this project for one check or remember trust when saving')
     p.add_argument("--robot", default=None, help="robot a command uses when it names none")
     p.add_argument("--sim", default=None, help="simulator, likewise")
     p.add_argument("--bench", default=None, help="benchmark whose world a session loads by "

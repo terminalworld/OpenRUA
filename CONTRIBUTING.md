@@ -163,6 +163,11 @@ A documentation fix can skip steps that do not apply.
   Explain what changes, who needs to act and what was tested. Update the
   relevant guides and examples together. Regenerate the CLI and config
   references when their sources change.
+* **Upgrades** should keep working projects usable. Test an existing
+  project or invocation. If users must change a file or command, count it
+  as a breaking change even when the fix is easy. Identify the old input at
+  the point where it is read, explain the change and provide a way to check
+  the fix without starting a robot. Keep the original files intact.
 * **Important features** get a short announcement in [project news](docs/news.md)
   with a link to a working example and the release when it ships.
 * **README News** highlights a few milestones that give a new visitor a

@@ -78,8 +78,11 @@ def test_bad_personal_config_keeps_config_exit_code_and_repair_hint(tmp_path, co
     assert path.read_text() == contents
 
 
-@pytest.mark.parametrize('contents', ['{', '{"unknown": "value"}'])
-def test_bad_project_config_is_a_config_error_before_resources_start(tmp_path, contents, capsys, monkeypatch):
+@pytest.mark.parametrize('contents, detail', [
+    ('{', 'line 1, column 2'), ('{"unknown": "value"}', 'unknown project settings: unknown'),
+    ('{"robot": 123}', 'robot must be text'),
+])
+def test_bad_project_config_is_a_config_error_before_resources_start(tmp_path, contents, detail, capsys, monkeypatch):
     path = projects.settings_path(tmp_path / 'project')
     path.parent.mkdir()
     path.write_text(contents)
@@ -87,6 +90,7 @@ def test_bad_project_config_is_a_config_error_before_resources_start(tmp_path, c
     assert main(['--home', str(tmp_path), '--gui']) == 78
     error = capsys.readouterr().err
     assert str(path) in error
+    assert detail in error and "config check" in error
     assert 'session may still be running' not in error
     assert path.read_text() == contents
 

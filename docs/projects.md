@@ -121,6 +121,45 @@ Copying the project preserves maintained inputs. A new machine still needs
 the declared software dependencies, authentication and its own workspace
 trust. Session history remains local to OpenRUA's user directory.
 
+## Check a project after upgrading
+
+From the project directory, run this on the computer where you installed
+the new version of OpenRUA.
+
+```sh
+openrua config check
+```
+
+The check reads the saved environment, personal preferences, benchmark
+overrides and agent manifest. It leaves your files alone, including the
+version in `.openrua/requirements.txt`. A difference in version numbers
+alone does not require edits. If you trust a new copy of the project,
+`openrua config check --trust-workspace` grants access for this check only.
+
+To check a particular robot file before saving a choice, run
+`openrua config check --robot ./robot.yaml`. To check just your personal
+preferences, run `openrua config check --user`.
+
+If the terminal finds a problem when you open a saved project, edit the
+file in another window and select **Check again**. A successful recheck
+stops there. You decide when to start a session. For project errors,
+**Get a prompt for my coding agent** exits and prints a request you can
+paste into your own agent in that directory. Review its proposed changes
+and the resulting diff. OpenRUA does not send the request or edit the files.
+
+| What you see | How to continue |
+| --- | --- |
+| `robot`, `simulator` or `benchmark` in personal settings | Note the choices, remove just those keys and keep your agent preferences. Check with `openrua config check --user`. To set up a project that needs those choices, use `openrua init` in its directory. |
+| `--replace` in `sandbox.run_args` | Remove the flag. Use a free container name so an existing container keeps running. |
+| Two arms share a label | Identify each arm by its joints before assigning distinct labels in the robot configuration. |
+| A missing configuration file | Restore the file and its dependencies from the project or correct the path in `.openrua/settings.json`. |
+
+Run the same check again after editing. It verifies declarations only.
+It does not run plugin code, test credentials, start containers or contact
+the robot. Verify drivers, calibration and motion separately before a hardware
+run. If you need to reproduce an older run, install the project's recorded
+version in a separate environment and keep the original project files.
+
 ## Use the same camera programs inside and outside OpenRUA
 
 When you save an environment with cameras, OpenRUA offers two programs in
