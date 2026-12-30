@@ -43,6 +43,10 @@ uses execution feedback to continue the task.
 
 ## <img src="docs/media/fluent/sparkles.svg" width="30" height="24" alt="">News
 
+- **2026-12-30:** **Your coding project is your robot workspace.** Set up a real
+  or simulated robot, write programs and run experiments from the same project.
+  Reuse the same programs in Claude Code and Codex.
+  ([Try it](docs/projects.md) · [v0.36.0](https://github.com/terminalworld/OpenRUA/releases/tag/v0.36.0))
 - **2026-12-17:** 🎉 **Our paper, *OpenRUA: Robot-Use Agents Are Zero-Shot Visuomotor Policies*, has been accepted to ICLR 2027!**
   ([arXiv:2610.02459](https://arxiv.org/abs/2610.02459),
   [real-robot trials](https://anon-openrua.github.io/))

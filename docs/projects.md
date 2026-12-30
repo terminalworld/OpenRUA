@@ -49,8 +49,7 @@ procedure near the program and dated observations in the run record.
 ## Prepare files without opening a session
 
 Use `openrua init` in the project or `openrua init DIR` to prepare a different
-directory. This in-place workflow is available on the main branch after
-0.35.1. It needs no agent login, image build or running robot.
+directory. Version 0.36.0 adds in-place setup. It needs no agent login, image build or running robot.
 
 In a terminal, choose an existing robot configuration in the project, a
 simulation or **Empty project**. Review your choice before saving. With no
