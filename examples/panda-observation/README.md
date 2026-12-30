@@ -50,3 +50,46 @@ cameras see different surfaces. Compare each measurement with its own
 view. Run `python3 sim.py down` even if a check failed. Your program and
 observations remain in the folder. Starting the simulator again creates
 a fresh scene.
+
+## Run the same program through OpenRUA
+
+On the current main branch, you can also keep a small agent plugin in
+the project and run the check with `openrua exec`. The [example plugin](plugin/adapter.py)
+runs a fixed program without a model or login. The words `wrist view`
+select the wrist camera. Every other prompt selects the table camera.
+
+Start in this example directory and use a fresh project. Read the plugin
+before trusting it. OpenRUA loads the adapter on the host and runs the
+camera program in the sandbox.
+
+```sh
+openrua init managed --trust-workspace --robot panda --sim robosuite
+mkdir -p managed/scripts
+cp observe_table.py managed/scripts/
+cp -R plugin managed/
+cd managed
+openrua config set --trust-workspace --agent ./plugin/observe.yaml
+openrua config check --trust-workspace
+```
+
+Build the simulator from the project's configuration. On a new installation
+you also need the Humble sandbox and proxy. The plugin uses Python already
+in the sandbox, so you can keep an existing Humble image.
+
+```sh
+openrua build --sim ./.openrua/configs/simulators/robosuite.yaml
+docker image inspect openrua-sandbox-humble >/dev/null 2>&1 || openrua build sandbox --distro humble
+docker image inspect openrua-proxy >/dev/null 2>&1 || openrua build proxy
+```
+
+```sh
+openrua exec --trust-workspace "Capture the table view." --no-record
+openrua exec --trust-workspace "Capture the wrist view." --no-record
+```
+
+Each command starts a fresh scene and releases it when the program ends.
+Look for two new folders under `observations/`. Each should hold a color
+image, a depth preview, the raw array and a measurement. The scene reports
+`success=False` because its goal is to lift the cube. This example only
+takes pictures. If the program fails, `exec` returns a nonzero exit status
+and tells you where to find the logs.

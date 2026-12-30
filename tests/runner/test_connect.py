@@ -325,7 +325,8 @@ def test_connect_keeps_the_project_workspace_from_the_first_turn(tmp_path, monke
     monkeypatch.setattr(connect.shutil, 'which', lambda binary: '/usr/bin/docker')
     adapter = SimpleNamespace(name='fixture', title='Fixture', default_options={}, default_permissions='ask', permission_modes=('ask',),
                               prepare_profile=lambda *a, **kw: SimpleNamespace(mounts=()))
-    monkeypatch.setattr(connect, '_agent', lambda r: (adapter, {}, 'fixture-model',
+    selected = {'name': str(root / 'local.yaml'), 'version': '1.2.3'}
+    monkeypatch.setattr(connect, '_agent', lambda r: (adapter, selected, 'fixture-model',
                                                      SimpleNamespace(sandbox=SimpleNamespace(run_args=[]))))
     monkeypatch.setattr(connect.agents, 'resolve_profile', lambda *a, **kw: tmp_path / 'credentials')
     monkeypatch.setattr(connect, 'check_agent_cli', lambda *a: None)
@@ -337,6 +338,9 @@ def test_connect_keeps_the_project_workspace_from_the_first_turn(tmp_path, monke
         facts = live_state.load(request.name, home)
         assert launched[0][0] == root
         assert facts['sandbox'] == 'a' * 64
+        assert facts['agent'] == 'fixture'
+        assert facts['agent_spec'] == str(root / 'local.yaml')
+        assert facts['agent_version'] == '1.2.3'
         assert (root / 'CLAUDE.md').read_text() == '@AGENTS.md\n'
         assert facts['workspace'] == facts['project'] == str(root)
         assert facts['robot'] == str(root / 'robot/robot.yaml')

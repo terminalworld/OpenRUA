@@ -155,7 +155,9 @@ def test_twoarm_view_mints_per_arm_checks():
     normalize_arms(cfg)
     commands = build_checks(cfg, _A())
     grouped = [names for names, _ in commands if isinstance(names, tuple)]
-    assert len(grouped) == 1
+    assert len(grouped) == 2
+    assert "joint_states_flow" in grouped[0]
+    assert grouped[1] == ("camera_frame_flow", "camera_depth_intrinsics_flow")
     names = _names(cfg)
     for side in ("left", "right"):
         assert f"trajectory_action_{side}" in names

@@ -46,7 +46,7 @@ def apparatus(monkeypatch, tmp_path):
 @pytest.mark.parametrize('backend', ['sim', 'real'])
 @pytest.mark.parametrize('external_records', [False, True])
 def test_two_exec_tasks_share_project_and_keep_separate_records(
-        tmp_path, monkeypatch, proxy_address, backend, external_records):
+        tmp_path, monkeypatch, proxy_address, backend, external_records, capsys):
     handle, token, calls, checks, contexts, prompts = apparatus(monkeypatch, tmp_path)
     root, home = tmp_path / 'project', tmp_path / 'home'
     root.mkdir(mode=0o750)
@@ -85,6 +85,7 @@ def test_two_exec_tasks_share_project_and_keep_separate_records(
         assert execute.run(args) == 0
     assert (root / 'count.txt').read_text() == '2'
     assert len(contexts) == 2 and contexts[0]['profile_dir'] != contexts[1]['profile_dir']
+    assert ('Your custom task is unscored.' in capsys.readouterr().out) == (backend == 'sim')
     assert [ctx['task_language'] for ctx in contexts] == ['inspect', 'continue']
     assert calls[0][0] != calls[1][0]
     for dest, mounts, kw in calls:
@@ -185,3 +186,22 @@ def test_cleanup_failure_returns_nonzero_without_erasing_task_success(tmp_path, 
     assert rec['cleanup']['status'] == 'failed' and rec['anomaly'] is None
     output = capsys.readouterr().out
     assert 'driver did not stop' in output and 'before starting another trial' in output
+
+
+@pytest.mark.parametrize('code,reason', [(2, 'exited with status 2'), (0, 'produced no output')])
+def test_exec_reports_launcher_failure(tmp_path, monkeypatch, proxy_address, capsys, code, reason):
+    _, token, _, _, _, _ = apparatus(monkeypatch, tmp_path)
+    root = tmp_path / 'project'
+    root.mkdir()
+    monkeypatch.setitem(main.OPERATORS, 'agent', lambda _: {
+        'termination': 'launcher_failed', 'launcher_returncode': code})
+    args = build_parser().parse_args(['--home', str(tmp_path / 'home'), 'bench', '--config', 'libero_pro',
+                                     '--run-id', 'failed', '--task-suite', 'libero_goal_task',
+                                     '--operator', 'agent'])
+    args.project, args.token_file = root, str(token)
+    args.credentials_dir = str(tmp_path / 'credentials')
+    assert main.run(args) == 1
+    record = next((root / '.openrua/runs').rglob('result.json'))
+    assert json.loads(record.read_text())['termination'] == 'launcher_failed'
+    output = capsys.readouterr().out
+    assert reason in output and str(record.parent) in output

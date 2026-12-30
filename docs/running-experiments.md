@@ -35,6 +35,13 @@ and at the end `exec` asks you whether the robot did it: your answer is
 the result (`verdict: person`), and Enter leaves it open
 (`verdict: not_applicable`). The agent's last words are kept beside it.
 
+For example, a camera program can save its pictures and exit normally
+while the Lift scene reports `success=False` because the cube stayed put.
+If the agent process fails, `exec` returns a nonzero status even when the
+agent printed progress first. Look for `termination: launcher_failed` and
+`operator_meta.launcher_returncode` in `result.json`. Check
+`transcript.jsonl.stderr` in the same directory for the agent's error.
+
 The working directory is your persistent [robot project](projects.md), shared
 with the interactive interfaces. Existing files and project instructions are
 available to the agent; each invocation starts a new session. `-C DIR`,

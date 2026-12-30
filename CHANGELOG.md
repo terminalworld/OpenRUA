@@ -9,6 +9,20 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- Keep a [local agent plugin](examples/panda-observation/README.md#run-the-same-program-through-openrua)
+  with a project when moving it or connecting a robot. Parent directory
+  names can contain `@`. Personal agent defaults now preserve CLI pins.
+  If your settings show a directory before a bundled name such as
+  `codex@0.163.0`, save it again with `openrua config set --user --agent codex@0.163.0`.
+- `openrua exec` now exits with status 1 for a failed agent launcher,
+  even if it printed progress. Scripts that check the exit status can
+  inspect the [trial logs](docs/running-experiments.md) before continuing.
+  Custom simulation tasks now label the scene score separately.
+- MoveIt starts in project paths containing spaces and reports early exits
+  promptly. Simulation camera checks wait for discovery and read color,
+  depth and intrinsics from the same camera. Wrench and odometry checks
+  allow time for their topics to appear.
+
 - [Check a saved project after upgrading](docs/projects.md#check-a-project-after-upgrading)
   with `openrua config check`. Use `--user` for personal settings alone.
   At terminal startup, fix an invalid file and check again without starting

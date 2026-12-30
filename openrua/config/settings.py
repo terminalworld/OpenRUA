@@ -24,8 +24,7 @@ def update(home: Path, names: dict, facts: dict | None = None, *, agent: str | N
         data = (load_yaml(path) if path.is_file() else {}) or {}
         # A file of your own is saved as a full path: a relative one would
         # name a different file, or none, from another directory.
-        data.update({key: str(Path(value).expanduser().resolve())
-                     if isinstance(value, str) and paths.is_path(value) else value
+        data.update({key: paths.agent_spec(value) if key == 'agent' and value else value
                      for key, value in names.items()})
         if facts:
             selected = paths.agent_key(agent or data.get('agent') or load_user_config(paths.package_config_path()).agent)

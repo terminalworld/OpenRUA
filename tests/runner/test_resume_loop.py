@@ -38,7 +38,7 @@ def harness(tmp_path, monkeypatch):
     monkeypatch.setattr(R.time, "sleep", lambda s: slept.append(s))
     monkeypatch.setattr(R, "_container_running", lambda name: True)
 
-    def build(segments, wait_min=1.0, on_end=None, **protocol):
+    def build(segments, wait_min=1.0, on_end=None, codes=(), **protocol):
         """segments: list of record-lists, one per launcher invocation."""
         transcript = tmp_path / "transcript.jsonl"
         pending = list(segments)
@@ -62,7 +62,7 @@ def harness(tmp_path, monkeypatch):
                         r["rate_limit_info"] = {
                             **info, "resetsAt": R.time.time() + wait_min * 60}
                     f.write(json.dumps(r) + "\n")
-            return type("P", (), {"returncode": 0})()
+            return type("P", (), {"returncode": codes[len(launched) - 1] if codes else 0})()
 
         monkeypatch.setattr(R.subprocess, "run", fake_run)
         cfg = {"agent": {"name": "claude-code", "model": "m", "options": {}},
@@ -362,3 +362,19 @@ def test_agent_files_are_collected_after_every_segment_before_they_are_read(
     assert [c[0] for c in calls] == [tmp_path / "profile"] * 2
     assert meta["num_turns"] == 12
 
+
+def test_partial_output_does_not_hide_failure(harness):
+    meta = harness([[INIT]], codes=[2])
+    assert meta["termination"] == "launcher_failed"
+    assert meta["launcher_returncode"] == 2
+
+
+def test_known_limits_take_precedence_over_exit_code(harness):
+    meta = harness([[INIT, WALL], [INIT, _result(1)]], codes=[1, 0])
+    assert meta["termination"] == "self_finished" and meta["quota_resolved"]
+    assert meta["launcher_returncode"] == 0
+
+
+def test_max_turns_exit_keeps_its_reason(harness):
+    meta = harness([[INIT, _result(10, "error_max_turns")]], codes=[1])
+    assert meta["termination"] == "max_turns"

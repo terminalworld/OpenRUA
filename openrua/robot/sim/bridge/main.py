@@ -17,6 +17,8 @@ Runs inside the container (imports rclpy); host-side code never imports
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
+import subprocess
 import sys
 import threading
 import time
@@ -40,6 +42,33 @@ def recording(cfg: dict, directory: str | None, cameras: str | None,
                          "or set machine.cameras.record in the robot profile")
     w, h = size.lower().split("x") if size else cam_cfg.get("resolution", [640, 480])
     return Recording(directory, [(n, int(w), int(h)) for n in names], every=every)
+
+
+def start_moveit(sim, log: Path):
+    """Keep serving sensor jobs until the launch process reports readiness."""
+    launch = Path(__file__).resolve().parent / "ros" / "launch" / "moveit.launch.py"
+    with log.open("w") as output:
+        proc = subprocess.Popen(["ros2", "launch", str(launch)], stdout=output, stderr=subprocess.STDOUT)
+    deadline = time.monotonic() + 120
+    try:
+        with log.open(errors="replace") as stream:
+            pending = ""
+            while True:
+                status = proc.poll()
+                if status is not None:
+                    raise RuntimeError(f"MoveIt exited during startup (status {status}). See {log}")
+                # A cached service list can miss a newly launched move_group.
+                pending += stream.read()
+                if "initialization complete" in pending:
+                    return proc
+                pending = pending.rsplit("\n", 1)[-1]
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"move_group did not become ready. See {log}")
+                sim.run_pending(timeout=0.1)
+    except BaseException:
+        if proc.poll() is None:
+            proc.terminate()
+        raise
 
 
 def main() -> None:
@@ -138,28 +167,7 @@ def main() -> None:
     # first question waits until the whole robot answers.
     moveit_proc = None
     if cfg.get("machine", {}).get("planning", {}).get("moveit"):
-        import subprocess
-        from pathlib import Path
-
-        launch = (Path(__file__).resolve().parent / "ros" / "launch"
-                  / "moveit.launch.py")
-        moveit_proc = subprocess.Popen(
-            ["bash", "-c",
-             f"exec ros2 launch {launch} > {args.moveit_log} 2>&1"])
-        # Deterministic readiness: move_group logs this exact line once
-        # its capabilities (compute_ik included) are up. A `ros2 service
-        # list` probe answers from the ros2 daemon's cached graph and
-        # misses freshly-launched nodes.
-        deadline = time.time() + 120.0
-        while True:
-            sim.run_pending(timeout=0.1)
-            try:
-                if "initialization complete" in open(args.moveit_log).read():
-                    break
-            except OSError:
-                pass
-            if time.time() > deadline:
-                raise TimeoutError("move_group not ready (see moveit log)")
+        moveit_proc = start_moveit(sim, Path(args.moveit_log))
 
     # The line opens ONLY when the whole robot stands (env + graph +
     # planning stack): the caller's first answered question is the

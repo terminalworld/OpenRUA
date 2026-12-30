@@ -31,9 +31,7 @@ def image_commands(composed, benchmark: str | None = None,
     only when ``limits`` keep the agent to its model service."""
     backend = composed.cfg['machine']['backend']
     selected = composed.cfg['agent']
-    agent = selected['name']
-    if selected.get('version'):
-        agent += '@' + selected['version']
+    agent = paths.agent_spec(selected['name'], version=selected.get('version'))
     commands = []
     if backend['kind'] == 'sim':
         selector = ['--bench', benchmark or composed.source] if composed.benchmark else ['--sim', composed.simulator]
@@ -75,8 +73,7 @@ def prepare_connect(home: Path, agent: str | None = None, distro: str = 'jazzy',
     """Prepare the connecting terminal before a robot configuration exists."""
     adapter, selected = resolve(home, agent)
     image = sandbox_image(distro)
-    name, _ = agents.split_pin(selected['name'])
-    requested = name + ('@' + adapter.version if adapter.version else '')
+    requested = paths.agent_spec(selected['name'], version=adapter.version)
     _prepare_images(home, [(image, ['build', 'sandbox', '--distro', distro,
                                   '--tag', image, '--agent', requested])], progress,
                     {image: _agent_probe(adapter)})
@@ -94,9 +91,7 @@ def prepare_agent(home: Path, agent: str | None = None, progress=print) -> str:
     if existing:
         return existing
     image = agent_image(adapter)
-    requested = paths.agent_spec(selected['name'])
-    if adapter.version:
-        requested += '@' + adapter.version
+    requested = paths.agent_spec(selected['name'], version=adapter.version)
     _prepare_images(home, [(image, ['build', 'agent', '--agent', requested, '--tag', image])],
                     progress, {image: probe}, retain_tools=False)
     return image

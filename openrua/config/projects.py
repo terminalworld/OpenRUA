@@ -92,11 +92,9 @@ def selection(directory: Path) -> dict[str, str]:
 def _absolute(value: str, directory: Path, key: str) -> str:
     if key == 'model':
         return value
-    spec, pin = paths.split_pin(value) if key == 'agent' else (value, None)
-    if spec and paths.is_path(spec):
-        file = Path(spec).expanduser()
-        spec = str((directory / file).resolve())
-    return spec + (f'@{pin}' if pin else '')
+    if key == 'agent':
+        return paths.agent_spec(value, directory)
+    return str((directory / Path(value).expanduser()).resolve()) if paths.is_path(value) else value
 
 
 def options(directory: Path, overrides: dict, *, relative_to: Path) -> dict:
@@ -154,8 +152,8 @@ def write_selection(directory: Path, values: dict[str, str]) -> None:
     chosen = {key: values[key] for key in FIELDS}
     for key in ('robot', 'sim', 'bench', 'agent'):
         value = chosen[key]
-        if value and ('/' in value or (Path(value).suffix and not (key == 'agent' and '@' in value))):
-            spec, pin = paths.split_pin(value) if key == 'agent' else (value, None)
+        spec, pin = paths.split_pin(value) if key == 'agent' else (value, None)
+        if paths.is_path(spec):
             file = Path(spec).expanduser().resolve()
             try:
                 spec = './' + str(file.relative_to(directory.resolve()))

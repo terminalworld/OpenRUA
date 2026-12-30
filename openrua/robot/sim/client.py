@@ -115,7 +115,7 @@ class BridgeClient(Handle):
     def shutdown(self) -> None:
         """Ask the bridge to stop; if it does not answer in seconds,
         remove the container."""
-        if self._cancelled:
+        if self._cancelled or self.proc.poll() is not None:
             # A booting bridge cannot answer shutdown until initialization ends.
             down(self.container_id)
             self.proc.wait(timeout=30)
