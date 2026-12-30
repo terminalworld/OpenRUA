@@ -86,7 +86,7 @@ the run manages its simulator or driver launcher. With `external`, the
 existing service stays up between runs. A completed cleanup only covers
 resources managed by this run. Verify the scene before the next task.
 
-### If the real robot's exec process disappears
+### If an exec process disappears
 
 From another terminal on the same host, use the directory printed by
 `exec` and the same OpenRUA home. For example, for a run named `pickup`:
@@ -97,13 +97,19 @@ openrua down --run .openrua/runs/pickup
 ```
 
 Use Ctrl-C in the original terminal while the runner is alive. After a
-crash, `down --run` stops the sandbox, asks the original driver launcher
-to release the robot, then checks the remaining containers. Only containers
-explicitly labeled for this run are eligible for cleanup. See
+crash, `down --run` stops the sandbox and checks for any remaining containers
+labeled for this run. In simulation it also stops the simulator if it is
+still running. The next run starts a fresh scene.
+
+For a real robot, recovery asks the original driver launcher to release
+the robot. External services keep running. See
 [driver setup](your-own-robot.md#bringing-it-up). An older launcher can
 still receive an interrupt if its identity is known, but you must check
-its unlabelled drivers independently. Runs created before this feature
-have no host recovery record.
+its unlabelled drivers independently.
+
+Recovery needs a record created when the run started. Older runs may have
+no such record. `down --run` leaves project files and any temporary agent
+profile on disk.
 
 Both commands accept `--json`. A nonzero exit means that resources remain
 or cleanup could not be verified. A released run says nothing about physical

@@ -64,7 +64,7 @@ def up(backend: dict, *, name: str, config_path: str, task_suite: str,
             static_peer=static_peer, peers_xml=peers_xml, ros_domain=ros_domain,
             gpus=bool(backend.get("gpus", False)), resources=backend.get("resources"),
             record=record, record_cameras=record_cameras,
-            record_every=record_every, record_size=record_size)
+            record_every=record_every, record_size=record_size, run_label=run_label)
     if kind == "real":
         return real_up(name=name, launch=backend.get("launch"), log_path=log_path,
                        probe_argv=probe_argv, image=backend.get("image"), ros_domain=ros_domain,

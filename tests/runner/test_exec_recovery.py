@@ -1,7 +1,8 @@
-"""A new process can inspect and recover a real exec attempt after owner loss."""
+"""A new process can inspect and recover an exec attempt after owner loss."""
 import json
 import multiprocessing
 import os
+import shlex
 import signal
 import subprocess
 import sys
@@ -181,3 +182,37 @@ def test_only_direct_image_can_stop_while_its_launcher_is_waiting(rig, monkeypat
     report = recovery.inspect_run(rig.home, rig.run, stop=True)
     assert report["state"] == "orphaned"  # the launcher is still alive
     assert ("arm" in rig.inventory) != image
+
+
+def test_sim_recovery_uses_labeled_containers_without_signaling_host(rig, capsys):
+    rig.machine["backend"] = {"kind": "sim", "image": "simulator", "stop_timeout_s": 2}
+    rig.run = rig.project / "trial one"
+    rig.run.mkdir()
+    resources = owner_gone(rig, started=False)
+    resources.started(SimpleNamespace(pid=os.getpid()))
+    assert "launcher" not in resources.facts
+    args = ["--home", str(rig.home)]
+    assert main([*args, "ps", "--run", str(rig.run)]) == 1
+    cmd = capsys.readouterr().out.split("run openrua ", 1)[1]
+    assert shlex.split(cmd) == [*args, "down", "--run", str(rig.run)]
+    assert main(shlex.split(cmd)) == 0
+    assert rig.events == [("end", "sandbox-id"), ("rm", "-f", "sandbox-id"),
+                          ("stop", "--time", "2", "arm-id")]
+    assert "physical" not in capsys.readouterr().out
+    assert main(shlex.split(cmd)) == 0
+
+
+def test_simulator_inherits_run_label_only_for_recoverable_runs(tmp_path, monkeypatch):
+    from openrua import containers, robot
+
+    calls = []
+    def attach(argv, **kwargs):
+        calls.append(argv)
+        return "id", None
+    monkeypatch.setattr(containers, "attach", attach)
+    for label in (None, "openrua.exec=unique"):
+        robot.up({"kind": "sim", "image": "simulator"}, name="box", task_suite="Lift",
+                 task_id=0, config_path=str(tmp_path / "config.yaml"),
+                 log_path=tmp_path / "bridge.log", run_label=label)
+    assert "--label" not in calls[0]
+    assert calls[1][calls[1].index("--label") + 1] == "openrua.exec=unique"

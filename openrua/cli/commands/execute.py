@@ -30,6 +30,7 @@ from openrua.cli import preparation, updates, workspace
 from openrua.cli.progress import Progress
 from openrua.config import compose, paths, projects
 from openrua.errors import UsageError
+from openrua.runner import recovery
 from openrua.runner.limits import LIMITS, add_limit_options
 from openrua.runner.main import add_recording_options, run_set
 
@@ -84,12 +85,16 @@ def _task(args) -> tuple[str | None, str | None]:
 
 def run(args) -> int:
     home = paths.home(args.home)
-    from openrua.cli.skill_scheduler import autostart
-    autostart(home)
     robot, task = _task(args)
     root = workspace.choose(args.workspace or Path.cwd(), home, accept=args.trust_workspace)
     if root is None:
         return 0
+    try:
+        recovery.check_home(home, root)
+    except ValueError as exc:
+        raise UsageError(str(exc)) from exc
+    from openrua.cli.skill_scheduler import autostart
+    autostart(home)
     chosen = projects.options(root, dict(robot=robot, sim=args.sim, bench=args.bench,
                                         agent=args.agent, model=args.model), relative_to=Path.cwd())
     composed = compose(chosen['robot'], chosen['sim'], chosen['bench'], home,

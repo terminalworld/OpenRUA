@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shlex
 import subprocess
 import time
 from pathlib import Path
@@ -34,9 +35,14 @@ def show_run(args, *, stop=False):
         if report["driver"] == "external":
             print("External robot services are managed separately.")
         if report["state"] == "orphaned":
-            print("The runner exited. Check the driver logs for remaining resources." if stop else
-                  "The runner exited. Inspect the robot and use openrua down --run DIR to release resources.")
-        if stop:
+            if stop:
+                print("Some resources are still running. Check the containers and bridge.log.")
+            else:
+                command = shlex.join(["openrua", "--home", str(args.home), "down", "--run", str(directory)])
+                if report["driver"] != "sim":
+                    print("Check the robot before stopping the remaining resources.")
+                print(f"The runner exited. To release the resources it started, run {command}")
+        if stop and report["driver"] != "sim":
             print("Check physical motion on the robot before starting another task.")
     return int(report["state"] in ("unconfirmed", "orphaned"))
 
@@ -72,7 +78,7 @@ def add_parser(sub) -> None:
         "restarting anything that launches trials; a live attempt is run over if a "
         "second writer starts on its directory. A stale claim is a crashed attempt "
         "and is taken over by the next run.")
-    p.add_argument("--run", metavar="DIR", help="inspect a real exec run by its recorded directory")
+    p.add_argument("--run", metavar="DIR", help="inspect an exec run by its recorded directory")
     p.add_argument("--all", "-a", action="store_true",
                    help="also list stale claims (crashed attempts, and claims archived under attempts/)")
     p.add_argument("--runs-root", default=None,

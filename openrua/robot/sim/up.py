@@ -48,6 +48,7 @@ def up(
     record_cameras: tuple[str, ...] = (),
     record_every: int = 1,
     record_size: str | None = None,
+    run_label: str | None = None,
 ) -> BridgeClient:
     """docker-run the container with the bridge as its first process.
     Returns the handle (not yet waited for).
@@ -117,6 +118,7 @@ def up(
         [
             "docker", "create", "-i", "--rm", "--name", name,
             *(["--pull=never"] if image.startswith("openrua-sim-") else []),
+            *(["--label", run_label] if run_label else []),
             *net, *gpu_args, *env, *(extra_env or []),
             "-v", f"{config_dir}:{config_dir}",
             image, *bridge,

@@ -11,6 +11,7 @@ oracle-retry.
 from __future__ import annotations
 
 import os
+import re
 import math
 import signal
 import traceback
@@ -69,7 +70,10 @@ def attempt_names(run_dir: Path, task_id: int, seed: int) -> tuple[str, str, str
     colliding on names: names identify attempts, not trial keys."""
     suffixes = ("-sim", "-sandbox")
     attempt_tag = uuid.uuid4().hex[:6]
-    stem = f"rc-{run_dir.name}-{task_id}-{seed}"
+    # Preserve the user's run directory. Only the internal names need
+    # to work as Docker names and DDS hostnames.
+    label = re.sub(r"[^a-zA-Z0-9_.-]+", "-", run_dir.name)
+    stem = f"rc-{label}-{task_id}-{seed}"
     budget = (DNS_LABEL_MAX - len(f"-{attempt_tag}")
               - max(len(s) for s in suffixes))
     if len(stem) > budget:
@@ -470,7 +474,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
         # the overrides), written as an artifact by bring_up and read by
         # every party below. bring_up tears its own sandbox down if the
         # robot fails, so sandbox_live flips only on success.
-        if real and project_root is not None:
+        if project_root is not None:
             resources = recovery.register(paths.home(home), run_dir, sandbox_name, cfg["machine"], project_root)
         config_path, machine, rec["ros_domain"], sandbox_id = bring_up(
             cfg, trial_dir, sim_name, sandbox_name, task_suite, task_id,
@@ -640,6 +644,9 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
                     record.write_result(trial_dir, record.scrub_value(rec, secrets))
         finally:
             held.release()
-            if resources and rec["cleanup"]["status"] == "completed" and sandbox_live:
+            # A failed simulator launch unwinds its sandbox before returning.
+            # A killed or interrupted launch may still have a create in flight.
+            if (resources and rec["cleanup"]["status"] == "completed"
+                    and (sandbox_live or (scored and rec["termination"] == "anomaly"))):
                 resources.finished()
     return record.scrub_value(rec, secrets)
