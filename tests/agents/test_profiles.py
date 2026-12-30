@@ -135,7 +135,7 @@ def test_live_and_trial_consume_the_external_profile_hook(external_profile, tmp_
     monkeypatch.setattr(live, "compose", lambda *a, **kw: SimpleNamespace(
         cfg=cfg, suite=None, task_id=None, robot="fixture", simulator=None, benchmark=None))
     for module in (live, trial):
-        monkeypatch.setattr(module, "ensure_internal_network", lambda: "fixture")
+        monkeypatch.setattr(module, "ensure_networks", lambda *args: "fixture")
         monkeypatch.setattr(module, "ensure_proxy", lambda *a, **k: "fixture")
         monkeypatch.setattr(module, "bring_up", bring_up)
         monkeypatch.setattr(module, "sandbox_down", lambda _: None)

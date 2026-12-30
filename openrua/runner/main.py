@@ -336,12 +336,15 @@ def _run_set(cfg: dict, cfg_path: Path, args: argparse.Namespace, home: Path,
             if rec.get("verdict_error") or cleanup_errors:
                 return 1
             if project_root is not None and rec.get("anomaly"):
-                image = cfg["machine"]["backend"].get("image")
-                build = getattr(args, "simulator_build", None)
-                if build and image and f"No such image: {image}" in rec["anomaly"]:
-                    _say(f"[exec] The simulator image {image} is missing. Build it and retry:")
-                    _say(build)
-                _say(f"[exec] {rec['anomaly']}; inspect {trial_dir / 'result.json'}")
+                hint = rec.get("anomaly_hint")
+                for image, build in getattr(args, "image_builds", {}).items():
+                    if f"No such image: {image}" in rec["anomaly"]:
+                        hint = build
+                        break
+                _say(f"[exec] {rec['anomaly']}")
+                if hint:
+                    _say(hint)
+                _say(f"[exec] See {trial_dir / 'result.json'} for details.")
                 return 1
             if project_root is not None and rec["termination"] in ("quota_limit", "sandbox_lost"):
                 reason = ("The agent reached its account quota." if rec["termination"] == "quota_limit"

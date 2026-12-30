@@ -199,7 +199,7 @@ def test_prerequisite_failure_keeps_prior_attempt_and_leaves_no_claim(
         raise RuntimeError('prerequisite unavailable')
 
     owner, method = {
-        'network': (trial, 'ensure_internal_network'),
+        'network': (trial, 'ensure_networks'),
         'proxy': (trial, 'ensure_proxy'),
         'profile': (trial.agents, 'resolve_profile'),
     }[phase]

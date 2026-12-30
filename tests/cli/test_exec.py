@@ -61,15 +61,17 @@ def test_a_simulated_robots_task_comes_from_its_scene(tmp_path, ran):
     cfg, source, trials, label = ran[0]
     assert label == "panda-robosuite" and source.name == "robosuite.yaml"
     assert trials.task is None and trials.internet == "open"
-    assert trials.simulator_build == "openrua build --sim robosuite"
+    import shlex
+    prefix = ['openrua', '--home', str(tmp_path / 'home'), 'build']
+    assert shlex.split(trials.image_builds[cfg["machine"]["backend"]["image"]]) == [*prefix, '--sim', 'robosuite']
     assert trials.run_id.startswith("exec-")
     # Project tasks can override the scene's sentence, while keeping its scoring.
     execute.run(parse(tmp_path, "panda", "lift the cube", "--sim", "robosuite"))
     assert ran[-1][2].task == "lift the cube"
     execute.run(parse(tmp_path, "panda", "a sentence", "--bench", "libero_pro"))
     assert ran[-1][3] == 'libero_pro' and ran[-1][2].task == 'a sentence'
-    import shlex
-    assert shlex.split(ran[-1][2].simulator_build) == ['openrua', 'build', '--bench', str(ran[-1][1])]
+    cfg, source, trials, _ = ran[-1]
+    assert shlex.split(trials.image_builds[cfg["machine"]["backend"]["image"]]) == [*prefix, '--bench', str(source)]
 
 
 def test_a_real_robot_needs_its_task(tmp_path, ran):

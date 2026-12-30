@@ -142,7 +142,7 @@ def test_ensure_fails_loudly_on_missing_image(network):
     with pytest.raises(Exception) as e:
         pup.ensure(network=network, whitelist=whitelist,
                    image="openrua-definitely-missing-proxy")
-    assert "is the image built" in str(e.value)
+    assert "openrua-definitely-missing-proxy" in str(e.value)
     subprocess.run(["docker", "rm", "-f", name], capture_output=True)
 
 
@@ -237,7 +237,7 @@ def test_container_start_failure_keeps_original_docker_error(monkeypatch):
 
     monkeypatch.setattr(up, "_running", lambda name: "")
     monkeypatch.setattr(up, "_exists", lambda name: "")
-    monkeypatch.setattr(up.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(up.time, "sleep", lambda seconds: pytest.fail("no competing proxy"))
     monkeypatch.setattr(up.subprocess, "run", lambda *a, **kw:
                         SimpleNamespace(returncode=125, stderr="permission denied by daemon"))
     with pytest.raises(ProxyError, match="permission denied by daemon"):
@@ -268,6 +268,7 @@ def test_a_new_proxy_is_given_its_whitelist_at_start(monkeypatch):
     def run(argv, **kwargs):
         runs.append(argv)
         if argv[:3] == ["docker", "run", "-d"]:
+            assert "--pull=never" in argv
             state["up"] = True
         return SimpleNamespace(returncode=0, stderr="")
     monkeypatch.setattr(up, "_running", lambda n: "id" if state["up"] else "")

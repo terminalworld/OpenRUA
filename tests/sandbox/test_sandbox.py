@@ -105,11 +105,11 @@ def test_up_refuses_missing_image(tmp_path, monkeypatch):
     from openrua.sandbox import SandboxError, up as hup
 
     def inspect(cmd, **kwargs):
-        assert cmd == ["docker", "image", "inspect", "missing-image"]
-        return CompletedProcess(cmd, 1)
+        assert cmd == ["docker", "image", "inspect", "--format", "{{.Id}}", "missing-image"]
+        return CompletedProcess(cmd, 1, stderr="permission denied by daemon")
 
     monkeypatch.setattr(hup.subprocess, "run", inspect)
-    with pytest.raises(SandboxError, match="up never builds"):
+    with pytest.raises(SandboxError, match="permission denied by daemon"):
         hup.up(_cfg(), tmp_path / "ws", image="missing-image")
 
 

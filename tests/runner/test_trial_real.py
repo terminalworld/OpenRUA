@@ -27,7 +27,7 @@ class _Handle:
 def _harness(monkeypatch, tmp_path, seen=None):
     handle = _Handle()
     seen = seen if seen is not None else []
-    monkeypatch.setattr(trial, "ensure_internal_network", lambda: "net")
+    monkeypatch.setattr(trial, "ensure_networks", lambda *args: "net")
     monkeypatch.setattr(trial, "ensure_proxy", lambda network, whitelist:
                         seen.append(("proxy", whitelist)) or "http://openrua-proxy-ab12cd34:8888")
     def bring_up(cfg, dest, sim, sandbox, suite, task_id, network, internet, *a, **k):

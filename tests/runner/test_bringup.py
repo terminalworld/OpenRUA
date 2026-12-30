@@ -293,9 +293,10 @@ def test_an_open_internet_creates_and_joins_the_routed_network(tmp_path, monkeyp
     monkeypatch.setattr(bringup.robot, "up", lambda *a, **k: SimpleNamespace(
         wait_ready=lambda: None, shutdown=lambda: None))
     cfg = {'machine': {'backend': {'kind': 'sim', 'sandbox_image': 'img'}}}
+    bringup.ensure_networks(cfg['machine']['backend'], 'open')
     bringup.bring_up(cfg, tmp_path, 'rc-sim', 'rc-sandbox', None, None,
                      'openrua-internal', 'open', (), None, tmp_path / 'robot.log')
-    assert created == [(bringup.INTERNET_NETWORK, False)]
+    assert created == [("openrua-internal", True), (bringup.INTERNET_NETWORK, False)]
     assert joined == [("open", (bringup.INTERNET_NETWORK,))]
 
 
@@ -314,9 +315,10 @@ def test_a_proxied_sandbox_joins_no_routed_network(tmp_path, monkeypatch):
     monkeypatch.setattr(bringup.robot, "up", lambda *a, **k: SimpleNamespace(
         wait_ready=lambda: None, shutdown=lambda: None))
     cfg = {'machine': {'backend': {'kind': 'sim', 'sandbox_image': 'img'}}}
+    bringup.ensure_networks(cfg['machine']['backend'], 'model-only')
     bringup.bring_up(cfg, tmp_path, 'rc-sim', 'rc-sandbox', None, None, 'openrua-internal',
                      'proxy:http://openrua-proxy-ab12cd34:8888', (), None, tmp_path / 'robot.log')
-    assert created == []
+    assert created == ["openrua-internal"]
     assert joined == [("proxy:http://openrua-proxy-ab12cd34:8888", ())]
 
 
@@ -355,3 +357,55 @@ def test_empty_discovery_explains_what_to_check(tmp_path):
     assert result.returncode != 0 and 'ROS domain' in result.stderr
     ros.write_text('#!/bin/sh\necho /camera\n')
     assert subprocess.run(['bash', '-c', probe], env=env).returncode == 0
+
+
+@pytest.mark.parametrize('internal', [True, False])
+def test_network_reuse_requires_the_expected_routing(monkeypatch, internal):
+    from subprocess import CompletedProcess
+
+    def run(cmd, **kwargs):
+        if cmd[2] == 'create':
+            return CompletedProcess(cmd, 1, stderr='already exists')
+        assert cmd == ['docker', 'network', 'inspect', '--format', '{{.Internal}}', 'test-net']
+        return CompletedProcess(cmd, 0, stdout=str(internal).lower() + '\n')
+
+    monkeypatch.setattr(bringup.subprocess, 'run', run)
+    assert bringup.ensure_network('test-net', internal) == 'test-net'
+    with pytest.raises(bringup.UnavailableError, match='already exists'):
+        bringup.ensure_network('test-net', not internal)
+
+
+def test_network_creation_needs_a_working_daemon(monkeypatch):
+    from subprocess import CompletedProcess
+
+    monkeypatch.setattr(bringup.subprocess, 'run', lambda cmd, **kw:
+                        CompletedProcess(cmd, 1, stderr='daemon unavailable'))
+    with pytest.raises(bringup.UnavailableError, match='daemon unavailable'):
+        bringup.ensure_networks({'kind': 'sim'}, 'open')
+
+
+def test_network_creation_needs_docker(monkeypatch):
+    monkeypatch.setenv('PATH', '')
+    with pytest.raises(bringup.UnavailableError, match='PATH'):
+        bringup.ensure_networks({'kind': 'sim'}, 'open')
+
+
+def test_domain_inspection_failure_is_not_an_empty_network(monkeypatch):
+    from subprocess import CompletedProcess
+
+    def run(argv, **kwargs):
+        if argv[1] == 'ps':
+            return CompletedProcess(argv, 0, 'running')
+        return CompletedProcess(argv, 1, '[]', 'daemon unavailable')
+
+    monkeypatch.setattr(bringup.subprocess, 'run', run)
+    with pytest.raises(bringup.UnavailableError, match='daemon unavailable'):
+        bringup.domains_in_use('net')
+
+
+def test_unconfirmed_claim_releases_just_its_own_container(monkeypatch):
+    _docker(monkeypatch, [], [])
+    stopped = []
+    with pytest.raises(bringup.UnavailableError, match='Could not confirm'):
+        bringup.claim_domain('net', None, lambda domain: ('mine', 'my-id'), stopped.append)
+    assert stopped == ['my-id']

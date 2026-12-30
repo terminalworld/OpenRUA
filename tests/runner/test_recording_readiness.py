@@ -106,7 +106,7 @@ def test_invalid_recording_check_is_rejected_before_resource_preparation(
     cfg['machine']['backend']['kind'] = backend
     if has_camera:
         _camera(cfg)
-    monkeypatch.setattr(trial, 'ensure_internal_network', lambda: pytest.fail('no startup'))
+    monkeypatch.setattr(trial, 'ensure_networks', lambda *args: pytest.fail('no startup'))
     with pytest.raises(ValueError, match=match):
         trial.run_trial(cfg, tmp_path / 'config.yaml', tmp_path / 'run', 'suite', 0, 0,
                         lambda _: pytest.fail('no task'), 60, token_file=str(token),

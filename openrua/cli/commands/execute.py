@@ -116,8 +116,14 @@ def run(args) -> int:
         runs_root=args.runs_root, run_id=run_id, ros_domain=args.ros_domain,
         credentials_dir=None, account_alias=None, script=None, token_file=None,
         **{key: getattr(args, key) for key in LIMITS})
-    if not real:
-        trials.simulator_build = shlex.join(["openrua", *preparation.simulator_build(composed)])
+    # An inline machine has no standalone robot file to pass to build.
+    if not composed.robot.startswith("("):
+        prefix = ["openrua"]
+        if home != paths.home():
+            prefix.extend(["--home", str(home)])
+        project = ["-C", str(root)] if root != Path.cwd() else []
+        trials.image_builds = {image: shlex.join([*prefix, "build", *project, *command[1:]])
+                               for image, command in preparation.image_commands(composed)}
     updates.notice(composed, home)
     print(f"[exec] {label}: {suite}:{task_id} seed {args.seed}; project {root}", flush=True)
     trials.progress = Progress()

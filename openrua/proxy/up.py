@@ -87,9 +87,13 @@ def ensure(network: str, whitelist: str = "", image: str = IMAGE) -> str:
             started = subprocess.run(["docker", "start", name], capture_output=True, text=True)
         else:
             started = subprocess.run(
-                ["docker", "run", "-d", "--restart", "unless-stopped",
+                ["docker", "run", "-d", *(["--pull=never"] if image == IMAGE else []),
+                 "--restart", "unless-stopped",
                  "--name", name, "-e", f"WHITELIST={whitelist}", image],
                 capture_output=True, text=True)
+        if started.returncode and not _exists(name):
+            hint = " Build it with openrua build proxy." if image == IMAGE and "No such image" in started.stderr else ""
+            raise ProxyError(f"Could not start proxy {name!r}. {started.stderr.strip()}{hint}")
         for _ in range(10):  # wait out a sibling's in-progress creation
             if _running(name):
                 break

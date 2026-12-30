@@ -71,7 +71,7 @@ def test_real_robot_opens_without_a_benchmark_or_reset(monkeypatch, tmp_path, pr
         return dest / "config.yaml", machine, 7, sandbox
 
     monkeypatch.setattr(live, "bring_up", bring_up)
-    monkeypatch.setattr(live, "ensure_internal_network", lambda: "internal")
+    monkeypatch.setattr(live, "ensure_networks", lambda *args: "internal")
     monkeypatch.setattr(live, "ensure_proxy", lambda *a, **k: "http://proxy")
     from openrua.agents import Agent, PreparedProfile
     monkeypatch.setattr(Agent, "prepare_profile", lambda self, source, dest, **kw: PreparedProfile(dest, ()))

@@ -17,7 +17,7 @@ def resources(monkeypatch, tmp_path):
     monkeypatch.setattr(live, "compose", lambda *a, **kw: SimpleNamespace(
         cfg=cfg, suite=None, task_id=None, robot="test", simulator=None, benchmark=None))
     monkeypatch.setattr(live, "normalize_arms", lambda _: None)
-    monkeypatch.setattr(live, "ensure_internal_network", lambda: "network")
+    monkeypatch.setattr(live, "ensure_networks", lambda *args: "network")
     monkeypatch.setattr(live, "ensure_proxy", lambda network, whitelist:
                         calls.append(("proxy", whitelist)) or "http://openrua-proxy-ab12cd34:8888")
     adapter = SimpleNamespace(name="fake", title="Fake", default_model="model", default_options={},
@@ -194,3 +194,15 @@ def test_interactive_name_conflict_cannot_release_another_sandbox(resources, mon
     with pytest.raises(UnavailableError, match="name is in use"):
         live.open_robot(request, interactive=True)
     assert not _stops(calls)
+
+
+def test_network_failure_leaves_session_name_available(resources, monkeypatch, proxy_address, agent_cli_ok):
+    request, _, _ = resources
+    def unavailable(*args):
+        raise UnavailableError("network conflict")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(live, "ensure_networks", unavailable)
+        with pytest.raises(UnavailableError, match="network conflict"):
+            live.open_robot(request)
+    live.open_robot(request).power_off()

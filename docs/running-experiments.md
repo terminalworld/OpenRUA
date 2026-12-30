@@ -236,12 +236,19 @@ same trial moves the previous attempt under `attempts/` and never
 overwrites it. Two runs never share a directory: name a new
 `--run-id` when the task set changes.
 
-Runs share a machine without arrangement: each bring-up takes the
-lowest ROS domain no running container on the internal network uses,
-so two `openrua bench` (or a `bench` beside an `openrua exec` or `openrua up`) never
-share a DDS graph; the domain is in `result.json` and `provenance.json`.
-`--ros-domain` pins one by hand, which a real robot needs (its graph
-has a domain already).
+Simulations can share a machine. By default, `openrua bench`, `openrua exec`
+and `openrua up` choose the lowest free ROS domain on the internal network
+and check the claim after starting the sandbox. If Docker cannot confirm
+which domains are in use, startup stops. See `result.json` and
+`provenance.json` for the domain of a recorded run. Use `--ros-domain` to
+join a specific graph. A real robot already has a domain.
+
+If OpenRUA reports a network conflict, run `docker network inspect NAME`
+with the name from the message. The simulation network
+`openrua-internal` needs `Internal` set to true. Simulations with open
+internet access also use `openrua-internet`, which needs it set to false.
+Check which containers use the network before changing anything.
+OpenRUA leaves existing networks in place.
 
 While an attempt runs, its trial directory carries a claim (`.running`:
 process, host, container stem, start time); a second `openrua bench` on

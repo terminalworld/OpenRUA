@@ -124,7 +124,7 @@ def run(args) -> int:
     elif unit == "sandbox":
         chosen_agents = args.agent or ([selected['agent']] if selected.get('agent') else None)
         robot, distro = args.robot, args.distro
-        if robot is None and (selected.get('robot') or selected.get('bench')):
+        if robot is None and distro is None and (selected.get('robot') or selected.get('bench')):
             backend = config.compose(selected.get('robot'), selected.get('sim'),
                                      selected.get('bench'), args.home).cfg['machine']['backend']
             distro = distro or backend['ros_distro']

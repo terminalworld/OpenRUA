@@ -28,12 +28,13 @@ from pathlib import Path
 
 from openrua import agents
 from openrua.config import paths
+from openrua.errors import OpenRUAError
 from openrua.proxy.up import ensure as ensure_proxy
 from openrua.robot import service_owner
 from openrua.robot.cameras import CameraTap, camera_topics
 from openrua.runner import lock, recovery
 from openrua.runner import record
-from openrua.runner.bringup import (agent_proxy_url, bring_up, ensure_internal_network,
+from openrua.runner.bringup import (agent_proxy_url, bring_up, ensure_networks,
                                     internet_access, start_episode)
 from openrua.runner.motion import request_cancellation, motion_actions
 from openrua.runner.preflight import failure_summary, run_preflight
@@ -325,7 +326,8 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
     trial_dir = run_dir / "trials" / f"{task_suite}-{task_id}" / f"seed{seed}"
     trial_dir.mkdir(parents=True, exist_ok=True)
     stem, sim_name, sandbox_name = attempt_names(run_dir, task_id, seed)
-    network = ensure_internal_network()
+    limits = cfg["protocol"]["limits"]
+    network = ensure_networks(cfg["machine"]["backend"], limits["internet"])
 
     t0 = time.time()
     rec: dict = {
@@ -351,7 +353,6 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
         rec["record_fps"] = fps
     if record_wait is not None:
         rec["recording_check"] = {"timeout_s": record_wait, "status": "pending", "elapsed_seconds": 0.0}
-    limits = cfg["protocol"]["limits"]
     if project_root is not None:
         project_root = project_root.expanduser().resolve()
         rec['project'] = str(project_root)
@@ -594,6 +595,8 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
                 with held_interrupts():
                     clean("active motion", lambda: halt(rec, cfg, sandbox_id, False, machine))
         rec["anomaly"] = f"{type(exc).__name__}: {exc}"
+        if isinstance(exc, OpenRUAError) and exc.hint:
+            rec["anomaly_hint"] = exc.hint
         # The one-liner names the failure; the stack finds it. Host-side
         # errors have no bridge.log to fall back on.
         rec["anomaly_traceback"] = traceback.format_exc()
