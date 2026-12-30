@@ -165,14 +165,22 @@ version in a separate environment and keep the original project files.
 
 ## Add programs to your project
 
-Start with a picture, then measure a point on the table. In the
-[editor walkthrough](../examples/managed-programs.md), keep the Panda scene
-running and add the depth program from your project directory.
+Start with a picture, then measure a point on the table. Keep the Panda
+simulation running. From the project directory on the host, add the depth program.
 
 ```sh
 openrua init --addons depth
-openrua run --name desk -- python3 tools/perception/px2world.py agentview 320 240
 ```
+
+In the connected sandbox, your agent can run the new program directly.
+
+```sh
+python3 tools/perception/px2world.py agentview 320 240
+```
+
+If you are following the [host script example](../examples/managed-programs.md),
+run `openrua run --name desk python3 tools/perception/px2world.py agentview 320 240`
+from the host.
 
 The program prints the world coordinates of the point at that pixel using
 depth, camera intrinsics and TF. Open `tools/perception/px2world.py` and

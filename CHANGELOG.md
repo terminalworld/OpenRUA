@@ -20,7 +20,7 @@ Unreleased until a release is cut, and the release decides its number.
   separately from its pose. The trial template hash changes with these
   source revisions. Use the original release to reproduce earlier trials.
 
-* [Run a program from your editor](examples/managed-programs.md) with
+* [Run a project program from the host](examples/managed-programs.md) with
   `openrua up --no-agent --detach` and `openrua run`. Inspect a named
   environment with `openrua ps --name NAME` and release it with `openrua down`.
 * [Browse examples by task](examples/README.md). The new [camera walkthrough](examples/first-view.md)

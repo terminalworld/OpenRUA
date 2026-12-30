@@ -22,8 +22,8 @@ a model login or a copy of this repository.
 
 ## Work with your coding agent
 
-* [Run project programs from Cursor or another editor](managed-programs.md).
-  Keep one simulation running while your current agent edits and tests code.
+* [Use ROS 2 directly in the sandbox](first-task.md#1b-what-the-agent-gets).
+  Your agent can run `ros2 topic list` and project programs in its own shell.
 * [Stay in your editor](first-view.md). Open the
   simulation folder in your current agent and ask it to capture a new view.
 * [Open your agent's own terminal](first-task.md#1a-the-agents-own-terminal).
@@ -45,9 +45,11 @@ a model login or a copy of this repository.
 * [Record one task](first-task.md#1-one-command). Ask an agent to open a
   drawer in simulation with `openrua exec`. Inspect the commands and the
   benchmark's verdict.
-* [Run independent trials](isolated-trials/README.md). Use a script or a
-  skill to give each task a fresh directory. Check the result and which
-  resources stopped after each run.
+* [Ask your coding agent to run independent trials](isolated-trials/README.md).
+  Have Claude Code or Codex on the host use the experiment script to give
+  each task a fresh directory, then compare results and check cleanup.
+* [Test a camera program from the host](managed-programs.md). Run a script
+  in a simulation sandbox when your host shell lacks its ROS 2 environment.
 * [Make a video](../docs/running-experiments.md#making-a-demo-video).
   Replay the terminal alongside the camera recording.
 
