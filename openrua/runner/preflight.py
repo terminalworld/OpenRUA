@@ -81,7 +81,7 @@ def _motion_check(machine: dict) -> tuple[tuple[str, ...], str] | None:
 
 
 def build_checks(
-    cfg: dict, agent, *, materials_root: str = '/workspace',
+    cfg: dict, agent, *, check_template_tools: bool = True,
 ) -> list[tuple[str | tuple[str, ...], str]]:
     """Pair each command with its check name or the names in its JSON report."""
     m = cfg.get("machine", {})
@@ -165,16 +165,15 @@ def build_checks(
                               "python3", "-I", "-c", script, *request,
                               "--timeout", str(_CHECK_TIMEOUT_S)])
         checks.append((names, command))
-    # The workspace tools must actually run: import each tool module
-    # (all carry __main__ guards, so an import checks dependencies and
-    # syntax without side effects).
-    if m.get("workspace_template"):
-        # cam_snap defers its ROS and image imports until after --help.
-        if entries or (entries is None and types):
-            checks.append(("camera_dependencies",
-                           "timeout 60 python3 -c 'import cv2, cv_bridge, sensor_msgs.msg, rclpy.qos, yaml'"))
+    # cam_snap defers its ROS and image imports until after --help.
+    if m.get("workspace_template") and (entries or (entries is None and types)):
+        checks.append(("camera_dependencies",
+                       "timeout 60 python3 -I -c 'import cv2, cv_bridge, sensor_msgs.msg, rclpy.qos, yaml'"))
+    # Only probe the tools in a freshly seeded workspace. Project programs
+    # can have side effects at import time.
+    if m.get("workspace_template") and check_template_tools:
         code = ('import glob, importlib.util as u; '
-                f'fs = glob.glob({(materials_root + "/tools/*/*.py")!r}); '
+                'fs = glob.glob("tools/*/*.py"); '
                 "assert fs, 'no tools in robot materials'; "
                 "[(s := u.spec_from_file_location('tool_smoke', f))"
                 '.loader.exec_module(u.module_from_spec(s)) for f in fs]')
@@ -189,10 +188,10 @@ def build_checks(
 
 
 def run_preflight(cfg: dict, sandbox_name: str, agent,
-                 timeout_s: float | None = None, *, materials_root: str = '/workspace') -> dict:
+                 timeout_s: float | None = None, *, check_template_tools: bool = True) -> dict:
     """Return individual verdicts and failure reasons from the sandbox."""
     # Motion and named cameras each get one shared deadline per group.
-    checks = build_checks(cfg, agent, materials_root=materials_root)
+    checks = build_checks(cfg, agent, check_template_tools=check_template_tools)
     if timeout_s is None:
         timeout_s = len(checks) * _CHECK_TIMEOUT_S + 60.0
     lines = ["set -u"]

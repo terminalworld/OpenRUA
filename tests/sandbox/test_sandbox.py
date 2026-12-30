@@ -70,12 +70,13 @@ def test_template_hash_is_deterministic_and_content_sensitive(tmp_path):
     h1, h2 = workspace.template_hash(_cfg()), workspace.template_hash(_cfg())
     assert h1 == h2 and len(h1) == 64
     import shutil
-    clone_root = tmp_path / "workspace_template"
+    clone_root = tmp_path / "workspace"
     shutil.copytree(workspace.template_dir(_cfg()), clone_root)
-    (clone_root / "README.md").write_text("mutated")
     orig = workspace._HERE
     try:
         workspace._HERE = tmp_path
+        assert workspace.template_hash(_cfg()) == h1
+        (clone_root / "README.md").write_text("mutated")
         assert workspace.template_hash(_cfg()) != h1
     finally:
         workspace._HERE = orig

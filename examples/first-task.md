@@ -100,7 +100,9 @@ python3 tools/perception/check_cameras.py
 ```
 
 The second command assumes the project has the camera tools and named
-cameras. If you want an agent on the host to organize several experiments,
+cameras. Check the project copy's `--help`. For a program that takes a
+machine file, pass `--machine .openrua/runtime/machine.yaml` to select this
+connection. If you want an agent on the host to organize several experiments,
 see [Run independent trials](isolated-trials/README.md).
 
 ## 2. What the agent sees
@@ -137,8 +139,8 @@ In a project, start with its README and programs in `tools/`. Read
 
 ## 3. What a session looks like
 
-The first commands of a real session (Codex, from a recorded run's
-`commands.sh`):
+These commands come from a recorded Codex run with the fresh workspace
+shown above. Its `machine.yaml` lives at the workspace root.
 
 ```bash
 sed -n '1,240p' README.md && sed -n '1,260p' machine.yaml

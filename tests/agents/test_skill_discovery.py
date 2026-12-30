@@ -25,13 +25,13 @@ def test_native_discovery_after_new_process_and_profile(tmp_path, agent_name, re
     if present.returncode:
         pytest.skip(f'{image} does not carry {agent_name}; select --native-agent-image')
     async def run():
-        root, home, materials = tmp_path / 'project', tmp_path / 'home', tmp_path / 'materials'
+        root, home = tmp_path / 'project', tmp_path / 'home'
         adapter = agents.get(agent_name)
         source = tmp_path / 'empty-login'; source.mkdir()
         if agent_name == 'claude-code':
             (source / 'settings.json').write_text(json.dumps({'hooks': {'InstructionsLoaded': [
                 {'hooks': [{'type': 'command', 'command': 'cat >> /workspace/loaded-instructions.jsonl'}]}]}}))
-        project_setup.prepare({}, root, materials)
+        materials = project_setup.prepare({}, root, tmp_path / 'sandbox')
         original = '@AGENTS.md\n'
         write_skill(root / '.agents/skills', 'native-probe')
         write_skill(home / 'skills', 'personal-probe')

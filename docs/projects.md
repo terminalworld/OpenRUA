@@ -139,6 +139,11 @@ version in `.openrua/requirements.txt`. A difference in version numbers
 alone does not require edits. If you trust a new copy of the project,
 `openrua config check --trust-workspace` grants access for this check only.
 
+Configuration checks leave your programs alone. In a Git project, use
+`git grep -n -F /robot/tools/` to find tracked scripts or instructions
+that still call the old bundled programs. [Review the project paths](#run-your-project-programs)
+before running them.
+
 To check a particular robot file before saving a choice, run
 `openrua config check --robot ./robot.yaml`. To check just your personal
 preferences, run `openrua config check --user`.
@@ -177,10 +182,6 @@ In the connected sandbox, your agent can run the new program directly.
 ```sh
 python3 tools/perception/px2world.py agentview 320 240
 ```
-
-If you are following the [host script example](../examples/managed-programs.md),
-run `openrua run --name desk python3 tools/perception/px2world.py agentview 320 240`
-from the host.
 
 The program prints the world coordinates of the point at that pixel using
 depth, camera intrinsics and TF. Open `tools/perception/px2world.py` and
@@ -365,9 +366,22 @@ is a read-only mount. Each sandbox sees its own machine description, even
 when two sessions share a project. On the host the mount point is empty.
 OpenRUA keeps any historical `machine.yaml` at the project root intact.
 
-Older commands that use `/robot` still reach the same reference files.
-For new programs, start from the project and use the current connection
-as the source of machine facts.
+### Run your project programs
+
+In a shell with access to the robot's ROS 2 graph, including a managed
+sandbox, run `ros2 topic list` or your project's scripts directly. Opening
+the directory on a different computer gives you the files. To reach the
+robot you also need its ROS environment and network settings. You can
+start your coding agent in a prepared environment with `openrua agent`.
+
+Older paths such as `/robot/machine.yaml` still reach the same reference
+files. **Programs now live in your project only.** If a script used
+`/robot/tools/perception/cam_snap.py`, review `tools/perception/cam_snap.py`
+in your project. If missing, run `openrua init --addons camera` on the host.
+Update the script to use the project path and check its arguments. See
+[available programs](#add-programs-to-your-project) for the other groups.
+Review local motion settings before reusing a motion program. OpenRUA
+leaves your scripts and their paths unchanged.
 
 Project files outlive containers. Declare the dependencies your programs need
 so their environment can be rebuilt; an installation made only inside a
@@ -432,6 +446,9 @@ cd cup-sorting
 openrua exec "Read the project notes and continue the sorting program"
 openrua exec -C /path/to/project "Inspect the saved program"
 ```
+
+An agent on the host can use these commands to launch a task and inspect
+its results. For a batch of isolated trials, see [running experiments](running-experiments.md).
 
 Each invocation starts a new agent session. It reads existing instructions,
 code and notes; it does not automatically continue an earlier conversation.

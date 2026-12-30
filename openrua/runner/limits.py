@@ -1,7 +1,7 @@
 """What the agent may reach beyond the robot, as command-line flags.
 
 The three limits are ``config.schema.Limits``; a free session (openrua,
-run, up, serve) starts from none of them and a trial (openrua bench)
+agent, up, serve) starts from none of them and a trial (openrua bench)
 from its protocol's. A flag left unset keeps that default.
 """
 

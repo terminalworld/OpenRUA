@@ -33,7 +33,7 @@ def test_resource_control_retries_shutdown_without_exposing_a_message_queue(tmp_
     asyncio.run(run())
 
 
-def test_programs_refuse_an_exited_launcher_but_down_still_works(tmp_path):
+def test_status_reports_an_exited_launcher_but_down_still_works(tmp_path):
     from openrua.runner import service
 
     async def run():

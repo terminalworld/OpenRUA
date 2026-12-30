@@ -36,7 +36,7 @@ def _harness(monkeypatch, tmp_path, seen=None):
     monkeypatch.setattr(trial, "bring_up", bring_up)
     monkeypatch.setattr(trial, "sandbox_down", lambda name: None)
     monkeypatch.setattr(trial, "run_preflight",
-                        lambda cfg, sandbox, agent: {"ok": True, "checks": [("x", True)], "failed": []})
+                        lambda cfg, sandbox, agent, **kw: {"ok": True, "checks": [("x", True)], "failed": []})
     monkeypatch.setattr(trial.record, "finalize_trial", lambda *a, **k: None)
     monkeypatch.setattr(trial, "_sandbox_version", lambda sandbox, agent: "9.9.9")
     token = tmp_path / "token.env"

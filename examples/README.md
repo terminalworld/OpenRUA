@@ -48,8 +48,6 @@ a model login or a copy of this repository.
 * [Ask your coding agent to run independent trials](isolated-trials/README.md).
   Have Claude Code or Codex on the host use the experiment script to give
   each task a fresh directory, then compare results and check cleanup.
-* [Test a camera program from the host](managed-programs.md). Run a script
-  in a simulation sandbox when your host shell lacks its ROS 2 environment.
 * [Make a video](../docs/running-experiments.md#making-a-demo-video).
   Replay the terminal alongside the camera recording.
 

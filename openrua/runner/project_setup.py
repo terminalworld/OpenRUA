@@ -25,8 +25,12 @@ def initialize(root: Path) -> None:
     project.initialize(root, instructions_hook=instruction_files)
 
 
-def prepare(cfg: dict, root: Path, materials: Path) -> None:
+def prepare(cfg: dict, root: Path, sandbox_dir: Path) -> Path:
+    # Older sessions kept bundled programs in robot-materials. Leave them
+    # in history when reopening a project with its own editable programs.
+    materials = sandbox_dir / 'connection-reference'
     project.prepare(cfg, root, materials, instructions_hook=instruction_files)
+    return materials
 
 
 def camera_sensors(cfg, *, keep_pattern=False):

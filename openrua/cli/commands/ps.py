@@ -56,7 +56,6 @@ def run(args) -> int:
         facts = inspect_session(args.name, args.home)
         row = {key: facts.get(key) for key in ('status', 'project', 'backend', 'robot', 'service_owner')}
         row['name'] = args.name
-        row['programs_only'] = bool(facts.get('programs_only'))
         if args.json:
             print(json.dumps(row))
         else:
@@ -85,8 +84,9 @@ def run(args) -> int:
 
 def add_parser(sub) -> None:
     p = sub.add_parser(
-        "ps", help="list the attempts running under a runs root (--all: stale claims too)",
-        description="Every trial directory that carries an attempt's claim: the "
+        "ps", help="list trial attempts or inspect a named robot session",
+        description="Use --name to check a session started by openrua up. Otherwise list "
+        "every trial directory that carries an attempt's claim: the "
         "process, when it started, whether it is still working (process alive, or "
         "its containers running), and its container name stem. Check this before "
         "restarting anything that launches trials; a live attempt is run over if a "

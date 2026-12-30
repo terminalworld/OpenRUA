@@ -42,7 +42,7 @@ Its queue orders user instructions, not individual robot movements.
 | Unit | Role | Front door |
 |---|---|---|
 | `openrua/robot/` | the machine, provided by a backend (`up()` dispatches on `machine.backend.kind`). `sim/`: image build, container up/down, the host-side client, and `bridge/`, the simulated robot's own software (`environments/`, `engines/`, `ros/`, `rpc.py`, `main.py`). `real/`: an optional launch command (on the host or in a driver image), `build.py` (a driver image from the directory the config names), a handle that waits for the graph, and `probe.py` (a profile draft from the graph). | `python -m openrua.robot.sim.build` |
-| `openrua/sandbox/` | the agent's task terminal: an Ubuntu + ROS 2 container with the agent installed and `workspace/` seeded (README, `AGENTS.md`, `machine.yaml`, four docs, a few tools). The separate CLI image supports model lookup and sign-in without robot dependencies; both receive installation commands from the agent manifest. | `python -m openrua.sandbox`, `openrua build agent` |
+| `openrua/sandbox/` | the agent's task terminal: an Ubuntu + ROS 2 container with the agent installed. Project sessions mount the project at `/workspace`. Benchmark trials get a fresh workspace with instructions, robot information and starter programs. The separate CLI image supports model lookup and sign-in without robot dependencies; both receive installation commands from the agent manifest. | `python -m openrua.sandbox`, `openrua build agent` |
 | `openrua/proxy/` | a whitelist HTTP proxy, the sandbox's route out when a run limits the agent to its model service (for a simulated robot, its only one); one standing proxy per whitelist. | `python -m openrua.proxy` |
 | `openrua/agents/` | `base.Agent` (the contract), the registry (manifests under `configs/agents/`, the module each names under `entry_point`), the launcher, credentials staging, the prompts. | `python -m openrua.agents launch` |
 | `openrua/runner/` | composition and ownership: `live.py` opens robot resources, `live_state.py` retains their state, `managed.py` adds a native conversation and shared execution owner (and moves it to new resources between turns), `connect.py` is `openrua connect`: the connecting terminal, the checks it asks the host for, and the move to the robot's own terminal. Trial execution stays separate: `main.py` (`openrua bench`, and `run_set`, the trial loop `openrua exec` shares), `limits.py` (the limit flags), `bringup.py` (one resolved config to sandbox + robot, and the sandbox's way out), `trial.py`, `operators.py`, `session.py` (the agent operator across segments), `preflight.py` (every promise the workspace docs make, checked before the agent starts), `record.py` (the only writer under `runs/`), `lock.py`. | `openrua serve`, `up`, `exec`, `bench` |
@@ -226,7 +226,11 @@ restarts resources.
 
 Interactive projects mount their host directory directly at `/workspace`.
 `sandbox/project.py` appends project guidance once and prepares fresh robot
-materials outside the project, mounted read-only at `/robot`. Per-run config
+materials outside the project, mounted read-only at `.openrua/runtime/`.
+The older `/robot` mount points to the same files. Optional programs are
+copied into the project during setup. `openrua bench` seeds a fresh workspace and
+checks that the bundled programs import. Project `exec` skips this import,
+even in a new project directory. Per-run config
 and robot logs are under `<project>/.openrua/runs/`; private profiles, owner
 state and conversation journals remain in the user directory. `config/projects`
 owns exact-directory trust records and non-secret project environment choices.

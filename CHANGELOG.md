@@ -13,20 +13,19 @@ Unreleased until a release is cut, and the release decides its number.
   with `openrua init --addons camera,depth`. Review updates to tracked
   sources with `openrua init --check-addons`. Your edits stay in place.
   Project sessions expose current machine facts at `.openrua/runtime/machine.yaml`.
-  Older `/robot` paths still work. Move any files you already store in
-  `.openrua/runtime/` before starting a session.
+  Move any files you already store in `.openrua/runtime/` before starting
+  a session. Older `/robot/machine.yaml` references still work. If your
+  programs call `/robot/tools/`, [switch to project copies](docs/projects.md#run-your-project-programs).
+  Project startup no longer installs a second set of example programs.
 * Depth and motion starters accept `--machine`. Project motion tools use
   the live manifest by default. The base example now parses tolerances
   separately from its pose. The trial template hash changes with these
   source revisions. Use the original release to reproduce earlier trials.
-
-* [Run a project program from the host](examples/managed-programs.md) with
-  `openrua up --no-agent --detach` and `openrua run`. Inspect a named
-  environment with `openrua ps --name NAME` and release it with `openrua down`.
+* Check a session started with `openrua up` from another terminal with
+  `openrua ps --name NAME`. Use `openrua down --name NAME` to release it.
 * [Browse examples by task](examples/README.md). The new [camera walkthrough](examples/first-view.md)
   shows how to capture table and wrist images in simulation without a model
-  login, then reuse the same project to measure depth. Existing projects
-  need no changes.
+  login, then reuse the same project to measure depth.
 * Codex runs without a selected model use the sandbox CLI's default model for your account.
   Your saved model and explicit selections still take precedence. If Codex
   rejects an unavailable model, `openrua exec` explains how to change it.
@@ -38,8 +37,8 @@ Unreleased until a release is cut, and the release decides its number.
 * Setup shows the configured default separately from your project choice.
   The chat status line shows one startup indicator while the robot connects.
 
-Tested the editor commands in Panda simulation from a clean wheel install.
-Checked camera streams, a saved frame, depth projection and resource cleanup.
+Checked both camera views in separate Panda simulation runs, direct ROS 2
+topic discovery, depth projection and resource cleanup after `exec` and `down`.
 Verified in Panda simulation with Codex and Claude Code reading each other's
 camera programs. Checked model selection and exit in an 80 by 24 terminal.
 
