@@ -95,15 +95,17 @@ def up(cfg: dict, workspace: Path, *, image: str, network: str = "host",
         # network access as an agent.
         proxy_env = ["-e", f"HTTPS_PROXY={url}", "-e", f"HTTP_PROXY={url}"]
     try:
-        inspection = subprocess.run(["docker", "image", "inspect", image],
-                                    capture_output=True)
+        inspection = subprocess.run(["docker", "image", "inspect", "--format", "{{.Id}}", image],
+                                    capture_output=True, text=True, timeout=30)
     except FileNotFoundError as exc:
         raise SandboxError("Cannot inspect the sandbox image: docker was not found on PATH.",
                            hint="Install Docker or configure Podman to provide the docker command.") from exc
-    if inspection.returncode != 0:
-        raise SandboxError(
-            f"sandbox image {image!r} not found; build it first: "
-            "python3 -m openrua.sandbox.build ... (up never builds)")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise SandboxError(f"Could not inspect sandbox image {image!r}. {exc}") from exc
+    if inspection.returncode:
+        reason = inspection.stderr.strip()
+        hint = "Run openrua build sandbox --help for build options." if "No such image" in reason else "Check docker info."
+        raise SandboxError(f"Could not inspect sandbox image {image!r}. {reason}", hint=hint)
     name = name or f"sandbox-{uuid.uuid4().hex[:8]}"
 
     ws = Path(workspace).resolve()

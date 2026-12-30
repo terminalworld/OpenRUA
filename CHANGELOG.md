@@ -9,6 +9,15 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- OpenRUA now checks Docker network routing before reserving a session
+  name. If Docker cannot confirm which ROS domains are in use, startup
+  stops. Check the reported network with `docker network inspect NAME`
+  before retrying. Existing networks are left intact.
+- When a sandbox image is missing, `openrua exec` shows the build command
+  for the selected project. An explicit `openrua build sandbox --distro`
+  builds a shared sandbox. Use `--robot FILE` for a robot's custom packages.
+  A missing local proxy image no longer triggers a registry download.
+
 - In setup, Esc returns to the previous choice or closes the project review.
   Canceling an environment change restores the saved project. Narrow terminals
   show the selected option in full. Existing benchmark files can supply the

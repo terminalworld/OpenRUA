@@ -213,7 +213,8 @@ def test_exec_reports_agent_failure(tmp_path, monkeypatch, proxy_address, capsys
     assert reason in output and str(record.parent) in output
 
 
-def test_missing_simulator_suggests_the_project_recipe(tmp_path, monkeypatch, proxy_address, capsys):
+@pytest.mark.parametrize('key', ['image', 'sandbox_image'])
+def test_missing_image_suggests_the_project_recipe(tmp_path, monkeypatch, proxy_address, capsys, key):
     import shlex
 
     _, token, _, _, _, _ = apparatus(monkeypatch, tmp_path)
@@ -223,7 +224,7 @@ def test_missing_simulator_suggests_the_project_recipe(tmp_path, monkeypatch, pr
     projects.trust(root, home)
     projects.save_selection(root, dict(robot='panda', sim='robosuite', bench='', agent='codex', model=''))
     def missing(cfg, *a, **kw):
-        raise RuntimeError('No such image: ' + cfg['machine']['backend']['image'] + ':latest')
+        raise RuntimeError('No such image: ' + cfg['machine']['backend'][key] + ':latest')
 
     def run_set(cfg, source, args, user_home, label):
         args.token_file = str(token)
@@ -235,8 +236,13 @@ def test_missing_simulator_suggests_the_project_recipe(tmp_path, monkeypatch, pr
     args = build_parser().parse_args(['--home', str(home), 'exec', '-C', str(root), 'inspect'])
     assert execute.run(args) == 1
     lines = capsys.readouterr().out.splitlines()
-    command, = [line for line in lines if line.startswith('openrua build')]
-    assert shlex.split(command) == ['openrua', 'build', '--sim', projects.selection(root)['sim']]
+    command, = [line for line in lines if line.startswith('openrua ')]
+    prefix = ['openrua', '--home', str(home), 'build', '-C', str(root)]
+    if key == 'image':
+        assert shlex.split(command) == [*prefix, '--sim', projects.selection(root)['sim']]
+    else:
+        assert shlex.split(command) == [*prefix, 'sandbox', '--distro', 'humble',
+                                        '--tag', 'openrua-sandbox-humble', '--agent', 'codex']
     monkeypatch.setattr(trial.recovery, '_containers', lambda label: {})
     run, = (root / '.openrua/runs').iterdir()
     assert trial.recovery.inspect_run(home, run)['state'] == 'released'

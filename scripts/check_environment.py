@@ -17,7 +17,7 @@ import uuid
 
 from openrua import agents, config
 from openrua.config.startup import profile_digest
-from openrua.runner.bringup import bring_up, ensure_internal_network, start_episode
+from openrua.runner.bringup import bring_up, start_episode
 from openrua.runner.live import stop_resources
 
 PROBE = r"""
@@ -134,19 +134,20 @@ def main():
             images[role] = {'name': image, 'id': subprocess.check_output(
                 ['docker', 'image', 'inspect', '--format', '{{.Id}}', image], text=True).strip()}
         name = 'openrua-check-' + uuid.uuid4().hex[:12]
-        network = ensure_internal_network(name)
+        network_id = subprocess.check_output(['docker', 'network', 'create', '--internal', name],
+                                             text=True).strip()
         machine = None
         try:
             print('Starting ' + json.dumps(selection), flush=True)
-            _, machine, _ = bring_up(cfg, root, name + '-robot', name + '-sandbox',
-                composed.suite, composed.task_id, network, 'none', (), None,
+            _, machine, _, sandbox = bring_up(cfg, root, name + '-robot', name + '-sandbox',
+                composed.suite, composed.task_id, name, 'none', (), None,
                 root / 'robot.log', home=root)
             info = start_episode(machine, 0)
             assert info.get('language') or info.get('name'), 'scene returned neither a task instruction nor a scene name'
             probe = root / 'probe.py'
             probe.write_text(PROBE)
-            subprocess.run(['docker', 'cp', str(probe), name + '-sandbox:/tmp/probe.py'], check=True)
-            checked = subprocess.run(['docker', 'exec', name + '-sandbox', 'python3', '/tmp/probe.py',
+            subprocess.run(['docker', 'cp', str(probe), sandbox + ':/tmp/probe.py'], check=True)
+            checked = subprocess.run(['docker', 'exec', sandbox, 'python3', '/tmp/probe.py',
                 json.dumps(cfg['machine'])], capture_output=True, text=True, timeout=420)
             if checked.returncode:
                 raise RuntimeError(checked.stdout + checked.stderr)
@@ -159,7 +160,7 @@ def main():
                 version_argv = manifest.fields.get('version_argv')
                 if not version_argv:
                     continue
-                result = subprocess.run(['docker', 'exec', name + '-sandbox', *version_argv],
+                result = subprocess.run(['docker', 'exec', sandbox, *version_argv],
                     capture_output=True, text=True, timeout=30, check=True)
                 versions[manifest.name] = result.stdout.strip()
         except BaseException:
@@ -168,9 +169,9 @@ def main():
             raise
         finally:
             try:
-                if machine: stop_resources(name + '-sandbox', machine.shutdown)
+                if machine: stop_resources(sandbox, machine.shutdown)
             finally:
-                subprocess.run(['docker', 'network', 'rm', network], check=False, capture_output=True)
+                subprocess.run(['docker', 'network', 'rm', network_id], check=True, stdout=subprocess.DEVNULL)
         report = {'status': 'passed', 'selection': selection, 'suite': composed.suite,
                   'task_id': composed.task_id, 'seed': 0, 'profiles_sha256': profile_digest(),
                   'checked_at': datetime.now(timezone.utc).isoformat(), 'images': images,

@@ -97,7 +97,7 @@ def test_live_api_start_skips_native_discovery_and_records_only_mode(tmp_path, m
     monkeypatch.setattr(live, "compose", lambda *a, **kw: SimpleNamespace(
         cfg=cfg, suite=None, task_id=None, robot="fixture", simulator=None, benchmark=None))
     monkeypatch.setattr(live.agents, "resolve_profile", lambda *a, **kw: pytest.fail("must not discover native auth"))
-    monkeypatch.setattr(live, "ensure_internal_network", lambda: "fixture")
+    monkeypatch.setattr(live, "ensure_networks", lambda *args: "fixture")
     monkeypatch.setattr(live, "ensure_proxy", lambda *a, **k: "fixture")
     mounts = []
     def bring_up(*args, **kwargs):

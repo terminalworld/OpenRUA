@@ -17,7 +17,7 @@ from typing import Callable
 from openrua import agents
 from openrua.config import apply_suite_overrides, compose, normalize_arms, paths, projects
 from openrua.config.schema import Limits, sandbox_image
-from openrua.errors import UnavailableError, UsageError
+from openrua.errors import OpenRUAError, UnavailableError, UsageError
 from openrua.proxy.up import ensure as ensure_proxy
 from openrua.robot import not_ready, service_owner
 from openrua.robot.cameras import camera_topics
@@ -25,7 +25,7 @@ from openrua.runner import live_state as state
 from openrua.runner.motion import cancel_motion, motion_actions
 from openrua.runner.record import session_provenance
 from openrua.runner.startup import phase
-from openrua.runner.bringup import (agent_proxy_url, bring_up, ensure_internal_network,
+from openrua.runner.bringup import (agent_proxy_url, bring_up, ensure_networks,
                                     internet_access, start_episode, prepare_sandbox)
 from openrua.sandbox.down import down as sandbox_down
 from openrua.runner import project_setup
@@ -193,17 +193,17 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
     if request.project is None and workdir.exists() and (not workdir.is_dir() or any(workdir.iterdir())):
         raise UsageError(f"working directory is not empty: {workdir}",
                          hint="use --workspace <new-empty-directory>; existing files are retained")
-    if not request.continuing:
-        state.reserve(request.name, request.home)
-    if request.project is None:
-        workdir.mkdir(parents=True, exist_ok=True)
     limits = Limits(**(request.limits or {})).model_dump()
     with phase('Preparing Docker networking'):
-        network = ensure_internal_network()
+        network = ensure_networks(cfg["machine"]["backend"], limits["internet"])
         # A proxy only when the agent may reach no more than its model
         # service; otherwise the sandbox goes out directly.
         proxy_url = (ensure_proxy(network, "\n".join(adapter.whitelist))
                      if limits["internet"] == "model-only" else "")
+    if not request.continuing:
+        state.reserve(request.name, request.home)
+    if request.project is None:
+        workdir.mkdir(parents=True, exist_ok=True)
     # cfg["agent"] is already the chosen agent's (compose took --agent):
     # its model, version, login directory and options are that agent's.
     model = request.model or cfg_agent.get("model") or adapter.default_model
@@ -280,9 +280,12 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
             sandbox_down(cid)
         if not isinstance(e, Exception):
             raise
+        if isinstance(e, OpenRUAError) and e.hint:
+            raise
         component = 'environment' if interactive else 'robot'
+        log = workdir / 'robot.log'
         raise UnavailableError(f"[up] {component} failed to come up: {e}",
-                               hint=f"read {workdir / 'robot.log'}") from e
+                               hint=f"Read {log}" if log.is_file() else "") from e
 
     try:
         with phase('Checking agent tools'):

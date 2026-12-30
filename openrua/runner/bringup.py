@@ -134,7 +134,7 @@ def sandbox_reachability(backend: dict, network: str, robot_name: str,
     if backend.get("kind") != "real":
         return {"network": network, "static_peer": robot_name,
                 "peers_xml": peers_profile([robot_name]), "internet": internet,
-                "networks": (INTERNET_NETWORK,) if internet == "open" else (), "env": ()}
+                "networks": routed_networks(backend, internet), "env": ()}
     if internet.startswith("proxy:"):
         internet = "proxy:" + agent_proxy_url(backend, internet.split(":", 1)[1])
     discovery = backend.get("discovery", {})
@@ -216,17 +216,24 @@ def domains_in_use(network: str) -> dict[int, tuple[str, str]]:
     cannot be asked is not evidence that nothing is running, so the
     answer is then "unknown" (an exception), not "free".
     """
-    names = subprocess.run(
-        ["docker", "ps", "--filter", f"network={network}", "--format", "{{.Names}}"],
-        capture_output=True, text=True, timeout=30, check=True).stdout.split()
-    if not names:
-        return {}
-    r = subprocess.run(["docker", "inspect", *names],
-                       capture_output=True, text=True, timeout=60)
-    # A container that vanished between ps and inspect (a bring-up that
-    # lost its domain backing off) makes docker exit 1 while still
-    # printing the rest; the rest is what matters.
-    infos = json.loads(r.stdout) if r.stdout.strip() else []
+    try:
+        names = subprocess.run(
+            ["docker", "ps", "--filter", f"network={network}", "--format", "{{.Names}}"],
+            capture_output=True, text=True, timeout=30, check=True).stdout.split()
+        if not names:
+            return {}
+        r = subprocess.run(["docker", "inspect", *names],
+                           capture_output=True, text=True, timeout=60)
+        # Docker still reports the surviving containers if another run ended
+        # between ps and inspect. Other failures leave domain ownership unknown.
+        if r.returncode and (not r.stderr.strip() or
+                             any("No such object:" not in line for line in r.stderr.splitlines())):
+            r.check_returncode()
+        infos = json.loads(r.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        reason = exc.stderr if isinstance(exc, subprocess.CalledProcessError) and exc.stderr else str(exc)
+        raise UnavailableError(f"Could not check ROS domains on {network!r}. {reason.strip()}",
+                               hint="Check docker info, then retry.") from exc
     used: dict[int, tuple[str, str]] = {}
     for info in infos:
         env = dict(e.split("=", 1) for e in info["Config"].get("Env") or [] if "=" in e)
@@ -282,10 +289,13 @@ def claim_domain(network: str, requested: int | None,
         name, cid = start(domain)
         try:
             holder = domains_in_use(network).get(domain)
+            if holder is None:
+                raise UnavailableError(f"Could not confirm {name!r} on ROS domain {domain}.",
+                                       hint=f"Check docker network inspect {network} before retrying.")
         except BaseException:
             stop(cid)      # never leave the container we just started behind
             raise
-        if holder is None or holder[1] == name:
+        if holder[1] == name:
             print(f"[bringup] ROS_DOMAIN_ID {domain}: lowest free on {network}", flush=True)
             return domain, cid
         print(f"[bringup] ROS_DOMAIN_ID {domain} was taken by {holder[1]} first; "
@@ -352,8 +362,6 @@ def prepare_sandbox(cfg: dict, dest: Path, sim_name: str, sandbox_name: str,
         # Native agents distinguish personal and project skills through HOME.
         # A project equal to HOME can hide native project skills entirely.
         reach['env'] = (*reach['env'], 'HOME=/home/robot')
-    for routed in reach["networks"]:
-        ensure_network(routed, internal=False)
 
     def start_sandbox(domain: int) -> tuple[str, str]:
         cid = sandbox_up(
@@ -463,11 +471,41 @@ def _stage(src: Path, dest: Path) -> str:
 
 
 def ensure_network(name: str, internal: bool) -> str:
-    """Create the docker network unless it exists; returns its name."""
-    subprocess.run(["docker", "network", "create", *(["--internal"] if internal else []), name],
-                   capture_output=True)
+    """Only reuse a network with the requested routing policy."""
+    try:
+        created = subprocess.run(
+            ["docker", "network", "create", *(["--internal"] if internal else []), name],
+            capture_output=True, text=True, timeout=30)
+        if not created.returncode:
+            return name
+        # A concurrent launch may have created it first.
+        existing = subprocess.run(
+            ["docker", "network", "inspect", "--format", "{{.Internal}}", name],
+            capture_output=True, text=True, timeout=30)
+    except FileNotFoundError as exc:
+        raise UnavailableError("Docker was not found on PATH.",
+                               hint="Install Docker or configure Podman to provide the docker command.") from exc
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise UnavailableError(f"Could not prepare network {name!r}. {exc}",
+                               hint="Check docker info, then retry.") from exc
+    if existing.returncode or existing.stdout.strip() not in ("true", "false"):
+        reason = created.stderr.strip() or existing.stderr.strip()
+        raise UnavailableError(f"Could not verify network {name!r}. {reason}",
+                               hint="Check docker info, then retry.")
+    if (existing.stdout.strip() == "true") != internal:
+        expected = "internal" if internal else "routed"
+        raise UnavailableError(f"Network {name!r} already exists. OpenRUA needs it to be {expected}.",
+                               hint=f"Check docker network inspect {name} and resolve the name conflict before retrying.")
     return name
 
 
-def ensure_internal_network(name: str = "openrua-internal") -> str:
-    return ensure_network(name, internal=True)
+def routed_networks(backend: dict, internet: str) -> tuple[str, ...]:
+    return (INTERNET_NETWORK,) if backend["kind"] == "sim" and internet == "open" else ()
+
+
+def ensure_networks(backend: dict, internet: str) -> str:
+    """Check shared networks before a session claims its own directory."""
+    network = ensure_network("openrua-internal", internal=True)
+    for name in routed_networks(backend, internet):
+        ensure_network(name, internal=False)
+    return network
