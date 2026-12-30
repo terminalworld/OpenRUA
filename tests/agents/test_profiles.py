@@ -143,7 +143,7 @@ def test_live_and_trial_consume_the_external_profile_hook(external_profile, tmp_
     robot.power_off()
     assert seen[0][1:] == (f"{source / 'credentials'}:/native/credentials", f"{source / 'oauth'}:/native/oauth")
 
-    monkeypatch.setattr(trial, "run_preflight", lambda *a: {"ok": True, "checks": [], "failed": []})
+    monkeypatch.setattr(trial, "run_preflight", lambda *a, **kw: {"ok": True, "checks": [], "failed": []})
     monkeypatch.setattr(trial, "_sandbox_version", lambda *a: "fixture")
     collected = []
     monkeypatch.setattr(trial.record, "finalize_trial", lambda *a, **kw: collected.append(kw["profile_dir"]))

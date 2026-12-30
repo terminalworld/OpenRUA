@@ -1,6 +1,7 @@
 """Persistent project files survive new native processes and conversation reopening."""
 
 import asyncio
+from pathlib import Path
 from dataclasses import replace
 import sys
 from types import SimpleNamespace
@@ -38,7 +39,14 @@ def test_project_files_and_instructions_survive_new_connections(tmp_path):
     assert instructions.startswith(existing['AGENTS.md']) and '.openrua/runtime/README.md' in instructions
     assert (first / 'machine.yaml').read_text() == 'old connection'
     assert (second / 'machine.yaml').read_text() != 'old connection'
-    assert 'python3 /workspace/.openrua/runtime/tools/' in (second / 'README.md').read_text()
+    assert not (second / 'tools').exists()
+    assert 'ros2 topic list' in (second / 'README.md').read_text()
+    assert 'Optional project tool' in (second / 'docs/20-perception.md').read_text()
+    from openrua.sandbox import workspace
+    delivered = {p.relative_to(second): p.read_bytes() for p in second.rglob('*')
+                 if p.is_file() and p.name != 'machine.yaml'}
+    assert project.template_hash(cfg) == workspace.content_hash(delivered)
+    assert project.template_hash(cfg) != workspace.template_hash(cfg)
     for name in ('10-machine.md', '20-perception.md', '30-action.md'):
         document = (second / 'docs' / name).read_text()
         assert 'open("/workspace/.openrua/runtime/machine.yaml")' in document
@@ -112,6 +120,29 @@ def test_continuing_resources_keeps_the_original_authentication(resources, tmp_p
     assert after['mounts'] == facts['mounts']
     assert len([c for c in calls if not isinstance(c, str) and c[0] == 'profile']) == before
     robot.power_off()
+
+
+def test_reopen_keeps_old_tools_in_history_only(resources, tmp_path, proxy_address, agent_cli_ok):
+    request, _, _ = resources
+    request = replace(request, project=tmp_path / 'project')
+    live.open_robot(request).power_off()
+    facts = live_state.load(request.name, request.home, require_running=False)
+    previous = live_state.path(request.name, request.home).parent / 'robot-materials'
+    tool = previous / 'tools/action/move.py'
+    tool.parent.mkdir(parents=True)
+    tool.write_text('old example')
+    facts['mounts'] = [f'{previous}:/robot:ro', f'{previous}:{project.RUNTIME}:ro']
+    live_state.save(request.name, request.home, **facts)
+    robot = live.open_robot(replace(request, continuing=True))
+    try:
+        mounts = live_state.load(request.name, request.home)['mounts']
+        for destination in ('/robot', project.RUNTIME):
+            source, = [m.split(':')[0] for m in mounts if m.endswith(f':{destination}:ro')]
+            assert (Path(source) / 'skills.md').exists()
+            assert not (Path(source) / 'tools').exists()
+        assert tool.read_text() == 'old example'
+    finally:
+        robot.power_off()
 
 
 def test_new_conversation_and_resumed_conversation_share_project_with_real_children(tmp_path, monkeypatch):

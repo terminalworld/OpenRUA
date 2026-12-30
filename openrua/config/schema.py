@@ -89,7 +89,7 @@ class Clock(Strict):
 
 class Limits(Strict):
     """What the agent may reach beyond the robot. The defaults are a free
-    session's (openrua, run, up): nothing is limited, and the agent CLI
+    session's (openrua, agent, up): nothing is limited, and the agent CLI
     behaves as its user has it set up."""
     internet: Literal["open", "model-only"] = Field(
         default="open", description="open: the sandbox reaches the internet; model-only: "
@@ -621,7 +621,7 @@ class ArmSpec(Strict):
 class Machine(Strict):
     backend: Backend = Field(description="how the robot is provided: kind: sim | real")
     workspace_template: str | None = Field(
-        default="workspace", description="workspace tree seeded into the sandbox; null = none")
+        default="workspace", description="project reference documents and full benchmark workspace template; null = none")
     engine_model: str | None = Field(default=None, description="the robot's name inside "
                                      "the simulator (robosuite: Panda, PandaOmron)")
     controller: str = Field(default="JOINT_POSITION", description="robosuite controller")
@@ -675,7 +675,7 @@ class RobotType(Strict):
     planning: Planning | None = Field(default=None, description="the MoveIt planner")
     base: Base | None = Field(default=None, description="the mobile base; null = fixed")
     workspace_template: str | None = Field(
-        default="workspace", description="workspace tree seeded into the sandbox; null = none")
+        default="workspace", description="project reference documents and full benchmark workspace template; null = none")
     notes: Notes | None = Field(default=None, description=_NOTES_DESCRIPTION)
 
 

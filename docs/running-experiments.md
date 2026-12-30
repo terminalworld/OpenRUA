@@ -342,7 +342,7 @@ and `sandbox_run_args`, `gpu_render`, `record` (the cameras recorded,
 or null), `host`, `ros_domain`, and the run's task ids and seeds. Two trials with equal hashes and digests ran the
 same declared trial inputs. Project `exec` records a `project` path and
 `robot_materials_template_sha256` in place of `workspace_template_sha256`:
-the template describes `/robot`, while project contents may evolve between
+the hash covers the reference documents in `.openrua/runtime/`. Project files can change between
 runs. Equal template and image hashes do not identify equal project files.
 
 The trial's provenance is written before startup and updated before the operator

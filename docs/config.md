@@ -39,7 +39,7 @@ A robots/<type>.yaml: what is true of this robot wherever it runs. No cameras, n
 | `ports` | [Ports](#ports) |  | the ROS 2 names the robot serves (single arm) |
 | `planning` | [Planning](#planning) \| null | None | the MoveIt planner |
 | `base` | [Base](#base) \| null | None | the mobile base; null = fixed |
-| `workspace_template` | str \| null | 'workspace' | workspace tree seeded into the sandbox; null = none |
+| `workspace_template` | str \| null | 'workspace' | project reference documents and full benchmark workspace template; null = none |
 | `notes` | dict['timing' \| 'joint_state' \| 'joint_trajectory' \| 'cartesian_twist' \| 'gripper' \| 'base_twist' \| 'odometry' \| 'wrench' \| 'camera' \| 'planning', list[str]] \| null | None | observations no field can say, by the manifest kind they concern: timing, joint_state, joint_trajectory, cartesian_twist, gripper, base_twist, odometry, wrench, camera, planning |
 
 ## RobotFacts
@@ -183,7 +183,7 @@ A robots/<name>.yaml describing one particular robot, usually a real one: its ``
 | key | type | default | meaning |
 |---|---|---|---|
 | `backend` | [SimBackend](#simbackend) \| [RealBackend](#realbackend) | **required** | how the robot is provided: kind: sim \| real |
-| `workspace_template` | str \| null | 'workspace' | workspace tree seeded into the sandbox; null = none |
+| `workspace_template` | str \| null | 'workspace' | project reference documents and full benchmark workspace template; null = none |
 | `engine_model` | str \| null | None | the robot's name inside the simulator (robosuite: Panda, PandaOmron) |
 | `controller` | str | 'JOINT_POSITION' | robosuite controller |
 | `controller_config` | str \| null | None | controller json: a bundled name under robots/controllers/ or a path relative to the file naming it |
@@ -473,7 +473,7 @@ A benchmarks/<name>.yaml as written.
 
 ## Limits
 
-What the agent may reach beyond the robot. The defaults are a free session's (openrua, run, up): nothing is limited, and the agent CLI behaves as its user has it set up.
+What the agent may reach beyond the robot. The defaults are a free session's (openrua, agent, up): nothing is limited, and the agent CLI behaves as its user has it set up.
 
 | key | type | default | meaning |
 |---|---|---|---|

@@ -60,7 +60,6 @@ def connection(tmp_path, monkeypatch):
     resolved = Composed(cfg, None, None, 'fixture', None, None)
     monkeypatch.setattr(module, 'compose', lambda *a, **kw: deepcopy(resolved))
     monkeypatch.setattr(module, 'normalize_arms', lambda _: None)
-    monkeypatch.setattr(module.project_setup, 'prepare', lambda *a: None)
     # Container preparation is exercised separately; these handovers replace
     # their environment factory with a controlled resource owner.
     monkeypatch.setattr(Maintenance, '_prepare_environment', lambda *a: None)

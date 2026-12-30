@@ -273,7 +273,7 @@ def _run_set(cfg: dict, cfg_path: Path, args: argparse.Namespace, home: Path,
                        version=cfg.get("agent", {}).get("version"))
     prov = {**record.provenance(
         cfg_path, cfg, args, agent=agent,
-        template_hash=workspace.template_hash(cfg),
+        template_hash=workspace.template_hash(cfg) if project_root is None else project.template_hash(cfg),
         prompt=prompt, resume_prompt=agents.RESUME_PROMPT,
         code_root=paths.code_root(), proxy_image=proxy.IMAGE,
     ), "input_config": input_config}

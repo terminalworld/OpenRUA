@@ -26,7 +26,14 @@ def template_dir(cfg: dict) -> Path | None:
     """The configured template tree (a directory name under this package),
     or None when the config seeds no workspace (cold-start arm)."""
     name = cfg.get("machine", {}).get("workspace_template")
-    return (_HERE / name) if name else None
+    if not name:
+        return None
+    root = _HERE / name
+    if not root.is_dir():
+        raise SandboxError(
+            f"workspace_template {root.name!r} not found under the "
+            f"sandbox package ({root.parent})")
+    return root
 
 
 ADDONS = _HERE / "addons"
@@ -49,22 +56,17 @@ def template_files(root: Path) -> dict[Path, Path]:
     return files
 
 
-def seed(cfg: dict, dest: Path, *, scene_defaults: bool = False) -> None:
+def seed(cfg: dict, dest: Path) -> None:
     """Fresh per-trial workspace: template copy + generated machine.yaml.
     No-op when no template is configured."""
     root = template_dir(cfg)
     if not root:
         return
-    if not root.is_dir():
-        # A config typo must not surface as a copytree traceback.
-        raise SandboxError(
-            f"workspace_template {root.name!r} not found under the "
-            f"sandbox package ({root.parent})")
     for relative, source in template_files(root).items():
         target = dest / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
-    write_machine_manifest(cfg, dest / "machine.yaml", scene_defaults=scene_defaults)
+    write_machine_manifest(cfg, dest / "machine.yaml")
 
 
 def template_hash(cfg: dict) -> str:
@@ -73,11 +75,16 @@ def template_hash(cfg: dict) -> str:
     root = template_dir(cfg)
     if not root:
         return ""
+    return content_hash({name: path.read_bytes() for name, path in template_files(root).items()})
+
+
+def content_hash(files: dict[Path, bytes]) -> str:
+    """Identify the files delivered by a template, independent of their source."""
     h = hashlib.sha256()
-    for relative, source in sorted(template_files(root).items()):
+    for relative, content in sorted(files.items()):
         # Delimit names and hash contents separately so file boundaries matter.
         h.update(str(relative).encode() + b"\0")
-        h.update(hashlib.sha256(source.read_bytes()).digest())
+        h.update(hashlib.sha256(content).digest())
     return h.hexdigest()
 
 

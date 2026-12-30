@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from pathlib import Path
 import subprocess
 import sys
 
@@ -99,10 +100,11 @@ def test_two_exec_tasks_share_project_and_keep_separate_records(
         assert rec['service_owner'] == prov['service_owner'] == ('external' if backend == 'real' else 'openrua')
         assert rec['containers']['sandbox_id'] == prov['containers']['sandbox_id']
         assert 'workspace_template_sha256' not in rec and 'workspace_template_sha256' not in prov
-        assert 'robot_materials_template_sha256' in rec
+        assert rec['robot_materials_template_sha256'] == prov['robot_materials_template_sha256']
+        assert not (Path(old.split(':')[0]) / 'tools').exists()
         assert prov['prompt_sha256'] == hashlib.sha256(project.PROMPT.encode()).hexdigest()
         assert rec['anomaly'] is None
-    assert checks == [{'materials_root': '/workspace/.openrua/runtime'}] * 2
+    assert checks == [{'check_template_tools': False}] * 2
     assert prompts == [project.PROMPT] * 2
     assert (root.stat().st_mode & 0o777) == 0o750
     for name, content in historical.items():
@@ -128,7 +130,7 @@ def test_bench_keeps_original_prompt_and_does_not_read_the_current_project(
                                      '--operator', 'agent'])
     args.token_file, args.credentials_dir = str(token), str(tmp_path / 'credentials')
     assert main.run(args) == 0
-    assert prompts == [agents.PROMPT] and checks == [{}]
+    assert prompts == [agents.PROMPT] and checks == [{'check_template_tools': True}]
     assert 'prompt_file' not in seen[0]
     assert 'workspace' not in calls[0][2] and 'seed_workspace' not in calls[0][2]
     assert not (root / '.openrua').exists()

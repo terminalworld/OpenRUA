@@ -19,7 +19,7 @@ from openrua.runner.limits import limit_overrides
 
 # Command arguments belong here; the service launcher only sees explicit argv.
 SELECTION = projects.FIELDS
-RESOURCE_OPTIONS = up.RESOURCE_OPTIONS + ('permissions', 'port')
+RESOURCE_OPTIONS = ('task_suite', 'task_id', 'init_state', 'task', 'workspace', 'ros_domain', 'permissions', 'port')
 
 
 def add_options(parser) -> None:
@@ -189,7 +189,20 @@ def launch(args, values: dict[str, str]):
     if directory.exists():
         raise UsageError(f'session name {name!r} already has retained or running work',
                          hint='reconnect with --name only, or choose a new name; files are never overwritten')
-    argv = up.owner_argv('serve', args, values, RESOURCE_OPTIONS)
+    argv = [sys.executable, '-m', 'openrua', '--home', str(args.home), 'serve']
+    if values['robot']:
+        argv.append(values['robot'])
+    for key in ('sim', 'bench', 'agent', 'model', 'name'):
+        if values[key] or key in ('sim', 'bench'):
+            argv.append('--' + key + '=' + (values[key] or ''))
+    for key in RESOURCE_OPTIONS:
+        value = getattr(args, key)
+        if value is not None:
+            argv.append(f"--{key.replace('_', '-')}={value}")
+    for key, value in limit_overrides(args).items():
+        flag = key.replace('_', '-')
+        argv.append(f'--{flag}' if value is True else f'--no-{flag}' if value is False
+                    else f'--{flag}={value}')
     logs = paths.launch_dir(name, args.home)
     return service.start(argv, directory / 'endpoint.json', logs / 'service.log', logs / 'start.lock')
 

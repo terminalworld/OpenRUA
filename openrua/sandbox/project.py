@@ -6,8 +6,7 @@ import fcntl
 from pathlib import Path
 import re
 
-from openrua.sandbox import SandboxError
-from openrua.sandbox.workspace import seed
+from openrua.sandbox import SandboxError, workspace
 
 WORKFLOW = """\
 Start with the project's instructions and the program for this task. Check
@@ -97,28 +96,56 @@ def runtime_mounts(root: Path, materials: Path, mounts: tuple) -> tuple:
     return (*kept, *(f'{materials}:{dest}:ro' for dest in destinations))
 
 
-def prepare(cfg: dict, root: Path, materials: Path, *, instructions_hook=None) -> None:
-    """Preserve project contents; seed current robot materials outside them."""
-    initialize(root, instructions_hook=instructions_hook)
-    seed(cfg, materials, scene_defaults=True)
-    materials.mkdir(parents=True, exist_ok=True)
-    for document in materials.rglob('*.md'):
-        text = document.read_text().replace('python3 tools/', f'python3 {RUNTIME}/tools/')
-        text = re.sub(r'(?<![\w/.-])machine\.yaml\b', f'{RUNTIME}/machine.yaml', text)
+REFERENCE = f"""# Current connection
+
+Read `{RUNTIME}/machine.yaml` and check the live graph with `ros2 topic list`.
+See docs/ for machine facts, perception, actions and examples.
+
+Use this project's own programs. Examples under tools/ are optional. Review
+the local files and their --help first. Where supported, pass
+--machine {RUNTIME}/machine.yaml for this connection. If a motion program
+refuses a target, investigate the reason before trying another program.
+
+For older instructions that refer to /robot/tools/, review the corresponding
+project file under tools/. On the host, openrua init --help lists optional
+programs you can add to the project.
+
+## Working in this project
+
+{WORKFLOW}"""
+
+
+def reference_files(cfg: dict) -> dict[Path, bytes]:
+    """Project connections supply a reference. Programs belong to the project."""
+    root = workspace.template_dir(cfg)
+    if not root:
+        return {}
+    files = {Path('README.md'): REFERENCE.encode()}
+    for document in (root / 'docs').glob('*.md'):
+        text = re.sub(r'(?<![\w/.-])machine\.yaml\b', f'{RUNTIME}/machine.yaml', document.read_text())
         text = text.replace('at the workspace root. Read it first.',
                             'in the read-only robot materials. Read it first.')
-        if document == materials / 'README.md' and WORKFLOW not in text:
-            guidance = WORKFLOW + (
-                '\nCommands in this reference use the bundled examples. Prefer the project programs. '
-                'If a motion program refuses a target, investigate the reason before trying another program.\n')
-            if (root / 'tools/perception').is_dir():
-                guidance += (
-                    '\nFor camera work, inspect the project programs in tools/perception/ first. '
-                    'If installed, use check_cameras.py for named cameras and cam_snap.py for a frame. '
-                    'If supported, pass --machine /workspace/.openrua/runtime/machine.yaml for this connection. '
-                    'Check the live topics for cameras chosen by the scene.\n')
-            text = text.replace('## Map', '## Working in this project\n\n' + guidance + '\n## Map', 1)
-        document.write_text(text)
+        text = text.replace('**Tool**:', '**Optional project tool**:')
+        files[document.relative_to(root)] = text.encode()
+    return files
+
+
+def template_hash(cfg: dict) -> str:
+    files = reference_files(cfg)
+    return workspace.content_hash(files) if files else ''
+
+
+def prepare(cfg: dict, root: Path, materials: Path, *, instructions_hook=None) -> None:
+    """Preserve project contents and prepare the current connection separately."""
+    initialize(root, instructions_hook=instructions_hook)
+    materials.mkdir(parents=True, exist_ok=True)
+    files = reference_files(cfg)
+    for name, content in files.items():
+        target = materials / name
+        target.parent.mkdir(exist_ok=True)
+        target.write_bytes(content)
+    if files:
+        workspace.write_machine_manifest(cfg, materials / 'machine.yaml', scene_defaults=True)
 
 
 def initialize(root: Path, *, instructions_hook=None) -> None:

@@ -96,14 +96,13 @@ start or reconnect (without a subcommand):
 | `update` | update one coding agent in an existing tool image |
 | `exec` | the agent does one task on its own; the run is recorded |
 | `up` | bring a robot up with a sandbox terminal on it |
-| `run` | run a program in an existing project sandbox |
 | `connect` | connect a real robot, your coding agent doing the work |
 | `serve` | own a robot and shared native conversation for local clients |
 | `session` | inspect, queue messages, pause/resume or end a shared session |
 | `agent` | your coding agent's own terminal, on a robot |
 | `down` | stop owned resources and keep project files |
 | `bench` | run a benchmark: one trial per task and seed |
-| `ps` | list the attempts running under a runs root (--all: stale claims too) |
+| `ps` | list trial attempts or inspect a named robot session |
 | `demo` | export camera videos or a terminal and camera demo from a recorded trial |
 | `probe` | draft a robot profile from a live ROS 2 graph |
 | `config` | view, check or save project settings; --user for personal preferences |
@@ -433,14 +432,13 @@ usage: openrua up [-h] [--sim SIM] [--bench BENCH] [--task-suite TASK_SUITE]
                   [--trust-workspace] [--ros-domain ROS_DOMAIN]
                   [--internet {open,model-only}]
                   [--web-search | --no-web-search]
-                  [--account-connectors | --no-account-connectors] [--detach]
-                  [--no-agent] [--model MODEL]
+                  [--account-connectors | --no-account-connectors]
+                  [--model MODEL]
                   [robot]
 
-Bring a robot up (simulated: boot its container; real: join its graph). Ctrl-C
-releases resources in foreground mode. Use --detach for background work, then
-openrua down to stop it. Choose --no-agent to run programs from your editor
-with openrua run.
+Bring a robot up (simulated: boot its container; real: join its graph) and
+stay in the foreground. Open another terminal for openrua agent. Ctrl+C
+releases owned resources.
 
 positional arguments:
   robot                 robot: a type or your robot's file (openrua robots),
@@ -483,31 +481,7 @@ options:
                         what your account brings beyond the CLI: its
                         connectors or apps, synced skills and plugins
                         (default: not limited)
-  --detach, -d          start in the background and wait for the resource
-                        owner to be ready
-  --no-agent            prepare a sandbox for openrua run without loading
-                        agent credentials
   --model MODEL         model (default: the project's or configured agent's)
-```
-
-## openrua run
-
-```
-usage: openrua run [-h] [--name NAME] [-C WORKSPACE] ...
-
-Run a project program in a named sandbox without starting a model. Start the
-environment with openrua up --no-agent. Pass a command and its arguments after
---. The program runs as the robot user in /workspace and returns its own exit
-status. Stop the environment with openrua down.
-
-positional arguments:
-  command               program and arguments
-
-options:
-  -h, --help            show this help message and exit
-  --name NAME           session created by openrua up
-  -C WORKSPACE, --workspace WORKSPACE
-                        project directory (default: current directory)
 ```
 
 ## openrua connect
@@ -981,12 +955,12 @@ options:
 usage: openrua ps [-h] [--name NAME | --run DIR] [--all] [--runs-root
                   RUNS_ROOT] [--json]
 
-Every trial directory that carries an attempt's claim: the process, when it
-started, whether it is still working (process alive, or its containers
-running), and its container name stem. Check this before restarting anything
-that launches trials; a live attempt is run over if a second writer starts on
-its directory. A stale claim is a crashed attempt and is taken over by the
-next run.
+Use --name to check a session started by openrua up. Otherwise list every
+trial directory that carries an attempt's claim: the process, when it started,
+whether it is still working (process alive, or its containers running), and
+its container name stem. Check this before restarting anything that launches
+trials; a live attempt is run over if a second writer starts on its directory.
+A stale claim is a crashed attempt and is taken over by the next run.
 
 options:
   -h, --help            show this help message and exit

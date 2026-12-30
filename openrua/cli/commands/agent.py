@@ -77,8 +77,8 @@ def _running(home: Path, project: Path | None = None) -> list[str]:
 
 def _argv(args, name: str, agent: str | None, prompt: str | None) -> tuple[list[str], dict]:
     st = state.load(name, args.home)
-    if st.get("programs_only"):
-        raise UsageError(f"Use openrua run --name {name} for this program sandbox. To release it, use openrua down --name {name}.")
+    if not st.get('agent'):
+        raise UsageError(f"Session {name} has no agent profile. Release it with openrua down --name {name}.")
     adapter = agents.get(agent or st.get("agent_spec", st["agent"]), args.home,
                          version=None if agent else st.get("agent_version"))
     argv = adapter.interactive_argv(

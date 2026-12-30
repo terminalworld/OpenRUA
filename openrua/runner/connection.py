@@ -90,8 +90,8 @@ class Connection:
         self.resolved, self.directory = resolved, directory
         self.config_path, self.robot_log = config_path, directory / 'robot.log'
         if self.request.project is not None:
-            materials = live_state.path(self.request.name, self.request.home).parent / 'robot-materials'
-            project_setup.prepare(cfg, self.request.project, materials)
+            sandbox_dir = live_state.path(self.request.name, self.request.home).parent
+            materials = project_setup.prepare(cfg, self.request.project, sandbox_dir)
             from openrua.runner.robot_client import guide
             guide(materials)
         try:

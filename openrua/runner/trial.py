@@ -339,7 +339,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
         # Which workspace the agent actually got. The run-level
         # config.json carries this too, but only a trial-level stamp can
         # tell trials apart after a mid-campaign template edit.
-        "workspace_template_sha256": workspace.template_hash(cfg),
+        "workspace_template_sha256": workspace.template_hash(cfg) if project_root is None else project.template_hash(cfg),
         # Names identify attempts (uuid tag): the handle that joins this
         # record to docker events and logs when a container dies
         # out-of-band.
@@ -462,8 +462,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
         record.write_trial_provenance(trial_dir, record.scrub_value(trial_provenance, secrets))
         mounts = profile.mounts
         if project_root is not None:
-            materials = paths.sandbox_dir(stem, home) / 'robot-materials'
-            project_setup.prepare(cfg, project_root, materials)
+            materials = project_setup.prepare(cfg, project_root, paths.sandbox_dir(stem, home))
             from openrua.runner.skills import prepare as prepare_skills
             mounts = project.runtime_mounts(project_root, materials, mounts)
             mounts = (*mounts, *prepare_skills(project_root, paths.home(home), agent, materials))
@@ -504,8 +503,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
         # asserted from the sandbox before the agent starts. Red refuses
         # the trial as an anomaly; the agent never pays for a wrong
         # description.
-        conf = run_preflight(cfg, sandbox_id, agent,
-                             **({'materials_root': project.RUNTIME} if project_root is not None else {}))
+        conf = run_preflight(cfg, sandbox_id, agent, check_template_tools=project_root is None)
         rec["preflight"] = conf["checks"]
         if not conf["ok"]:
             if conf.get("details"):
