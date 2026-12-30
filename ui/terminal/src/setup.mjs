@@ -1,6 +1,6 @@
 import {Container, Input, Text} from '@earendil-works/pi-tui';
 import {Screen} from './surface.mjs';
-import {bold, muted, plain, truncateToWidth} from './view.mjs';
+import {bold, muted, plain} from './view.mjs';
 import {selection} from './selection.mjs';
 
 export class Setup extends Screen {
@@ -9,6 +9,7 @@ export class Setup extends Screen {
     this.spec = spec; this.values = {...spec.values};
     this.authentication = {...spec.authentication}; this.positions = new Map();
     this.initOnly = spec.init_only;
+    this.previousEnvironment = spec.previous_environment;
     this.intent = spec.intent || 'start';
     this.agentStep = spec.agent_step ?? spec.view === 'agent-step';
     this.ui.setHeading('OpenRUA · Setup', spec.project || spec.location);
@@ -26,25 +27,38 @@ export class Setup extends Screen {
     else if (view === 'environment') this.environment();
     else this.menu();
   }
-  submit(action) {
-    this.finish({action, values: {...this.values}, intent: this.intent, view: 'review', agent_step: this.agentStep});
+  finish(result) {
+    if (this.previousEnvironment && ['agent', 'models'].includes(result?.action)) {
+      result.previous_environment = this.previousEnvironment;
+    }
+    super.finish(result);
   }
-  list(path, title, items, select, back, {selected, summary = []} = {}) {
+  submit(action) {
+    const view = this.view === 'Environment' && !this.previousEnvironment ? 'environment' : 'review';
+    this.finish({action, values: {...this.values}, intent: this.intent, view, agent_step: this.agentStep});
+  }
+  list(path, title, items, select, back, {selected, summary = [], close = false} = {}) {
     this.body.clear(); this.view = path;
     this.body.addChild(new Text(muted(path), 0, 0));
     this.body.addChild(new Text(bold(title), 0, 0));
-    for (const line of summary) this.body.addChild({render: width => [truncateToWidth(line, width)]});
+    for (const line of summary) this.body.addChild(new Text(line, 0, 0));
     this.body.addChild(new Text('', 0, 0));
-    const menu = selection(items, Math.max(3, Math.min(8, (this.ui.terminal.rows || 24) - 10)));
+    const menu = selection(items, Math.max(3, Math.min(8, (this.ui.terminal.rows || 24) - 10)), {showDetail: true});
     const at = items.findIndex(item => item.value === (selected ?? this.positions.get(path)));
     if (at >= 0) menu.setSelectedIndex(at);
     menu.onCancel = () => { this.positions.set(path, menu.getSelectedItem()?.value); back(); };
     menu.onSelect = item => { this.positions.set(path, item.value); select(item.value); };
     this.body.addChild(menu);
-    this.hints.setText(muted(`↑/↓ Select · Enter Confirm · Esc ${path === 'Environment' ? 'Close' : 'Back'} · Ctrl+D Quit`));
+    this.hints.setText(muted(`↑/↓ Select · Enter Confirm · Esc ${close ? 'Close' : 'Back'} · Ctrl+D Quit`));
     this.ui.setFocus(menu); this.ui.requestRender();
   }
   environment() {
+    if (this.previousEnvironment) {
+      this.values = {...this.previousEnvironment.values};
+      this.intent = this.previousEnvironment.intent;
+    } else {
+      this.intent = 'start';
+    }
     this.list('Environment', 'Choose your environment', [
       {value: 'real', label: 'Real robot', description: this.initOnly ? 'Use a configuration in this project' : 'Use a project configuration or connect a robot'},
       {value: 'simulation', label: 'Simulation', description: 'Explore a scene or work on a benchmark task'},
@@ -55,7 +69,7 @@ export class Setup extends Screen {
       else if (value === 'simulation') this.simulation();
       else if (value === 'empty') { this.values = {}; this.menu(); }
       else this.submit('history');
-    }, () => !this.initOnly && (this.values.robot || this.values.bench) ? this.menu() : this.finish());
+    }, () => this.previousEnvironment ? this.menu() : this.finish(), {close: !this.previousEnvironment});
   }
   real() {
     if (this.initOnly) {
@@ -67,7 +81,7 @@ export class Setup extends Screen {
       {value: 'new', label: 'Connect a new robot…'},
     ], value => {
       this.values.sim = ''; this.values.bench = '';
-      if (value === 'new') { this.intent = 'connect'; this.chooseAgent(); }
+      if (value === 'new') { this.intent = 'connect'; this.values.robot = ''; this.chooseAgent(); }
       else this.edit('robot', 'Robot configuration path', true, () => this.real(), () => this.chooseAgent());
     }, () => this.environment());
   }
@@ -86,16 +100,16 @@ export class Setup extends Screen {
     this.list(`Environment › Simulation › ${benchmark ? 'Benchmark' : 'Scene'}`, 'Choose an environment', items, value => {
       this.intent = 'start';
       if (value === 'custom') {
-        this.values.bench = ''; this.values.sim = '';
-        if (benchmark || this.initOnly) this.values.robot = '';
+        this.values.bench = ''; this.values.sim = ''; this.values.robot = '';
         this.edit(benchmark ? 'bench' : 'sim', benchmark ? 'Benchmark configuration path' : 'Simulator configuration path', true,
-          () => this.environments(benchmark), !benchmark && !this.values.robot
+          () => this.environments(benchmark), !benchmark
             ? () => this.edit('robot', 'Robot type or configuration', true, () => this.environments(false), () => this.chooseAgent())
             : () => this.chooseAgent());
       } else { Object.assign(this.values, rows[Number(value)].selection); this.chooseAgent(); }
     }, () => this.simulation());
   }
   menu() {
+    this.previousEnvironment = null;
     this.agentStep = false;
     const empty = this.initOnly ? 'Empty project' : 'Not selected';
     const environment = this.intent === 'connect' ? 'Real robot / New connection'
@@ -116,15 +130,18 @@ export class Setup extends Screen {
       {value: 'advanced', label: 'Advanced options…'},
       {value: 'history', label: 'Resume a conversation…'},
     ], value => {
-      if (value === 'environment') this.environment();
+      if (value === 'environment') {
+        this.previousEnvironment = {values: {...this.values}, intent: this.intent};
+        this.environment();
+      }
       else if (value === 'agent') this.agentSettings();
       else if (value === 'advanced') this.advanced();
       else if (value === 'history') this.submit('history');
       else this.submit(this.intent === 'connect' ? 'connect' : 'start');
-    }, () => this.environment(), {summary: [
+    }, () => this.finish(), {close: true, summary: [
       ...(this.spec.previous_session ? [muted('This opens a new conversation. You can find this one in /resume.'), ''] : []),
       bold('Environment'), `  ${plain(environment)}`, bold('Agent'),
-      `  ${plain(this.values.agent || 'Configured default agent')} · ${plain(this.values.model || 'Default model')}`]});
+      `  ${plain(this.authentication[this.values.agent]?.title || this.values.agent || 'Configured default agent')} · ${plain(this.values.model || 'Default model')}`]});
   }
   chooseAgent(step = true) {
     if (this.initOnly) return this.menu();

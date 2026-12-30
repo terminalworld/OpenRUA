@@ -9,6 +9,11 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- In setup, Esc returns to the previous choice or closes the project review.
+  Canceling an environment change restores the saved project. Narrow terminals
+  show the selected option in full. Existing benchmark files can supply the
+  robot and simulator when you choose a project configuration.
+
 - `openrua exec` exits with status 1 when an unresolved quota rejection
   stops the agent or the containers needed to resume cannot be verified.
   Scripts that continue after a failed attempt should check

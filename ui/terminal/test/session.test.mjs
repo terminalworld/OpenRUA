@@ -1356,3 +1356,72 @@ test('init reviews files only and Esc can leave before saving', async () => {
     if (action === 'init') assert.deepEqual(result.values, selection);
   }
 });
+
+test('setup keeps the selected explanation readable and returns to the review without applying a draft', async () => {
+  const {Setup} = await import('../src/screens.mjs');
+  const {stripVTControlCharacters} = await import('node:util');
+  const terminal = new Terminal();
+  const values = {robot: 'panda', sim: 'robosuite', bench: '', agent: 'one', model: 'm'};
+  const setup = new Setup({values, choices: {agent: ['one']}}, terminal);
+  const running = setup.run();
+  const page = width => stripVTControlCharacters(setup.body.render(width).join('\n'));
+  terminal.input('2');
+  assert.match(page(58), /Use a project configuration or connect a robot/);
+  assert.match(page(100), /Simulation +Explore a scene/);
+  terminal.input('\x1b[B');
+  assert.match(page(40).replace(/\s+/g, ' '), /Explore a scene or work on a benchmark task/);
+  terminal.input('1'); terminal.input('2');
+  assert.match(page(40), /Choose your coding agent/);
+  terminal.input('\x1b'); terminal.input('\x1b'); terminal.input('\x1b');
+  assert.match(page(40), /panda \/ robosuite/);
+  assert.deepEqual(setup.values, values);
+  assert.equal(setup.intent, 'start');
+  terminal.input('\x1b');
+  assert.equal((await running).action, 'quit');
+});
+
+test('first setup can back out after selecting a scene without falling into review', async () => {
+  const {Setup} = await import('../src/screens.mjs');
+  const terminal = new Terminal();
+  const setup = new Setup({values: {}, choices: {agent: ['one']},
+    environments: [{selection: {robot: 'panda', sim: 'robosuite', bench: ''}}]}, terminal);
+  const running = setup.run();
+  for (const input of ['2', '1', '1', '\x1b', '\x1b', '\x1b', '\x1b']) terminal.input(input);
+  assert.equal(setup.done, true);
+  assert.equal((await running).action, 'quit');
+});
+
+test('history and agent requests cannot promote a canceled change to a new connection', async () => {
+  const {Setup} = await import('../src/screens.mjs');
+  const values = {robot: 'panda', sim: 'robosuite', bench: '', agent: 'one', model: 'm'};
+  const choices = {agent: ['one', 'two']};
+  const terminal = new Terminal();
+  const setup = new Setup({values, choices}, terminal);
+  const running = setup.run();
+  for (const input of ['2', '1', '2', '2']) terminal.input(input);
+  const request = await running;
+  assert.equal(request.action, 'agent');
+  const next = new Terminal();
+  const changed = new Setup({...request, values: {...request.values, agent: 'two'}, choices}, next);
+  const history = changed.run();
+  for (const input of ['\x1b', '\x1b', '\x1b', '3']) next.input(input);
+  const result = await history;
+  assert.equal(result.action, 'history');
+  assert.equal(result.intent, 'start');
+  assert.equal(result.view, 'review');
+  assert.deepEqual(result.values, values);
+});
+
+test('compact menus show the full focused label, even for models with the same prefix', async () => {
+  const {selection} = await import('../src/selection.mjs');
+  const {stripVTControlCharacters} = await import('node:util');
+  const items = ['fast', 'balanced'].map(value => ({value, label: 'An example model with a long name ' + value,
+    description: 'A shared description'}));
+  const menu = selection(items, 4, {showDetail: true});
+  for (const item of items) {
+    const page = stripVTControlCharacters(menu.render(32).join(' ')).replace(/\s+/g, ' ');
+    assert.ok(page.includes(item.label));
+    assert.equal(menu.getSelectedItem().description, item.description);
+    menu.handleInput('\x1b[B');
+  }
+});

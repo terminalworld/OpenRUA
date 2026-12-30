@@ -1,5 +1,5 @@
 import {Container, ProcessTerminal, ScrollView, Text, TuiAltScreen, VStack, isKeyRelease, isKeyRepeat, matchesKey, truncateToWidth} from '@earendil-works/pi-tui';
-import {bold, muted, plain} from './view.mjs';
+import {bold, compactPath, muted, plain} from './view.mjs';
 import {isImageLine} from '@earendil-works/pi-tui/dist/terminal-image.js';
 import {brand, TerminalTheme} from './theme.mjs';
 
@@ -62,7 +62,9 @@ export function surface(terminal, host = null, area = 'body') {
     addChild: component => canvas.addChild(component),
     setHeader(component) { header = component; mount(); },
     setHeading(title, detail = '') {
-      header = {render: width => [brand(bold(plain(title))), ...(detail ? [muted(truncateToWidth(plain(detail), width))] : []), '']};
+      const subtitle = plain(detail);
+      header = {render: width => [brand(bold(truncateToWidth(plain(title), width))),
+        ...(subtitle ? [muted(compactPath(subtitle, width))] : []), '']};
       mount();
     },
     setBody(component) { body = component; mount(); },
