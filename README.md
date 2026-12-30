@@ -48,12 +48,15 @@ uses execution feedback to continue the task.
   Reuse the same programs in Claude Code and Codex.
   ([Try it](docs/projects.md) · [v0.36.0](https://github.com/terminalworld/OpenRUA/releases/tag/v0.36.0))
 - **2026-12-17:** 🎉 **Our paper, *OpenRUA: Robot-Use Agents Are Zero-Shot Visuomotor Policies*, has been accepted to ICLR 2027!**
-  ([arXiv:2610.02459](https://arxiv.org/abs/2610.02459),
-  [real-robot trials](https://anon-openrua.github.io/))
+  ([arXiv:2610.02459](https://arxiv.org/abs/2610.02459))
 - **2026-11-30:** **The OpenRUA website is live at [openrua.sh](https://openrua.sh)**,
   with the launch film, an interactive ROS&nbsp;2 studio, and a selector
   for supported agents, robots, simulators and benchmarks.
   ([v0.33.2](https://github.com/terminalworld/OpenRUA/releases/tag/v0.33.2))
+- **2026-11-16:** 🦾 **Zero-shot real-robot evaluation on Franka Panda:**
+  OpenRUA solved **23/30** trials across 10 tabletop manipulation tasks
+  directly over ROS&nbsp;2, with no task-specific training or sim-to-real code.
+  ([Videos &amp; execution traces](https://anon-openrua.github.io/))
 - **2026-10-30:** Recorded trials now export per-camera MP4 videos automatically
   (with configurable `--record-fps` and `--record-wait`), while Kimi Code and
   ZCode support native API provider manifests.
