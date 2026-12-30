@@ -4,6 +4,13 @@ import re
 import subprocess
 
 
+def check_run_args(args) -> None:
+    """A sandbox must leave an existing container with the same name alone."""
+    if any(arg.split("=", 1)[0] == "--replace" for arg in args):
+        raise ValueError("Remove --replace from sandbox.run_args. It could stop an existing "
+                         "container with the same name. Choose a free name instead.")
+
+
 def create(argv: list[str]) -> str:
     """Claim a new container before attaching. A name conflict owns nothing."""
     result = subprocess.run(argv, capture_output=True, text=True)

@@ -22,12 +22,16 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, ValidationError
 
+from openrua import containers
 from openrua.config import paths
 from openrua.config.inputs import driver_images, install_digest
 from openrua.config.schema import (SIM_CAMERA, Benchmark, CameraType, Machine,
                                    ResolvedConfig, RobotInstance, RobotInstanceOverType,
                                    RobotType, SimulatorProfile, UserConfig, sim_image)
-from openrua.errors import ConfigError, NotFound, UsageError
+from openrua.errors import ConfigError, NotFound, PersonalConfigError, UsageError
+
+
+_PROJECT_CHOICES = {"robot", "simulator", "benchmark"}
 
 
 def validate(model: type[BaseModel], data: Any, source: str | Path) -> BaseModel:
@@ -36,11 +40,19 @@ def validate(model: type[BaseModel], data: Any, source: str | Path) -> BaseModel
     try:
         return model.model_validate(data if data is not None else {})
     except ValidationError as e:
-        lines = []
+        lines, moved = [], []
         for err in e.errors():
             loc = ".".join(str(x) for x in err["loc"]) or "<root>"
-            lines.append(f"  {loc}: {err['msg']}")
-        raise ConfigError(f"{source}: does not fit the {model.__name__} schema\n"
+            message = err["msg"].removeprefix("Value error, ")
+            if model is UserConfig and err["type"] == "extra_forbidden" and loc in _PROJECT_CHOICES:
+                moved.append(loc)
+            else:
+                lines.append(f"  {loc}: {message}")
+        if moved:
+            lines.append(f"  Remove these project settings from this file: {', '.join(moved)}. "
+                         "Keep your agent preferences. To reuse the environment, run openrua init "
+                         "in the intended project and choose it there.")
+        raise ConfigError(f"{source}: invalid configuration\n"
                           + "\n".join(lines),
                           hint="openrua config schema prints every key and its meaning") from None
 
@@ -55,7 +67,14 @@ def load_yaml(path: Path) -> Any:
     try:
         return yaml.safe_load(path.read_text())
     except yaml.YAMLError as e:
-        raise ConfigError(f"{path}: not valid YAML: {e}") from None
+        # Parser excerpts can contain private settings.
+        mark = getattr(e, "problem_mark", None)
+        where = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""
+        problem = getattr(e, "problem", None)
+        detail = f": {problem}" if problem else ""
+        raise ConfigError(f"{path}: not valid YAML{where}{detail}") from None
+    except (UnicodeError, OSError) as e:
+        raise ConfigError(f"{path}: cannot read YAML: {e}") from None
 
 
 def load_user_config(path: Path) -> UserConfig:
@@ -63,12 +82,15 @@ def load_user_config(path: Path) -> UserConfig:
     if not path.is_file():
         return UserConfig()
     try:
-        return validate(UserConfig, load_yaml(path), path)
+        user = validate(UserConfig, load_yaml(path), path)
+        containers.check_run_args(user.sandbox.run_args)
     except ConfigError as exc:
-        exc.hint = (f'Edit {path}; personal settings use only {", ".join(UserConfig.model_fields)}. '
-                    'openrua config schema --user describes these fields. '
-                    'Choose the robot environment with openrua --setup in your project after fixing this file.')
-        raise
+        raise PersonalConfigError(exc.message, hint=(
+            'Run openrua config check --user after editing. '
+            'See openrua config schema --user for supported settings.')) from exc
+    except ValueError as exc:
+        raise PersonalConfigError(f"{path}: {exc}", hint="Run openrua config check --user after editing.") from exc
+    return user
 
 
 def default_agent_name(*defaults: UserConfig) -> str | None:
@@ -141,8 +163,8 @@ def load_robot(robot: str, home: Path | None = None) -> tuple[str, dict]:
     (usually real) robot; a file with a ``machine:`` section is an
     instance."""
     p = paths.find("robots", robot)
-    data = load_yaml(p) or {}
-    if "machine" in data:
+    data = load_yaml(p)
+    if isinstance(data, dict) and "machine" in data:
         # Only the keys the file wrote, so an instance over a type replaces
         # exactly what it says (defaults are filled in after the merge).
         # Over a type the machine is partial (the type's gripper interface,
@@ -500,7 +522,7 @@ def apply_suite_overrides(cfg: dict, task_suite: str) -> dict:
     ``None`` deletes a key: a suite whose robot mounts no gripper nulls
     ``machine.ports.gripper`` and ``machine.gripper`` so the robot and
     machine.yaml agree. Every consumer reads the result (the trial's
-    config.yaml); only the runner runs this.
+    config.yaml). The offline check uses a fresh copy for each suite.
     """
     def merge(dst: dict, src: dict) -> None:
         for k, v in src.items():

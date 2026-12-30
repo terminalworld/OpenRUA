@@ -105,7 +105,7 @@ start or reconnect (without a subcommand):
 | `ps` | list the attempts running under a runs root (--all: stale claims too) |
 | `demo` | export camera videos or a terminal and camera demo from a recorded trial |
 | `probe` | draft a robot profile from a live ROS 2 graph |
-| `config` | view or save project settings; --user for personal preferences |
+| `config` | view, check or save project settings; --user for personal preferences |
 | `skills` | list reusable methods, import a skill, or set project accumulation |
 | `login` | sign your coding agent in on this computer |
 | `clean` | explicitly delete retained session files |
@@ -1065,21 +1065,24 @@ usage: openrua config [-h] [--user] [-C WORKSPACE] [--trust-workspace]
                       [--agent AGENT] [--model MODEL] [--version VERSION]
                       [--credentials-dir CREDENTIALS_DIR]
                       [--auth {native,api}] [--api-key-file API_KEY_FILE]
-                      {show,set,schema}
+                      {show,check,set,schema}
 
-Save this project in .openrua/settings.json. Bundled environment choices
-create maintained configuration files in .openrua/configs/. --user selects
-personal agent preferences and authentication in ~/.openrua/config.yaml.
+Use config check to validate files without starting an agent or robot. Save
+this project in .openrua/settings.json. Bundled environment choices create
+maintained configuration files in .openrua/configs/. --user selects personal
+agent preferences and authentication in ~/.openrua/config.yaml.
 
 positional arguments:
-  {show,set,schema}     what to do
+  {show,check,set,schema}
+                        what to do
 
 options:
   -h, --help            show this help message and exit
   --user                read or change personal agent preferences
   -C WORKSPACE, --cd WORKSPACE, --workspace WORKSPACE
                         project directory (default: the current directory)
-  --trust-workspace     explicitly trust this project before saving
+  --trust-workspace     trust this project for one check or remember trust
+                        when saving
   --robot ROBOT         robot a command uses when it names none
   --sim SIM             simulator, likewise
   --bench BENCH         benchmark whose world a session loads by default (null

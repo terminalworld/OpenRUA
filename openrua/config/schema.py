@@ -20,8 +20,7 @@ direction only, benchmark -> simulator -> robot:
   the simulator's) and ``scenes:`` (scene cameras, and robot embodiments
   the benchmark's own assets add or adjust);
 - the user's ``~/.openrua/config.yaml``: defaults for the ``agent:``
-  section and a default robot, applied under whatever the benchmark
-  config says.
+  section and personal sandbox settings. Robot choices live in the project.
 
 ``loader.assemble`` folds robot type, embodiments and install into the
 one ``machine:`` dict every downstream unit reads (``Machine`` below).
@@ -650,6 +649,13 @@ class Machine(Strict):
     tf: Tf | None = Field(default=None, description="what the bridge publishes on TF")
     base: Base | None = Field(default=None, description="the mobile base; null = fixed")
     notes: Notes | None = Field(default=None, description=_NOTES_DESCRIPTION)
+
+    @field_validator("arms")
+    @classmethod
+    def distinct_labels(cls, arms):
+        if arms and len({arm.label for arm in arms}) != len(arms):
+            raise ValueError("Give each arm a distinct label. Check the joint names to identify each arm.")
+        return arms
 
 
 class RobotType(Strict):

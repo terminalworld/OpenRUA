@@ -136,8 +136,10 @@ def up(cfg: dict, workspace: Path, *, image: str, network: str = "host",
 
     # run_args: this machine's own flags for the sandbox container
     # (rootless podman's --userns=keep-id), passed through as written.
-    if any(arg.split("=", 1)[0] == "--replace" for arg in run_args):
-        raise SandboxError("Remove --replace from sandbox.run_args. Choose a free container name.")
+    try:
+        containers.check_run_args(run_args)
+    except ValueError as exc:
+        raise SandboxError(str(exc)) from exc
     extra += list(run_args)
 
     try:

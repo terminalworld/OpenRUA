@@ -9,6 +9,12 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+- [Check a saved project after upgrading](docs/projects.md#check-a-project-after-upgrading)
+  with `openrua config check`. Use `--user` for personal settings alone.
+  At terminal startup, fix an invalid file and check again without starting
+  a session. Older personal robot defaults, `--replace`, duplicate arm labels
+  and removed chat commands now have specific guidance. Tested with archived
+  robot configurations, bundled benchmarks and terminal sessions.
 - [Try the Panda camera example](examples/panda-observation/README.md)
   to reuse a measurement program across sessions without an agent login.
 - Project instructions now explain how to check which camera options an

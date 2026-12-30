@@ -151,3 +151,91 @@ def test_sandbox_build_uses_the_simulation_projects_tools(tmp_path, monkeypatch)
     run(home, 'build', '-C', str(root), 'sandbox', '--agent', 'claude-code', '--distro', 'jazzy')
     assert built[-1]['distro'] == 'jazzy'
     assert '@anthropic-ai/claude-code' in built[-1]['preinstall']
+
+
+def test_check_saved_project_without_executing_or_writing(tmp_path, monkeypatch, capsys):
+    import subprocess
+    from openrua.config import paths
+
+    root, home = tmp_path / 'project', tmp_path / 'home'
+    root.mkdir()
+    (root / 'agent.yaml').write_text(paths.find('agents', 'codex').read_text().replace(
+        'entry_point: codex', 'entry_point: ./plugin.py'))
+    (root / 'plugin.py').write_text('raise AssertionError("must not import hooks")\n')
+    projects.save_selection(root, {'robot': 'panda', 'sim': 'robosuite', 'bench': '', 'model': '',
+                                   'agent': str(root / 'agent.yaml')})
+    (root / '.openrua/requirements.txt').write_text('openrua==0.35.1\n')
+
+    def snapshot():
+        return {p: p.read_bytes() for p in tmp_path.rglob('*') if p.is_file()}
+
+    before = snapshot()
+    monkeypatch.setattr(subprocess, 'run', lambda *a, **kw: pytest.fail('unexpected subprocess'))
+    args = ('config', 'check', '-C', str(root))
+    with pytest.raises(UsageError, match='permission'):
+        run(home, *args)
+    run(home, *args, '--trust-workspace')
+    assert 'agent manifest: codex' in capsys.readouterr().out
+    assert snapshot() == before
+    assert not projects.trusted(root, home)
+    (root / 'plugin.py').unlink()
+    from openrua.errors import NotFound
+    with pytest.raises(NotFound, match='plugin.py'):
+        run(home, *args, '--trust-workspace')
+
+
+def test_check_personal_explains_legacy_fields_without_echoing_values(tmp_path, capsys):
+    from openrua.cli import main
+
+    def check(code):
+        before = path.read_bytes()
+        assert main(['--home', str(tmp_path), 'config', 'check', '--user']) == code
+        assert path.read_bytes() == before
+        output = capsys.readouterr()
+        assert 'private-value' not in output.err + output.out
+        return output.err if code else output.out
+
+    path = tmp_path / 'config.yaml'
+    path.write_text('robot: private-value\nsimulator: old\nbenchmark: old\nagent: codex\n')
+    error = check(78)
+    for word in ('robot', 'simulator', 'benchmark', 'openrua init', 'config check --user'):
+        assert word in error
+    path.write_text('agent: [private-value, }\n')
+    assert 'line 1' in check(78)
+    path.write_text('sandbox:\n  run_args: ["--replace=true"]\n')
+    assert 'Remove --replace' in check(78)
+    path.write_text('agent: codex\n')
+    assert 'Personal settings check passed' in check(0)
+
+
+def test_check_robot_identifies_invalid_arm_labels_before_start(tmp_path, capsys):
+    from openrua.cli import main
+    from tests.cli.test_exec import REAL
+
+    robot = tmp_path / 'robot.yaml'
+    cmd = ['--home', str(tmp_path / 'home'), 'config', 'check', '--trust-workspace',
+           '-C', str(tmp_path), '--robot', str(robot)]
+    robot.write_text('42')
+    assert main(cmd) == 78
+    assert 'robot.yaml' in capsys.readouterr().err
+    robot.write_text(REAL + '  arms: [{base_frame: a}, {base_frame: b}]\n')
+    assert main(cmd) == 78
+    assert 'distinct label' in capsys.readouterr().err
+    robot.write_text(REAL + '  arms: [{label: left, base_frame: a}, {label: right, base_frame: b}]\n')
+    assert main(cmd) == 0
+    assert not (tmp_path / '.openrua').exists()
+
+
+def test_check_also_names_broken_non_default_suite(tmp_path):
+    from openrua.config import paths
+
+    source = paths.find('benchmarks', 'capbench').read_text()
+    profile = tmp_path / 'bench.yaml'
+    profile.write_text(source.replace('capbench_wipe:\n    machine:',
+                                      'capbench_wipe:\n    machine:\n      obsolete: true'))
+    with pytest.raises(ConfigError) as caught:
+        run(tmp_path / 'home', 'config', 'check', '-C', str(tmp_path),
+            '--trust-workspace', '--bench', str(profile))
+    assert str(profile) in str(caught.value)
+    assert 'suite_overrides.capbench_wipe' in str(caught.value)
+    assert 'machine.obsolete' in str(caught.value)

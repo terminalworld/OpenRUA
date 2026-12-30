@@ -35,6 +35,11 @@ When connected, the robot's documentation, starter tools and machine.yaml are
 under /robot. Start with /robot/README.md. These files describe this connection;
 files from earlier sessions describe earlier observations and machines.
 
+For an upgrade, run openrua config check from this directory on the host
+if OpenRUA is installed there. Show the proposed changes before editing.
+A passing check covers configuration files only. Leave hardware settings
+and driver startup to a separate review with the operator.
+
 For camera work, review the programs in tools/perception/ if present.
 Check the saved topics against the live graph. Check each tool's --help.
 Older copies of cam_snap.py read the project's machine.yaml. If supported, pass

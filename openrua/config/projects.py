@@ -61,13 +61,31 @@ def selection(directory: Path) -> dict[str, str]:
     path = directory / '.openrua' / 'settings.json'
     if not path.exists():
         return {}
-    hint = f'Edit {path}; project settings must be a JSON object of strings using keys: {", ".join(FIELDS)}.'
+    hint = (f'Use a JSON object with text values for {", ".join(FIELDS)}. '
+            'Save the file and run openrua config check in this project.')
     try:
         value = json.loads(path.read_text())
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise ConfigError(f'{path}: not valid UTF-8 JSON', hint=hint) from exc
-    if not isinstance(value, dict) or set(value) - set(FIELDS) or not all(isinstance(v, str) for v in value.values()):
-        raise ConfigError(f'invalid project settings: {path}', hint=hint)
+    except json.JSONDecodeError as exc:
+        raise ConfigError(f'{path}: invalid JSON at line {exc.lineno}, column {exc.colno}. '
+                          f'{exc.msg}', hint=hint) from exc
+    except (OSError, UnicodeError) as exc:
+        raise ConfigError(f'{path}: cannot read UTF-8 JSON. {exc}', hint=hint) from exc
+    if not isinstance(value, dict):
+        raise ConfigError(f'{path}: expected a JSON object.', hint=hint)
+    unknown = sorted(set(value) - set(FIELDS))
+    if unknown:
+        alternatives = {'simulator': 'sim', 'benchmark': 'bench'}
+        if set(unknown) <= alternatives.keys():
+            changes = []
+            for old in unknown:
+                new = alternatives[old]
+                changes.append(f'Compare {old} and {new}, then keep only {new}.' if new in value
+                               else f'Use {new} instead of {old} in this file.')
+            hint = ' '.join(changes) + ' Run openrua config check after editing.'
+        raise ConfigError(f'{path}: unknown project settings: {", ".join(unknown)}.', hint=hint)
+    for key, item in value.items():
+        if not isinstance(item, str):
+            raise ConfigError(f'{path}: {key} must be text.', hint=hint)
     return {key: _absolute(item, directory, key) for key, item in value.items()}
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import shlex
 import sys
 from pathlib import Path
 
@@ -11,7 +12,8 @@ from openrua.cli.commands import connect, login, session, up
 from openrua.config import paths, projects, settings, startup
 from openrua.cli import agent_settings, docker_setup, updates, workspace
 from openrua.cli.preparation import prepare
-from openrua.errors import NotFound, OpenRUAError, UnavailableError, UsageError
+from openrua.errors import (ConfigError, NotFound, OpenRUAError, PersonalConfigError,
+                             UnavailableError, UsageError)
 from openrua.runner import service, history, live_state, project_setup
 from openrua.runner.limits import limit_overrides
 
@@ -39,7 +41,7 @@ def add_options(parser) -> None:
     parser.set_defaults(init_state=None, name=None)
 
 
-def values_for(args) -> tuple[dict[str, str], dict[str, str]]:
+def values_for(args, *, editing=True) -> tuple[dict[str, str], dict[str, str]]:
     local = projects.options(Path(args.workspace or Path.cwd()),
                              {key: getattr(args, key, None) for key in projects.FIELDS},
                              relative_to=Path.cwd())
@@ -62,9 +64,12 @@ def values_for(args) -> tuple[dict[str, str], dict[str, str]]:
         resolved = config.compose(robot, sim, bench, args.home, agent=agent)
     except (UsageError, NotFound, config.ConfigError):
         # An incomplete first-run selection stays editable in the menu.
-        pass
+        if not editing and (robot or bench):
+            raise
     else:
         selected = resolved.cfg['agent']
+        if not editing:
+            agents.manifest(selected['name'], version=selected.get('version'))
         values.update(robot=resolved.robot if not resolved.robot.startswith('(') else '',
                       sim=resolved.simulator or '',
                       agent=selected['name'], model=model or selected.get('model') or '')
@@ -377,9 +382,41 @@ def offer_update(args, values: dict, application=None) -> bool:
     return True
 
 
+def _repair_settings(application, root: Path, home: Path, error: OpenRUAError) -> int:
+    """Keep the original project selected. A successful recheck never starts a session."""
+    from openrua.cli.commands.config import check_personal, check_project
+    while True:
+        personal = isinstance(error, PersonalConfigError)
+        message = error.message if personal else error.message.replace(f'{root}/', './')
+        choice = application.screen(dict(mode='repair', project=str(root), personal=personal,
+                                         message=message, hint=error.hint))
+        if choice['action'] == 'agent' and not personal:
+            # Print after closing the alternate screen so the user can copy it.
+            command = ['openrua']
+            if home != paths.home():
+                command.extend(['--home', str(home.resolve())])
+            request = (
+                'Open this project in your coding agent and paste the following request:\n\n'
+                f'Run {shlex.join(command + ["config", "check"])} in this project. '
+                'Explain the error and propose the smallest project edit. '
+                'Keep personal files, credentials, calibration and motion settings unchanged. '
+                'Ask before editing. Run the check again and show me the diff. '
+                'Do not start a session, drivers or robot programs.')
+            error.hint = (error.hint + '\n\n' + request).strip()
+            raise error
+        if choice['action'] != 'check':
+            raise error
+        try:
+            report = check_personal(home) if personal else check_project(root, home, {})
+        except (ConfigError, NotFound, UsageError) as exc:
+            error = exc
+            continue
+        application.screen(dict(mode='repair', project=str(root), personal=personal, passed=report))
+        return 0
+
+
 def _run(args, application=None) -> int:
     from openrua.cli.skill_scheduler import autostart
-    autostart(args.home)
     if args.all and args.resume is None:
         raise UsageError('--all is used with --resume', hint='openrua --resume --all')
     if not args.gui or args.setup or args.resume == '':
@@ -391,6 +428,7 @@ def _run(args, application=None) -> int:
     if args.resume is not None:
         if args.name is not None or args.setup or any(getattr(args, key) is not None for key in SELECTION + RESOURCE_OPTIONS if key != 'workspace'):
             raise UsageError('--resume cannot be combined with new-session settings', hint='resume by ID, or start a new session separately')
+        autostart(args.home)
         if args.resume:
             try:
                 recorded = history.project_directory(args.home, args.resume)
@@ -414,6 +452,7 @@ def _run(args, application=None) -> int:
         if overrides:
             raise UsageError('a shared session already uses this name; startup options cannot change it',
                              hint='connect with --name only, or choose a new --name for those settings')
+        autostart(args.home)
         try:
             client = _reconnect_agent(service.connect(endpoint))
         except (OSError, ValueError, KeyError, RuntimeError) as exc:
@@ -425,12 +464,19 @@ def _run(args, application=None) -> int:
         return 0
     args.workspace = str(selected)
     interactive = sys.stdin.isatty() and sys.stdout.isatty()
-    values, models = values_for(args)
+    try:
+        values, models = values_for(args, editing=args.setup)
+    except (ConfigError, NotFound, UsageError) as exc:
+        if not application or not interactive or any(getattr(args, k) is not None for k in SELECTION):
+            raise
+        return _repair_settings(application, selected, args.home, exc)
     if args.permissions is not None:
         adapter, _ = agent_settings.resolve(args.home, values['agent'] or None)
         if args.permissions not in adapter.permission_modes:
             raise UsageError(f'{adapter.name} does not support permission mode {args.permissions!r}',
                              hint='choose one of: ' + ', '.join(adapter.permission_modes))
+    autostart(args.home)
+
     def interact(title):
         return (lambda operation: application.perform(title, operation, native=True)) if application else None
     updated = application.perform('Checking updates', lambda: offer_update(args, values, application)) if application else offer_update(args, values)
