@@ -251,7 +251,16 @@ with OpenRUA, put the manifest under `openrua/configs/agents/`, the
 module under `openrua/plugins/agents/`, name it by its bare module name
 (`entry_point: my_agent`) and open a pull request.
 
-Conformance, from your own tests:
+To keep the plugin with a project, put both files in the project and run
+`openrua config set --agent ./my-agent.yaml` there. OpenRUA stores the
+relative path so you can move the whole folder. A version suffix belongs
+after the filename, as in `./my-agent.yaml@2.0.0`. An `@` in a parent
+directory is part of its name.
+
+`openrua config check` reads the manifest. To load the Python code and
+check the adapter contract, review the plugin first and call
+`check_manifest` in your tests. The [Panda camera example](../examples/panda-observation/README.md#run-the-same-program-through-openrua)
+also runs a local adapter in a simulated task.
 
 ```python
 from openrua.testing import check_manifest

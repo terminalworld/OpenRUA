@@ -26,14 +26,16 @@ def center_depth(depth):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--camera", default="agentview", help="camera name in machine.yaml")
+    parser.add_argument("--machine", type=Path, help="camera manifest to pass to both tools")
     args = parser.parse_args()
     import numpy as np
 
     out = Path("observations") / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     out.mkdir(parents=True)
     tools = Path("tools/perception")
-    check = subprocess.run([sys.executable, tools / "check_cameras.py"])
-    snap = [sys.executable, tools / "cam_snap.py", args.camera]
+    manifest = ["--machine", args.machine] if args.machine else []
+    check = subprocess.run([sys.executable, tools / "check_cameras.py", *manifest])
+    snap = [sys.executable, tools / "cam_snap.py", *manifest, args.camera]
     color = subprocess.run([*snap, out / "color.png"])
     depth = subprocess.run([*snap, out / "depth.png", "--depth"])
     if not depth.returncode:

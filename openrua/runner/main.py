@@ -307,9 +307,12 @@ def _run_set(cfg: dict, cfg_path: Path, args: argparse.Namespace, home: Path,
             trial_dir = (run_dir / "trials" / f"{args.task_suite}-{task_id}"
                          / f"seed{seed}")
             record.write_run_summary(run_dir)
+            summary = f"success={rec['success']}"
+            if (project_root is not None and args.task and rec['success'] is not None
+                    and cfg['machine']['backend']['kind'] == 'sim'):
+                summary = f"Scene score only ({summary}). Your custom task is unscored."
             _say(f"[{args.task_suite}:{task_id} seed{seed}] "
-                 f"success={rec['success']} term={rec['termination']} "
-                 f"wall={rec['wall_seconds']}s")
+                 f"{summary} term={rec['termination']} wall={rec['wall_seconds']}s")
             recording = rec.get("recording", {})
             if recording.get("status") in {"incomplete", "failed"}:
                 _say("[trial] Camera recording did not complete.")
@@ -334,6 +337,11 @@ def _run_set(cfg: dict, cfg_path: Path, args: argparse.Namespace, home: Path,
                 return 1
             if project_root is not None and rec.get("anomaly"):
                 _say(f"[exec] {rec['anomaly']}; inspect {trial_dir / 'result.json'}")
+                return 1
+            if project_root is not None and rec["termination"] == "launcher_failed":
+                code = rec["operator_meta"].get("launcher_returncode")
+                reason = f"exited with status {code}" if code else "produced no output"
+                _say(f"[exec] The agent {reason}. Check the logs in {trial_dir}")
                 return 1
     return 0
 

@@ -31,14 +31,16 @@ from openrua.errors import NotFound, UsageError
 
 
 def split_pin(spec: str) -> tuple[str, str | None]:
-    """Split an agent name or manifest path from its optional CLI version."""
-    name, _, version = spec.partition('@')
-    return name, version or None
+    """Only the final path component can carry the CLI version."""
+    directory, slash, leaf = spec.rpartition('/')
+    name, _, version = leaf.partition('@')
+    return directory + slash + name, version or None
 
 
-def agent_spec(spec: str, directory: Path | None = None) -> str:
-    """Resolve a manifest path before handing the selection to another process."""
+def agent_spec(spec: str, directory: Path | None = None, *, version: str | None = None) -> str:
+    """Resolve a manifest path and keep an explicit pin ahead of a default version."""
     name, pin = split_pin(spec)
+    pin = pin or version
     if is_path(name):
         path = Path(name).expanduser()
         if directory is not None and not path.is_absolute(): path = directory / path

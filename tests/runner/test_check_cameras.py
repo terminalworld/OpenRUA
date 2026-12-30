@@ -56,3 +56,22 @@ def test_preflight_uses_one_process_for_two_cameras():
     cameras['list'] = ['left', 'left']
     with pytest.raises(ValueError, match='Duplicate camera'):
         preflight.build_checks({'machine': {'cameras': cameras}}, agent)
+
+
+def test_scene_uses_one_camera_after_delayed_discovery(monkeypatch):
+    clock = SimpleNamespace(now=0.0)
+    monkeypatch.setattr(check_cameras, 'time', SimpleNamespace(monotonic=lambda: clock.now))
+    def spin(node, timeout_sec):
+        clock.now += timeout_sec
+
+    monkeypatch.setitem(sys.modules, 'rclpy', SimpleNamespace(spin_once=spin))
+    topics = {k: '/{name}/' + k for k in ('color', 'depth', 'info')}
+    graph = [('/a/color', ['std_msgs/msg/String']), ('/b/color', ['sensor_msgs/msg/Image'])]
+    node = SimpleNamespace(get_topic_names_and_types=lambda: graph if clock.now >= .2 else [])
+    with pytest.raises(TimeoutError, match='No camera'):
+        check_cameras.scene_streams(node, topics, .1)
+    assert clock.now == .1
+    assert check_cameras.scene_streams(node, topics, 1) == {
+        'camera_frame_flow': {'color': '/b/color'},
+        'camera_depth_intrinsics_flow': {'depth': '/b/depth', 'info': '/b/info'}}
+    assert clock.now == .2

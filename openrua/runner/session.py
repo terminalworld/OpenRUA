@@ -32,6 +32,7 @@ import uuid
 from pathlib import Path
 
 from openrua import agents
+from openrua.config import paths
 from openrua.sandbox.down import stop_processes
 
 
@@ -40,9 +41,7 @@ def launcher_command(ctx: dict, agent, model: str, options: dict,
     """The launcher invocation for this trial, without the per-segment
     turn budget and resume flag."""
     spec = ctx.get("cfg", {}).get("agent", {}).get("name") or agent.name
-    if getattr(agent, 'version', None):
-        name, pin = agents.split_pin(spec)
-        spec = f'{name}@{pin or agent.version}'
+    spec = paths.agent_spec(spec, version=getattr(agent, 'version', None))
     return [
         sys.executable, "-m", "openrua.agents.launcher",
         "--sandbox", ctx["sandbox"],
@@ -78,6 +77,7 @@ def run_segment(cmd: list[str], trial_dir: Path, env: dict, timeout_s: float,
     ``(started, ended, timed_out)`` as unix times; the termination it
     implies is written into ``meta`` (a later segment may overwrite)."""
     t0 = time.time()
+    meta.pop("launcher_returncode", None)
     try:
         proc = subprocess.run(
             cmd, cwd=trial_dir, timeout=timeout_s, env=env,
@@ -305,7 +305,7 @@ def agent_operator(ctx: dict) -> dict:
         # A failed resume can leave a perfectly readable *previous* segment.
         # Keep its totals and quota verdict until the CLI writes new output.
         if not _has_output(transcript, offset):
-            if not stopped:
+            if not stopped and not timed_out:
                 meta["termination"] = "launcher_failed"
             break
         if ctx.get("profile_dir"):
@@ -323,6 +323,9 @@ def agent_operator(ctx: dict) -> dict:
         last_quota = agent.quota_since(transcript, mark) or {}
         if timed_out or stopped:
             break
+        # An adapter can print progress before its process fails.
+        if meta.get("launcher_returncode") and not totals.get("hit_max_turns"):
+            meta["termination"] = "quota_limit" if last_quota else "launcher_failed"
         resets_at = last_quota.get("resets_at")
         if not resets_at:
             break

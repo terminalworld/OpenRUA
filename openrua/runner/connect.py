@@ -214,7 +214,7 @@ def open_connect(request: ConnectRequest, continuing: bool = False) -> LiveRobot
         state.save(request.name, request.home, status="running", sim="", sandbox=cid,
                    backend="connect", network="host", proxy="", agent=adapter.name,
                    agent_title=adapter.title or adapter.name,
-                   agent_spec=adapter.name, agent_version=selected.get("version"), model=model,
+                   agent_spec=paths.agent_key(selected["name"]), agent_version=selected.get("version"), model=model,
                    auth_mode="api" if key_file is not None else "native",
                    options={**adapter.default_options, **(selected.get("options") or {})},
                    workspace=str(root), project=str(root), task="", limits=limits,
@@ -455,8 +455,7 @@ class ConnectFlow:
         self.folder = request.folder.expanduser().resolve()
         facts = state.load(request.name, request.home)
         # The same agent, at the same version, for the robot it connects.
-        self.agent = facts["agent_spec"] + (f"@{facts['agent_version']}"
-                                            if facts.get("agent_version") else "")
+        self.agent = paths.agent_spec(facts["agent_spec"], version=facts.get("agent_version"))
         self.checks = Checks(request, owned.execution.session, self.agent)
         self.server = None
         self._move = False

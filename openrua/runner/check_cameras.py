@@ -46,16 +46,36 @@ def observe(node, cameras, timeout):
             for name, streams in cameras.items()}
 
 
+def scene_streams(node, topics, timeout):
+    """Find one scene camera and check all three streams on the same node."""
+    import rclpy
+
+    prefix, suffix = topics['color'].split('{name}')
+    deadline = time.monotonic() + timeout
+    while (remaining := deadline - time.monotonic()) > 0:
+        for topic, types in sorted(node.get_topic_names_and_types()):
+            if ('sensor_msgs/msg/Image' in types and topic.startswith(prefix)
+                    and topic.endswith(suffix)):
+                name = topic.removeprefix(prefix).removesuffix(suffix)
+                return {'camera_frame_flow': {'color': topic},
+                        'camera_depth_intrinsics_flow': {
+                            k: topics[k].format(name=name) for k in ('depth', 'info')}}
+        rclpy.spin_once(node, timeout_sec=min(remaining, .1))
+    raise TimeoutError(f"No camera published {topics['color']} within {timeout:g}s")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--machine', type=Path, help='path to the machine manifest')
     parser.add_argument('--timeout', type=float, default=10, help='seconds shared by all streams')
-    parser.add_argument('--report', help=argparse.SUPPRESS)
+    report = parser.add_mutually_exclusive_group()
+    report.add_argument('--report', help=argparse.SUPPRESS)
+    report.add_argument('--scene', help=argparse.SUPPRESS)
     args = parser.parse_args()
     if not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error('timeout must be positive and finite')
-    if args.report:
-        cameras = json.loads(args.report)
+    if args.report or args.scene:
+        cameras = json.loads(args.report) if args.report else {}
         # Keep native middleware messages out of the single JSON line.
         output = os.fdopen(os.dup(sys.stdout.fileno()), 'w')
         os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
@@ -65,13 +85,16 @@ def main():
         sensors = yaml.safe_load(path.read_text())['sensors']
         cameras = {s['name']: {k: s[k] for k in ('color', 'depth', 'info') if s.get(k)}
                    for s in sensors if s['kind'] == 'camera'}
-    if not cameras or not all(cameras.values()):
+    if not args.scene and (not cameras or not all(cameras.values())):
         parser.error('Expected named camera topics. For scene cameras use ros2 topic list --no-daemon.')
     import rclpy
     rclpy.init(args=[])
     node = rclpy.create_node('camera_check')
     try:
-        result = observe(node, cameras, args.timeout)
+        deadline = time.monotonic() + args.timeout
+        if args.scene:
+            cameras = scene_streams(node, json.loads(args.scene), args.timeout)
+        result = observe(node, cameras, deadline - time.monotonic())
     finally:
         node.destroy_node()
         rclpy.shutdown()
@@ -80,7 +103,7 @@ def main():
         missing = [topic for topic, elapsed in topics.items() if elapsed is None]
         failed[name] = (f"{name} received no data within {args.timeout:g}s on " + ', '.join(missing)
                         if missing else None)
-    if args.report:
+    if args.report or args.scene:
         with output:
             print(json.dumps(failed), file=output)
         return 0

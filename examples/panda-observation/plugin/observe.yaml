@@ -1,0 +1,4 @@
+name: view-check
+default_model: camera
+binary: python3
+entry_point: ./adapter.py

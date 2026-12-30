@@ -119,7 +119,7 @@ def run(args) -> int:
     written = list(updates.items())
     if agent_facts:
         agent = data.get("agent") or config.load_user_config(paths.package_config_path()).agent
-        written.extend((f"agents.{agent}.{key}", value) for key, value in agent_facts.items())
+        written.extend((f"agents.{paths.agent_key(agent)}.{key}", value) for key, value in agent_facts.items())
     for key, value in written:
         print(f"{key}: {value}")
     return 0

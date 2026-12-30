@@ -45,8 +45,8 @@ def _arrives(topic: str) -> str:
     after the sandbox starts (a simulated one is waited for through
     /clock first): so it is asked again until it answers, within the
     ceiling."""
-    return (f"timeout {_CHECK_TIMEOUT_S} bash -c 'until ros2 topic echo --no-daemon --once {topic} "
-            ">/dev/null 2>&1; do sleep 1; done'")
+    probe = f"until ros2 topic echo --no-daemon --once {shlex.quote(topic)} >/dev/null 2>&1; do sleep 1; done"
+    return f"timeout {_CHECK_TIMEOUT_S} bash -c {shlex.quote(probe)}"
 
 
 def _motion_check(machine: dict) -> tuple[tuple[str, ...], str] | None:
@@ -121,9 +121,7 @@ def build_checks(
                            f"'{aports['twist']}'"
                            f" | grep -q 'Subscription count: [1-9]'\""))
         if aports.get("wrench"):
-            checks.append((f"wrench_flow{sfx}",
-                           f"timeout {_CHECK_TIMEOUT_S} ros2 topic echo --no-daemon --once "
-                           f"'{aports['wrench']}'"))
+            checks.append((f"wrench_flow{sfx}", _arrives(aports["wrench"])))
     if simulated and not any(a.get("ports", {}).get("gripper") for a in m.get("arms", [])):
         # A scene that removed the gripper must not still serve one: no
         # GripperCommand action at all, whatever its name.
@@ -137,8 +135,7 @@ def build_checks(
                        f"'{ports['base_twist']}' | grep -q "
                        f"'Subscription count: [1-9]'\""))
     if ports.get("odom"):
-        checks.append(("odom_flow",
-                       f"timeout {_CHECK_TIMEOUT_S} ros2 topic echo --no-daemon --once '{ports['odom']}'"))
+        checks.append(("odom_flow", _arrives(ports["odom"])))
     # Cameras: every declared camera's streams must deliver (the
     # pixel-to-world tool dies without depth and intrinsics); a scene
     # that decides its cameras (list: null) must deliver at least one,
@@ -146,17 +143,6 @@ def build_checks(
     cams = m.get("cameras", {})
     types = cams.get("types") or {}
     entries = cams.get("list")
-    if entries is None and types.get("openrua-sim"):
-        t = types["openrua-sim"]["topics"]
-        color, depth, info = (t[k].split("{name}")[-1] for k in ("color", "depth", "info"))
-        checks.append(("camera_frame_flow",
-                       f"timeout 60 bash -c 'cam=$(ros2 topic list --no-daemon | grep -m1 {color}$) && "
-                       "[ -n \"$cam\" ] && ros2 topic echo --no-daemon --once \"$cam\" >/dev/null'"))
-        checks.append(("camera_depth_intrinsics_flow",
-                       f"timeout 60 bash -c 'cam=$(ros2 topic list --no-daemon | grep -m1 {color}$) && "
-                       f"[ -n \"$cam\" ] && base=${{cam%{color}}} && "
-                       f"ros2 topic echo --no-daemon --once \"$base{depth}\" >/dev/null && "
-                       f"ros2 topic echo --no-daemon --once \"$base{info}\" >/dev/null'"))
     cameras = {}
     for e in entries or []:
         e = {"name": e, "type": "openrua-sim"} if isinstance(e, str) else e
@@ -166,12 +152,19 @@ def build_checks(
             raise ValueError(f"Duplicate camera name: {e['name']}")
         cameras[key] = {k: topics[k].replace("{name}", e["name"])
                         for k in ("color", "depth", "info") if topics.get(k)}
-    if cameras:
+    scene = entries is None and "openrua-sim" in types
+    if scene or cameras:
+        if scene:
+            names = ("camera_frame_flow", "camera_depth_intrinsics_flow")
+            request = ["--scene", json.dumps(types["openrua-sim"]["topics"])]
+        else:
+            names = tuple(cameras)
+            request = ["--report", json.dumps(cameras)]
         script = Path(__file__).with_name("check_cameras.py").read_text()
         command = shlex.join(["timeout", "-k", "2", str(_CHECK_TIMEOUT_S + 5),
-                              "python3", "-I", "-c", script, "--report", json.dumps(cameras),
+                              "python3", "-I", "-c", script, *request,
                               "--timeout", str(_CHECK_TIMEOUT_S)])
-        checks.append((tuple(cameras), command))
+        checks.append((names, command))
     # The workspace tools must actually run: import each tool module
     # (all carry __main__ guards, so an import checks dependencies and
     # syntax without side effects).

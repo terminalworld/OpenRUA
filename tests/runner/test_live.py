@@ -164,7 +164,8 @@ def test_missing_unpinned_codex_is_refused_before_starting_a_native_conversation
 def test_interactive_environment_is_available_before_robot_startup_checks(resources, monkeypatch, agent_cli_ok):
     request, calls, _ = resources
     adapter = live.agents.get('fake')
-    adapter.version = None
+    adapter.version = '1.2.3'
+    live.compose().cfg['agent']['name'] = 'fake@1.2.3'
     monkeypatch.setattr(live, 'prepare_sandbox', lambda *a, **kw: (request.home / 'config.yaml', 7, 'sandbox-id'))
     def forbidden(_):
         pytest.fail('robot readiness must not prevent the interactive agent environment')
@@ -173,6 +174,7 @@ def test_interactive_environment_is_available_before_robot_startup_checks(resour
     try:
         assert robot.connection is not None and robot.connection.machine is None
         assert robot.connection.request.robot == 'test'
+        assert robot.connection.request.agent == 'fake@1.2.3'
         assert robot.connection.request.simulator == robot.connection.request.benchmark == ''
         assert not [call for call in calls if call == 'robot stopped']
         facts = live_state.load(request.name, request.home)

@@ -261,7 +261,7 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
                     cfg, workdir, sim_name, sandbox_name, network, internet_access(proxy_url),
                     mounts, request.ros_domain,
                     **({"workspace": project_root, "seed_workspace": False} if project_root is not None else {}))
-            chosen = cfg_agent['name'] + ('@' + adapter.version if adapter.version else '')
+            chosen = paths.agent_spec(cfg_agent['name'], version=adapter.version)
             connection = Connection(replace(request, agent=chosen, model=model, project=project_root,
                                             robot=None if composed.robot.startswith('(') else composed.robot,
                                             simulator=composed.simulator or '',

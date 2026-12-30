@@ -272,7 +272,7 @@ class Maintenance:
             install_changed = backend.get('sandbox_install') != self.connection.environment['backend'].get('sandbox_install')
             if exists and not install_changed and (not probe or cli_ready(image, probe)):
                 return
-            chosen = facts.get('agent_spec', facts['agent']) + ('@' + facts['agent_version'] if facts.get('agent_version') else '')
+            chosen = paths.agent_spec(facts.get('agent_spec', facts['agent']), version=facts.get('agent_version'))
             argv = [sys.executable, '-m', 'openrua', '--home', str(self.owned.home), 'build', 'sandbox', '--agent', chosen]
             if backend.get('sandbox_install'):
                 argv += ['--robot', resolved.robot]
