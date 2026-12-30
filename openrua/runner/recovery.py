@@ -157,7 +157,7 @@ def _stop(facts, containers):
         deadline = time.monotonic() + facts["timeout"]
         while _alive(launcher) and time.monotonic() < deadline:
             time.sleep(.1)
-    # With backend.image the launcher is docker run itself. It waits for
+    # With backend.image the launcher is an attached Docker client. It waits for
     # the container to exit, even when the driver ignores the interrupt.
     if facts["driver"] == "image" or (facts["driver"] == "managed" and not _alive(launcher)):
         grace = math.ceil(facts["timeout"])

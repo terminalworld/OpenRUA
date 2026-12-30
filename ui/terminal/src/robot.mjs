@@ -19,7 +19,7 @@ async function send(chat) {
   try {
     const {result} = await chat.client.request('/api/actions/robot', body);
     chat.pendingRobot = null;
-    const action = {start: 'Robot startup', stop: 'Robot shutdown', restart: 'Robot restart', build: 'Software build'}[result.operation];
+    const action = {start: 'Robot startup', stop: 'Connection stop', restart: 'Reconnection', build: 'Software build'}[result.operation];
     chat.say(`${action}: ${displayStatus(result.status).toLowerCase()}.`
       + (result.summary ? `\n${plain(result.summary)}` : '')
       + '\nOpen /robot to check progress. You can keep chatting.');
@@ -51,7 +51,7 @@ export async function robotMenu(chat, [operation] = []) {
     {value: 'logs', label: 'Read driver and build logs'},
     {value: 'start', label: 'Connect robot…'},
     {value: 'restart', label: 'Apply settings and reconnect…'},
-    {value: 'stop', label: 'Stop the simulator or drivers…'},
+    {value: 'stop', label: result.service_owner === 'external' ? 'Stop monitoring the connection…' : 'Stop the simulator or drivers…'},
     {value: 'build', label: 'Prepare robot software…', description: 'Running drivers keep running'},
     ...(chat.pendingRobot ? [{value: 'retry', label: 'Retry the last robot request', description: `Request ID: ${plain(chat.pendingRobot.request_id)}`}] : []),
     {value: 'back', label: 'Back to conversation'},

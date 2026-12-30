@@ -19,7 +19,7 @@ from openrua.config import apply_suite_overrides, compose, normalize_arms, paths
 from openrua.config.schema import Limits, sandbox_image
 from openrua.errors import UnavailableError, UsageError
 from openrua.proxy.up import ensure as ensure_proxy
-from openrua.robot import not_ready
+from openrua.robot import not_ready, service_owner
 from openrua.robot.cameras import camera_topics
 from openrua.runner import live_state as state
 from openrua.runner.motion import cancel_motion, motion_actions
@@ -28,6 +28,7 @@ from openrua.runner.startup import phase
 from openrua.runner.bringup import (agent_proxy_url, bring_up, ensure_internal_network,
                                     internet_access, start_episode, prepare_sandbox)
 from openrua.sandbox.down import down as sandbox_down
+from openrua.runner import project_setup
 from openrua.sandbox import project
 
 
@@ -226,7 +227,7 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
     if project_root is not None:
         with phase('Preparing project files'):
             materials = sandbox_dir / "robot-materials"
-            project.prepare(cfg, project_root, materials)
+            project_setup.prepare(cfg, project_root, materials)
             from openrua.runner.skills import prepare as prepare_skills
             skill_mounts = prepare_skills(project_root, request.home, adapter, materials)
             workdir = project.run_directory(project_root, request.name)
@@ -251,11 +252,12 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
     else:
         print(f"[up] sandbox {sandbox_name}; waiting for the robot's ROS 2 graph", flush=True)
     connection = None
+    cid = None
     try:
         if interactive:
             from openrua.runner.connection import Connection
             with phase('Starting the agent container'):
-                config_path, domain = prepare_sandbox(
+                config_path, domain, cid = prepare_sandbox(
                     cfg, workdir, sim_name, sandbox_name, network, internet_access(proxy_url),
                     mounts, request.ros_domain,
                     **({"workspace": project_root, "seed_workspace": False} if project_root is not None else {}))
@@ -264,25 +266,27 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
                                             robot=None if composed.robot.startswith('(') else composed.robot,
                                             simulator=composed.simulator or '',
                                             benchmark=composed.source if composed.benchmark else ''),
-                                    composed, workdir, config_path, domain, network, sandbox_name)
+                                    composed, workdir, config_path, domain, network, cid)
             guide(materials if project_root is not None else workdir / 'workspace')
             machine = connection
         else:
-            _, machine, _ = bring_up(
+            _, machine, _, cid = bring_up(
                 cfg, workdir, sim_name, sandbox_name, suite, task_id, network,
                 internet_access(proxy_url), mounts, request.ros_domain,
                 robot_log=workdir / "robot.log", home=request.home,
                 **({"workspace": project_root, "seed_workspace": False} if project_root is not None else {}))
-    except Exception as e:
-        if interactive:
-            sandbox_down(sandbox_name)
+    except BaseException as e:
+        if cid:
+            sandbox_down(cid)
+        if not isinstance(e, Exception):
+            raise
         component = 'environment' if interactive else 'robot'
         raise UnavailableError(f"[up] {component} failed to come up: {e}",
                                hint=f"read {workdir / 'robot.log'}") from e
 
     try:
         with phase('Checking agent tools'):
-            cli_version = check_agent_cli(sandbox_name, adapter, cfg["machine"]["backend"],
+            cli_version = check_agent_cli(cid, adapter, cfg["machine"]["backend"],
                                           composed.robot)
         (sandbox_dir / "provenance.json").write_text(json.dumps(
             session_provenance(_robot_file(composed.robot), cfg, paths.code_root(),
@@ -290,12 +294,12 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
                                limits=limits),
             indent=2) + "\n")
     except BaseException:
-        stop_resources(sandbox_name, machine.shutdown)
+        stop_resources(cid, machine.shutdown)
         raise
 
     def power_off() -> None:
-        print("\n[down] powering off", flush=True)
-        stop_resources(sandbox_name, machine.shutdown)
+        print("\n[down] Releasing session resources", flush=True)
+        stop_resources(cid, machine.shutdown)
         state.stopped(request.name, request.home)
         print(f"[down] files retained at {sandbox_dir}; workspace: {project_root or workdir / 'workspace'}")
 
@@ -305,8 +309,10 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
             task = start_episode(machine, request.init_state).get("language", "")
         else:
             task = request.task or ""
-        state.save(request.name, request.home, status="running", sim=sim_name, sandbox=sandbox_name,
+        state.save(request.name, request.home, status="running", sim=sim_name, sandbox=cid,
                    backend=cfg["machine"]["backend"]["kind"], interactive=interactive,
+                   service_owner=service_owner(cfg["machine"]["backend"]),
+                   sim_id=getattr(machine, 'container_id', None),
                    network=network,
                    proxy=agent_proxy_url(cfg["machine"]["backend"], proxy_url),
                    limits=limits, permissions=permissions, permissions_format='native', mounts=list(mounts),
@@ -327,13 +333,15 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
                    simulator=composed.simulator, benchmark=composed.source if composed.benchmark else '',
                    suite=suite, task_id=task_id, init_state=request.init_state)
     except BaseException:
-        stop_resources(sandbox_name, machine.shutdown)
+        stop_resources(cid, machine.shutdown)
         raise
     backend = cfg["machine"]["backend"]
-    where = (f"simulated by {composed.simulator} (ROS 2 {backend.get('ros_distro', '?')})"
-             if backend["kind"] == "sim" else "real")
+    if backend["kind"] == "sim":
+        where = f"simulated by {composed.simulator} (ROS 2 {backend.get('ros_distro', '?')})"
+    else:
+        where = "real, external drivers" if service_owner(backend) == "external" else "real, managed drivers"
     return LiveRobot(
-        name=request.name, sim=sim_name, sandbox=sandbox_name,
+        name=request.name, sim=sim_name, sandbox=cid,
         robot=composed.robot, robot_model=robot.get("model", "?"), backend=where,
         benchmark=composed.benchmark,
         suite=suite, task_id=task_id, task=task,
@@ -341,5 +349,5 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
         stopped=getattr(machine, "stopped", lambda: None), robot_log=workdir / "robot.log",
         cameras=camera_topics(cfg),
         stop_motion=(connection.stop_motion if connection else
-                     lambda actions=motion_actions(cfg["machine"]): cancel_motion(sandbox_name, actions)),
+                     lambda actions=motion_actions(cfg["machine"]): cancel_motion(cid, actions)),
         connection=connection)

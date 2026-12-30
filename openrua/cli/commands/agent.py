@@ -9,7 +9,7 @@ kept running) the agent opens on it: the newest, or the one ``--name``
 names. Otherwise OpenRUA starts one first, the way ``openrua`` does
 (Docker and the agent's sign-in set up with you, missing images built,
 the saved robot unless ``--robot``, ``--sim`` or ``--bench`` say
-otherwise), and when the agent exits asks whether to turn it off. This
+otherwise), and when the agent exits asks whether to release its resources. This
 is the agent's own interface: its Esc stops the agent, not a motion it
 already sent.
 """
@@ -139,20 +139,21 @@ def _start_robot(args, agent: str | None) -> tuple[str, subprocess.Popen] | None
             time.sleep(0.5)
     except BaseException:
         if owner.poll() is None:
-            owner.send_signal(signal.SIGINT)    # up powers the robot off on SIGINT
+            owner.send_signal(signal.SIGINT)    # Request cleanup through the owner.
         raise
     return name, owner
 
 
 def _turn_off(args, name: str, owner: subprocess.Popen) -> None:
-    """Ask, as the agent exits, whether the robot it started goes off."""
+    """Offer to release the session created for this terminal."""
     try:
-        answer = input("\nTurn the robot off? [Y/n] ").strip().lower()
+        answer = input("\nStop this sandbox and any drivers or simulator OpenRUA started? "
+                       "External drivers keep running. [Y/n] ").strip().lower()
     except (EOFError, KeyboardInterrupt):
         answer = "n"    # no answer leaves the robot as it is
     if answer not in ("", "y", "yes"):
-        print(f"The robot keeps running: openrua agent opens the agent on it again, "
-              f"openrua down --name {name} turns it off.")
+        print(f"Session kept. Reconnect with openrua agent --name {name} "
+              f"or release it with openrua down --name {name}.")
         return
     control = paths.sandbox_dir(name, args.home) / "control.json"
     try:
@@ -160,11 +161,14 @@ def _turn_off(args, name: str, owner: subprocess.Popen) -> None:
     except (OSError, ValueError, RuntimeError):
         owner.send_signal(signal.SIGINT)
     try:
-        owner.wait(timeout=180)
+        code = owner.wait(timeout=180)
     except subprocess.TimeoutExpired:
-        raise UnavailableError("the robot has not finished turning off",
+        raise UnavailableError("Session cleanup is still in progress.",
                                hint=f"openrua down --name {name}") from None
-    print(f"The robot is off; the workspace is kept in {paths.sandbox_dir(name, args.home)}.")
+    if code:
+        raise UnavailableError(f"Session cleanup could not be confirmed. The owner exited with code {code}.",
+                               hint=f"Check the session logs in {paths.sandbox_dir(name, args.home)}.")
+    print("Session ended. Your project files are saved. External drivers are unchanged.")
 
 
 def run(args) -> int:

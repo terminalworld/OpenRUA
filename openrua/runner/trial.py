@@ -28,6 +28,7 @@ from pathlib import Path
 from openrua import agents
 from openrua.config import paths
 from openrua.proxy.up import ensure as ensure_proxy
+from openrua.robot import service_owner
 from openrua.robot.cameras import CameraTap, camera_topics
 from openrua.runner import lock, recovery
 from openrua.runner import record
@@ -36,7 +37,8 @@ from openrua.runner.bringup import (agent_proxy_url, bring_up, ensure_internal_n
 from openrua.runner.motion import request_cancellation, motion_actions
 from openrua.runner.preflight import failure_summary, run_preflight
 from openrua.runner.session import last_words
-from openrua.sandbox import project, workspace
+from openrua.runner import project_setup
+from openrua.sandbox import workspace
 from openrua.sandbox.down import down as sandbox_down
 from openrua.sandbox.down import stop_processes
 
@@ -336,6 +338,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
         # record to docker events and logs when a container dies
         # out-of-band.
         "containers": {"sim": sim_name, "sandbox": sandbox_name},
+        "service_owner": service_owner(cfg["machine"]["backend"]),
         "ros_domain": ros_domain,   # None until bring_up picked one
         "active_wall_cap_min": wall_cap_min,
         "cleanup": {"status": "pending", "errors": []},
@@ -442,6 +445,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
             "config": cfg,
             "wall_clock_cap_min": wall_cap_min,
             "containers": rec["containers"],
+            "service_owner": rec["service_owner"],
             "ros_domain": ros_domain,
             "agent_cli": {"name": agent.name, "version_pin": agent.version},
         }
@@ -454,7 +458,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
         mounts = profile.mounts
         if project_root is not None:
             materials = paths.sandbox_dir(stem, home) / 'robot-materials'
-            project.prepare(cfg, project_root, materials)
+            project_setup.prepare(cfg, project_root, materials)
             from openrua.runner.skills import prepare as prepare_skills
             mounts = (*mounts, *prepare_skills(project_root, paths.home(home), agent, materials),
                       f'{materials}:/robot:ro')
@@ -468,7 +472,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
         # robot fails, so sandbox_live flips only on success.
         if real and project_root is not None:
             resources = recovery.register(paths.home(home), run_dir, sandbox_name, cfg["machine"], project_root)
-        config_path, machine, rec["ros_domain"] = bring_up(
+        config_path, machine, rec["ros_domain"], sandbox_id = bring_up(
             cfg, trial_dir, sim_name, sandbox_name, task_suite, task_id,
             network, internet_access(proxy_url), mounts,
             ros_domain, robot_log=trial_dir / "bridge.log", home=home,
@@ -477,8 +481,11 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
             recovery=resources,
             **({'workspace': project_root, 'seed_workspace': False} if project_root is not None else {}))
         sandbox_live = True
+        rec["containers"]["sandbox_id"] = sandbox_id
+        if scored:
+            rec["containers"]["sim_id"] = getattr(machine, "container_id", None)
         # The CLI version that actually ran: read inside the sandbox.
-        rec["agent_version"] = _sandbox_version(sandbox_name, agent)
+        rec["agent_version"] = _sandbox_version(sandbox_id, agent)
         task_language = episode_task(rec, machine, scored, seed, task,
                                      override=project_root is not None)
         resolved_proxy = agent_proxy_url(cfg["machine"]["backend"], proxy_url)
@@ -492,7 +499,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
         # asserted from the sandbox before the agent starts. Red refuses
         # the trial as an anomaly; the agent never pays for a wrong
         # description.
-        conf = run_preflight(cfg, sandbox_name, agent,
+        conf = run_preflight(cfg, sandbox_id, agent,
                              **({'materials_root': '/robot'} if project_root is not None else {}))
         rec["preflight"] = conf["checks"]
         if not conf["ok"]:
@@ -500,7 +507,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
                 rec["preflight_details"] = conf["details"]
             raise RuntimeError(f"preflight failed: {failure_summary(conf)}")
         if real and record_cameras is not None:
-            tap = record_cameras_of(cfg, sandbox_name, trial_dir / "frames", record_cameras, fps)
+            tap = record_cameras_of(cfg, sandbox_id, trial_dir / "frames", record_cameras, fps)
             rec["recorded_cameras"] = sorted(tap.cameras)
             say(f"[trial] Starting camera recording for {', '.join(rec['recorded_cameras'])}.")
             if record_wait is not None:
@@ -511,12 +518,12 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
                     status="passed", elapsed_seconds=round(time.monotonic() - recording_check_started, 3))
                 persist()
         operating = True
-        op_meta = operate(cfg, machine, sandbox_name, operator, {
+        op_meta = operate(cfg, machine, sandbox_id, operator, {
             "machine": machine,
             "trial_dir": trial_dir,
             "profile_dir": profile.directory,
             "cfg": cfg,
-            "sandbox": sandbox_name,
+            "sandbox": sandbox_id,
             "sim": sim_name,
             "task_language": task_language,
             "active_wall_clock_min": wall_cap_min,
@@ -540,7 +547,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
             # Never wait for a person to score an interrupted hardware run.
             judge = None
             with held_interrupts():
-                halt(rec, cfg, sandbox_name, agent_stopped=stopped, machine=machine)
+                halt(rec, cfg, sandbox_id, agent_stopped=stopped, machine=machine)
         rec["agent_final_message"] = last_words(trial_dir / "transcript.jsonl", agent)
         if judge is not None and not scored:
             rec["verdict"] = "pending"
@@ -574,14 +581,14 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
         rec["anomaly"] = None
         with held_interrupts():
             if operating and op_meta is None:
-                clean("active motion", lambda: halt(rec, cfg, sandbox_name, False, machine))
+                clean("active motion", lambda: halt(rec, cfg, sandbox_id, False, machine))
     except Exception as exc:  # noqa: BLE001; anomaly ledger, not a crash
         rec.setdefault("success", None)
         if op_meta is None:
             rec["termination"] = "anomaly"
             if operating and real:
                 with held_interrupts():
-                    clean("active motion", lambda: halt(rec, cfg, sandbox_name, False, machine))
+                    clean("active motion", lambda: halt(rec, cfg, sandbox_id, False, machine))
         rec["anomaly"] = f"{type(exc).__name__}: {exc}"
         # The one-liner names the failure; the stack finds it. Host-side
         # errors have no bridge.log to fall back on.
@@ -603,7 +610,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
                     if machine is not None:
                         clean("robot", machine.shutdown)
                     if sandbox_live:
-                        clean("agent sandbox", lambda: sandbox_down(sandbox_name))
+                        clean("agent sandbox", lambda: sandbox_down(sandbox_id))
                     if clean("credential redaction", read_secrets):
                         clean("trial artifacts", lambda: record.finalize_trial(
                             trial_dir, agent, secrets, profile_dir=profile.directory))

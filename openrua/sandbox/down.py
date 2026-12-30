@@ -11,6 +11,8 @@ import argparse
 import subprocess
 import sys
 
+from openrua import containers
+
 
 def stop_processes(name: str, grace_s: float = 5.0) -> None:
     """End everything the sandbox user runs (the agent and whatever it
@@ -25,11 +27,7 @@ def stop_processes(name: str, grace_s: float = 5.0) -> None:
 
 def down(name: str) -> bool:
     """Remove the container; True if it existed."""
-    r = subprocess.run(["docker", "rm", "-f", name],
-                       capture_output=True, text=True)
-    if r.returncode and "No such container" not in r.stderr:
-        raise RuntimeError(f"could not remove {name}: {r.stderr.strip()}; check docker info")
-    return r.returncode == 0
+    return containers.remove(name)
 
 
 def main() -> int:

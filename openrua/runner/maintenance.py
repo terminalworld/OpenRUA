@@ -116,6 +116,7 @@ class Maintenance:
                 return job
             facts = live_state.load(self.owned.name, self.owned.home, require_running=False)
             return {'robot': state.get('robot'), 'configuration': facts.get('configuration'),
+                    'service_owner': facts.get('service_owner'),
                     'operations': list(self.jobs().values())[-10:]}
         if operation == 'logs':
             if set(body) != {'operation'}:
@@ -191,9 +192,13 @@ class Maintenance:
                 if operation in {'start', 'restart'}:
                     await asyncio.to_thread(connection.start, resolved, prepared, cancelled=self._closing.is_set)
                     self._check_closing()
-                    await self._status('ready', 'connection ready; acquire current observations')
+                    reason = ('Connected to external drivers. OpenRUA leaves them running.'
+                              if connection.service_owner == 'external' else 'Connection ready. Check the current scene.')
+                    await self._status('ready', reason)
                 else:
-                    await self._status('stopped', 'connection stopped; chat and project remain available')
+                    reason = ('Monitoring stopped. External drivers keep running and the sandbox still has ROS access.'
+                              if connection.service_owner == 'external' else 'Connection stopped. You can keep chatting.')
+                    await self._status('stopped', reason)
             self._record(identity, status='completed', summary=f'{operation} completed')
         except Exception as exc:
             if self.closing and isinstance(exc, InterruptedError):

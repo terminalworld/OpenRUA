@@ -29,7 +29,7 @@ def test_recorded_config_matches_launcher_and_preserves_input(
     observed = []
 
     def bring_up(config, dest, *args, **kwargs):
-        return record.write_config(dest, config), handle, 41
+        return record.write_config(dest, config), handle, 41, 'a' * 64
 
     def segment(cmd, dest, env, timeout_s, meta):
         saved = yaml.safe_load((dest / 'config.yaml').read_text())
@@ -38,7 +38,7 @@ def test_recorded_config_matches_launcher_and_preserves_input(
         assert saved == prov['config'] == run_config['config']
         assert prov['input_config'] == run_config['input_config'] == original
         assert prov['ros_domain'] == 41 and prov['agent_cli']['version'] == '9.9.9'
-        assert prov['containers']['sandbox'] == cmd[cmd.index('--sandbox') + 1]
+        assert prov['containers']['sandbox_id'] == 'a' * 64 == cmd[cmd.index('--sandbox') + 1]
         assert prov['agent_proxy'] == cmd[cmd.index('--proxy') + 1] == proxy_address
         assert saved['protocol']['active_wall_clock_minutes'] == timeout_s / 60 == wall
         assert saved['agent']['model'] == cmd[cmd.index('--model') + 1] == 'selected-model'
@@ -66,7 +66,7 @@ def test_run_set_keeps_actual_trial_facts_and_overrides_in_all_records(
     handle, token, _, _, _, _ = apparatus(monkeypatch, tmp_path)
 
     def bring_up(config, dest, *args, **kwargs):
-        return record.write_config(dest, config), handle, 37
+        return record.write_config(dest, config), handle, 37, args[1]
 
     monkeypatch.setattr(trial, 'bring_up', bring_up)
     monkeypatch.setitem(main.OPERATORS, 'agent', lambda _: {'termination': 'self_finished'})
@@ -101,7 +101,7 @@ def test_process_exit_during_operator_keeps_effective_configuration(
     directory = tmp_path / 'run/trials/suite-0/seed0'
 
     def bring_up(config, dest, *args, **kwargs):
-        return record.write_config(dest, config), handle, 19
+        return record.write_config(dest, config), handle, 19, args[1]
 
     monkeypatch.setattr(trial, 'bring_up', bring_up)
     child = multiprocessing.get_context('fork').Process(target=trial.run_trial, args=(
@@ -169,7 +169,7 @@ def test_custom_manifest_and_cli_pin_reach_the_actual_launcher_process(
     run = tmp_path / 'run'
 
     def bring_up(config, dest, *args, **kwargs):
-        return record.write_config(dest, config), handle, 0
+        return record.write_config(dest, config), handle, 0, args[1]
 
     monkeypatch.setattr(trial, 'bring_up', bring_up)
     rec = trial.run_trial(cfg, tmp_path / 'robot.yaml', run, 'suite', 0, 0,

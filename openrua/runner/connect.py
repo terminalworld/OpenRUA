@@ -156,7 +156,7 @@ def open_connect(request: ConnectRequest, continuing: bool = False) -> LiveRobot
     if not folder.is_relative_to(root):
         raise UsageError('robot adaptation files must be inside the project')
     with phase('Preparing project files'):
-        project_files.initialize(root)
+        project_setup.initialize(root)
         scaffold(folder)
         check_directory(request)
     adapter, selected, model, user = _agent(request)
@@ -198,38 +198,38 @@ def open_connect(request: ConnectRequest, continuing: bool = False) -> LiveRobot
     dds_profile, dds_env = host_network_dds(request.distro, [])
     print(f"[connect] terminal {sandbox_name}, working in project {root}", flush=True)
     with phase('Starting the agent container'):
-        sandbox_up({"machine": {"workspace_template": None}}, root,
-                   image=sandbox_image(request.distro), network="host", internet="open",
-                   name=sandbox_name, seed_workspace=False, ros_domain=0,
-                   peers_xml=dds_profile, env=dds_env,
-                   mounts=(*profile_mounts, f"{root}:{root}",
-                           f"{socket}:{socket}", f"{Path(docker_cli).resolve()}:/usr/local/bin/docker:ro",
-                           "/dev:/host/dev:ro", f"{service}:/openrua-connect:ro"),
-                   run_args=("--group-add", str(socket.stat().st_gid),
-                             *user.sandbox.run_args))
+        cid = sandbox_up({"machine": {"workspace_template": None}}, root,
+                         image=sandbox_image(request.distro), network="host", internet="open",
+                         name=sandbox_name, seed_workspace=False, ros_domain=0,
+                         peers_xml=dds_profile, env=dds_env,
+                         mounts=(*profile_mounts, f"{root}:{root}",
+                                 f"{socket}:{socket}", f"{Path(docker_cli).resolve()}:/usr/local/bin/docker:ro",
+                                 "/dev:/host/dev:ro", f"{service}:/openrua-connect:ro"),
+                         run_args=("--group-add", str(socket.stat().st_gid),
+                                   *user.sandbox.run_args))
     try:
         with phase('Checking agent tools'):
-            check_agent_cli(sandbox_name, adapter, {"sandbox_image": sandbox_image(request.distro),
-                                                    "ros_distro": request.distro}, "")
+            check_agent_cli(cid, adapter, {"sandbox_image": sandbox_image(request.distro),
+                                           "ros_distro": request.distro}, "")
+        state.save(request.name, request.home, status="running", sim="", sandbox=cid,
+                   backend="connect", network="host", proxy="", agent=adapter.name,
+                   agent_title=adapter.title or adapter.name,
+                   agent_spec=adapter.name, agent_version=selected.get("version"), model=model,
+                   auth_mode="api" if key_file is not None else "native",
+                   options={**adapter.default_options, **(selected.get("options") or {})},
+                   workspace=str(root), project=str(root), task="", limits=limits,
+                   permissions=permissions, permissions_format='native',
+                   mounts=list(profile_mounts), robot=str(robot_file(folder)),
+                   robot_model="being connected", connect={"folder": str(folder)})
     except BaseException:
-        sandbox_down(sandbox_name)
+        sandbox_down(cid)
         raise
-    state.save(request.name, request.home, status="running", sim="", sandbox=sandbox_name,
-               backend="connect", network="host", proxy="", agent=adapter.name,
-               agent_title=adapter.title or adapter.name,
-               agent_spec=adapter.name, agent_version=selected.get("version"), model=model,
-               auth_mode="api" if key_file is not None else "native",
-               options={**adapter.default_options, **(selected.get("options") or {})},
-               workspace=str(root), project=str(root), task="", limits=limits,
-               permissions=permissions, permissions_format='native',
-               mounts=list(profile_mounts), robot=str(robot_file(folder)),
-               robot_model="being connected", connect={"folder": str(folder)})
 
     def power_off() -> None:
-        sandbox_down(sandbox_name)
+        sandbox_down(cid)
         state.stopped(request.name, request.home)
 
-    return LiveRobot(name=request.name, sim="", sandbox=sandbox_name,
+    return LiveRobot(name=request.name, sim="", sandbox=cid,
                      robot=str(robot_file(folder)), robot_model="being connected",
                      backend="connecting a robot", benchmark=None, suite=None, task_id=None,
                      task="", agent=adapter.name, model=model, power_off=power_off)

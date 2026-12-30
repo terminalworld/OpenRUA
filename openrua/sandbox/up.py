@@ -36,6 +36,7 @@ from pathlib import Path
 
 import yaml
 
+from openrua import containers
 from openrua.sandbox import SandboxError
 
 from . import workspace as _workspace
@@ -70,7 +71,7 @@ def up(cfg: dict, workspace: Path, *, image: str, network: str = "host",
        run_args: tuple[str, ...] = (), networks: tuple[str, ...] = (),
        seed_workspace: bool = True, peers_xml: str | None = None,
        preserve_permissions: bool = False) -> str:
-    """Create the live sandbox; returns its container name.
+    """Create the live sandbox; returns its container ID.
 
     ``cfg`` is the resolved config (it seeds the workspace); everything
     about the container itself arrives as a parameter. Give every
@@ -135,54 +136,47 @@ def up(cfg: dict, workspace: Path, *, image: str, network: str = "host",
 
     # run_args: this machine's own flags for the sandbox container
     # (rootless podman's --userns=keep-id), passed through as written.
+    if any(arg.split("=", 1)[0] == "--replace" for arg in run_args):
+        raise SandboxError("Remove --replace from sandbox.run_args. Choose a free container name.")
     extra += list(run_args)
 
-    subprocess.run(["docker", "rm", "-f", name], capture_output=True)
-    r = subprocess.run(
-        ["docker", "run", "-d", "-i", "--tty", "--name", name,
-         "--network", network, *peer_env, *proxy_env,
-         "-v", f"{ws}:/workspace", *extra, image, "bash"],
-        capture_output=True, text=True,
-    )
-    if r.returncode != 0:
-        # Surface docker's own words (bad network name, malformed
-        # --mount, ...); a swallowed stderr here cost blind debugging
-        # in the bridge's early days.
-        subprocess.run(["docker", "rm", "-f", name], capture_output=True)
-        raise SandboxError(f"docker run failed for {name!r}:\n"
-                           f"{r.stderr.strip()[-1000:]}")
-    for joined in networks:
-        j = subprocess.run(["docker", "network", "connect", joined, name],
-                           capture_output=True, text=True)
-        if j.returncode != 0:
-            raise SandboxError(_death_report(name, f"could not join network {joined!r}: "
-                                                   f"{j.stderr.strip()}"))
-    if peers_xml:
-        write_peers(name, peers_xml)
-    # Birth verification: `docker run -d` succeeds even when the
-    # container exits immediately (image without bash, broken
-    # entrypoint); never hand back the name of a dead container.
-    alive = subprocess.run(
-        ["docker", "ps", "-q", "--filter", f"name=^{name}$"],
-        capture_output=True, text=True).stdout.strip()
-    if not alive:
-        raise SandboxError(_death_report(name, "exited at creation"))
-    if preserve_permissions:
-        writable = subprocess.run(['docker', 'exec', '-u', 'robot', name, 'test', '-w', '/workspace'],
-                                  capture_output=True, text=True)
-        if writable.returncode:
-            raise SandboxError(_death_report(name, 'robot user cannot write the project directory; '
-                               'rebuild the sandbox for this host user with openrua build sandbox, '
-                               'or choose a directory that user can write'))
-    return name
+    try:
+        cid = containers.create(["docker", "create", "-i", "--tty", "--name", name, "--network", network,
+                                 *peer_env, *proxy_env, "-v", f"{ws}:/workspace", *extra, image, "bash"])
+    except RuntimeError as exc:
+        raise SandboxError(f"docker create failed for {name!r}: {exc}") from exc
+    try:
+        started = subprocess.run(["docker", "start", cid], capture_output=True, text=True)
+        if started.returncode:
+            raise SandboxError(f"docker start failed for {name!r}: {started.stderr.strip()}")
+        for joined in networks:
+            j = subprocess.run(["docker", "network", "connect", joined, cid],
+                               capture_output=True, text=True)
+            if j.returncode:
+                raise SandboxError(f"could not join network {joined!r}: {j.stderr.strip()}")
+        if peers_xml:
+            write_peers(cid, peers_xml)
+        alive = subprocess.run(["docker", "ps", "-q", "--filter", f"id={cid}"],
+                               capture_output=True, text=True)
+        if alive.returncode or not alive.stdout.strip():
+            raise SandboxError(_death_report(cid, "exited at creation. Check docker logs"))
+        if preserve_permissions:
+            writable = subprocess.run(["docker", "exec", "-u", "robot", cid, "test", "-w", "/workspace"],
+                                      capture_output=True, text=True)
+            if writable.returncode:
+                raise SandboxError(_death_report(cid, "robot user cannot write the project directory. "
+                                "Rebuild the sandbox for this host user with openrua build sandbox, "
+                                "or choose a directory that user can write"))
+        return cid
+    except BaseException:
+        containers.remove(cid)
+        raise
 
 
 def _death_report(name: str, what: str) -> str:
-    """Capture the corpse's last words, then reclaim it (auto-generated
-    names would otherwise leak a container per failed attempt)."""
+    """Read the last log lines. The resource owner handles cleanup."""
     logs = subprocess.run(["docker", "logs", "--tail", "20", name],
                           capture_output=True, text=True)
-    subprocess.run(["docker", "rm", "-f", name], capture_output=True)
     cry = (logs.stdout + logs.stderr).strip()[-1000:]
     return f"sandbox {name!r} {what}" + (f"; last output:\n{cry}" if cry else "")
 
@@ -213,7 +207,7 @@ def main() -> int:
                     "sandbox the internet")
     ap.add_argument("--name", default=None,
                     help="container name (default: sandbox-<hex8>); an "
-                    "existing name is replaced")
+                    "existing container is left alone")
     ap.add_argument("--mount", action="append", default=[],
                     metavar="SRC:DST", help="generic creation-time mount "
                     "(repeatable; the package does not interpret it)")
@@ -229,13 +223,14 @@ def main() -> int:
         if not image:
             raise SandboxError("no sandbox image: pass --image or a resolved config "
                                "with machine.backend.sandbox_image")
-        name = up(cfg, args.workspace, image=image,
-                  run_args=tuple(cfg.get("sandbox", {}).get("run_args", [])),
-                  network=args.network, static_peer=args.static_peer,
-                  ros_domain=args.ros_domain, internet=args.internet,
-                  name=args.name, networks=tuple(args.join),
-                  mounts=tuple(args.mount), env=tuple(args.env),
-                  seed_workspace=not args.no_seed)
+        name = args.name or f"sandbox-{uuid.uuid4().hex[:8]}"
+        up(cfg, args.workspace, image=image,
+           run_args=tuple(cfg.get("sandbox", {}).get("run_args", [])),
+           network=args.network, static_peer=args.static_peer,
+           ros_domain=args.ros_domain, internet=args.internet,
+           name=name, networks=tuple(args.join),
+           mounts=tuple(args.mount), env=tuple(args.env),
+           seed_workspace=not args.no_seed)
     except SandboxError as e:
         raise SystemExit(str(e))
     print(name)

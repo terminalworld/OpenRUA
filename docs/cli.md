@@ -804,8 +804,8 @@ running) the agent opens on it: the newest, or the one ``--name`` names.
 Otherwise OpenRUA starts one first, the way ``openrua`` does (Docker and the
 agent's sign-in set up with you, missing images built, the saved robot unless
 ``--robot``, ``--sim`` or ``--bench`` say otherwise), and when the agent exits
-asks whether to turn it off. This is the agent's own interface: its Esc stops
-the agent, not a motion it already sent.
+asks whether to release its resources. This is the agent's own interface: its
+Esc stops the agent, not a motion it already sent.
 
 positional arguments:
   [agent] [message]     the agent to open (openrua agents lists them; default:
@@ -1310,15 +1310,16 @@ usage: openrua clean [-h] [--name NAME] [--all]
 
 Sessions retain their workspace, native agent profile and state after
 shutdown. This command deletes those materials under ``<home>/sandboxes/``: by
-default all stopped sessions, or just ``--name``. ``--all`` also stops running
-containers before deletion. User-supplied workspace directories outside the
-session directory, ``config.yaml`` and ``credentials/`` are never deleted.
+default all stopped sessions, or just ``--name``. ``--all`` can also stop
+verified simulation containers before deletion. User-supplied workspace
+directories outside the session directory, ``config.yaml`` and
+``credentials/`` are never deleted.
 
 options:
   -h, --help   show this help message and exit
   --name NAME  delete only this session (default: all stopped sessions)
-  --all        also power running containers off and delete their session
-               files
+  --all        also release verified simulation containers before deleting
+               their files
 ```
 
 ## openrua doctor

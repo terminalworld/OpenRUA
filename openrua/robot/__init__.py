@@ -8,7 +8,7 @@
                 that waits for the ROS 2 graph
 
 ``up()`` and ``down()`` dispatch on ``backend["kind"]``. This package
-imports ``openrua.errors`` and nothing else from openrua; every value it
+uses shared errors and container primitives. Every value it
 needs (the resolved config path, the simulator venv, the rendered peers
 profile) arrives as a parameter.
 """
@@ -24,6 +24,11 @@ from openrua.robot.sim.down import down as sim_down
 from openrua.robot.sim.up import up as sim_up
 
 KINDS = ("sim", "real")
+
+
+def service_owner(backend: dict) -> str:
+    """Who starts and stops the simulator or driver behind this connection."""
+    return "external" if backend["kind"] == "real" and not backend.get("launch") else "openrua"
 
 
 def not_ready(backend: dict) -> list[dict]:

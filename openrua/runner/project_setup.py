@@ -8,19 +8,36 @@ import tempfile
 
 import yaml
 
+from openrua import agents
 from openrua.config import compose, projects, startup
 from openrua.errors import UsageError
 from openrua.runner import check_cameras
 from openrua.sandbox import project, workspace
 
 
-def camera_sensors(cfg, *, scene_defaults=True):
+def instruction_files(root: Path) -> None:
+    """Let each bundled adapter link its native instructions at first setup."""
+    for entry in agents.available():
+        if entry.agent is not None:
+            entry.agent.initialize_instructions(root)
+
+
+def initialize(root: Path) -> None:
+    project.initialize(root, instructions_hook=instruction_files)
+
+
+def prepare(cfg: dict, root: Path, materials: Path) -> None:
+    project.prepare(cfg, root, materials, instructions_hook=instruction_files)
+
+
+def camera_sensors(cfg, *, keep_pattern=False):
     cameras = cfg['machine'].get('cameras') or {}
     if not cameras:
         return []
-    if scene_defaults and cameras.get('list') is None and cameras.get('record'):
-        cameras = dict(cameras, list=cameras['record'])
-    sensors = workspace.camera_entries(cameras)
+    sensors = workspace.scene_cameras(cameras)
+    named = [s for s in sensors if s['kind'] == 'camera']
+    if named and not keep_pattern:
+        sensors = named
     if len({s.get('name') for s in sensors}) != len(sensors):
         raise UsageError('Give each camera a distinct name in the robot configuration.')
     return sensors
@@ -53,7 +70,7 @@ HEADER = '# Generated from the saved project environment. Run openrua init to re
 
 def save(root: Path, values: dict, cfg: dict | None, home: Path) -> None:
     """Save the selection and refresh only the derived camera topic list."""
-    project.initialize(root)
+    initialize(root)
     target = root / '.openrua' / 'cameras.yaml'
     with (target.parent / 'initialize.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)

@@ -60,7 +60,7 @@ def connection(tmp_path, monkeypatch):
     resolved = Composed(cfg, None, None, 'fixture', None, None)
     monkeypatch.setattr(module, 'compose', lambda *a, **kw: deepcopy(resolved))
     monkeypatch.setattr(module, 'normalize_arms', lambda _: None)
-    monkeypatch.setattr(module.project, 'prepare', lambda *a: None)
+    monkeypatch.setattr(module.project_setup, 'prepare', lambda *a: None)
     # Container preparation is exercised separately; these handovers replace
     # their environment factory with a controlled resource owner.
     monkeypatch.setattr(Maintenance, '_prepare_environment', lambda *a: None)
@@ -470,3 +470,24 @@ def test_build_failure_summary_points_to_logs_and_retains_the_actual_failing_ste
     summary, details = str(caught.value).split('\n', 1)
     assert '/robot logs' in summary and '[build]' not in summary
     assert 'ERROR: required package cannot be resolved' in details
+
+
+def test_restart_cannot_take_over_an_external_driver(connection, tmp_path):
+    conn, calls, _, proposed = connection
+    async def run():
+        owner, _ = await owner_for(tmp_path, conn)
+        try:
+            await owner.maintenance.action({'operation': 'start', 'request_id': 'original'})
+            await owner.maintenance.task
+            assert calls == ['start']
+            proposed.cfg['machine']['backend']['launch'] = 'new-launcher'
+            await owner.maintenance.action({'operation': 'restart', 'request_id': 'changed'})
+            await owner.maintenance.task
+            result = await owner.maintenance.action({'operation': 'status', 'request_id': 'changed'})
+            assert result['status'] == 'failed' and 'who manages' in result['details']
+            assert calls == ['start'] and conn.service_owner == 'external'
+            assert owner.store.snapshot()['state']['robot']['status'] == 'ready'
+        finally:
+            await owner.end()
+            owner.store.close()
+    asyncio.run(run())

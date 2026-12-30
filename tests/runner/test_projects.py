@@ -54,7 +54,7 @@ def test_two_resource_sessions_mount_the_exact_same_project(resources, tmp_path,
     seen = []
     def bring_up(cfg, workdir, *args, **kwargs):
         seen.append((workdir, kwargs))
-        return None, machine, 0
+        return None, machine, 0, args[1]
     monkeypatch.setattr(live, 'bring_up', bring_up)
     for name in ('first', 'second'):
         robot = live.open_robot(replace(request, name=name, project=root))

@@ -24,6 +24,7 @@ import sys
 import threading
 from pathlib import Path
 
+from openrua import containers
 from openrua.robot.sim.client import BridgeClient
 from openrua.robot.sim.install import PYTHON
 
@@ -112,10 +113,9 @@ def up(
         *(["--record-every", str(record_every)] if record and record_every != 1 else []),
         *(["--record-size", record_size] if record and record_size else []),
     ]
-    subprocess.run(["docker", "rm", "-f", name], capture_output=True)
-    proc = subprocess.Popen(
+    cid, proc = containers.attach(
         [
-            "docker", "run", "-i", "--rm", "--name", name,
+            "docker", "create", "-i", "--rm", "--name", name,
             *net, *gpu_args, *env, *(extra_env or []),
             "-v", f"{config_dir}:{config_dir}",
             image, *bridge,
@@ -132,7 +132,7 @@ def up(
         # asks this robot for the verdict before powering it off.
         start_new_session=True,
     )
-    return BridgeClient(proc, name)
+    return BridgeClient(proc, name, cid)
 
 
 

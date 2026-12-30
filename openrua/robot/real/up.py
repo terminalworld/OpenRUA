@@ -9,6 +9,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from openrua import containers
 from openrua.robot.base import Handle
 from openrua.robot.real.down import container_name, down
 
@@ -74,7 +75,10 @@ class RealHandle(Handle):
                                        "before the graph came up")
                 if probe.returncode == 0:
                     return
-                diagnostic = (stderr or stdout).strip()[-300:]
+                current = (stderr or stdout).strip()[-300:]
+                if current and current != diagnostic:
+                    print(f"[robot] Waiting for the ROS graph. {current}", flush=True)
+                diagnostic = current
             retry_at = min(deadline, time.monotonic() + 5)
             while time.monotonic() < retry_at:
                 if cancelled is not None and cancelled():
@@ -103,7 +107,7 @@ def launch_argv(name: str, launch: str, image: str | None, ros_domain: int = 0,
         launch = launch.replace("{run_label}", run_label or f"openrua.session={name}")
     if image:
         label = ["--label", run_label] if run_label else []
-        return ["docker", "run", *label, "--rm", "--network", "host",
+        return ["docker", "create", *label, "--rm", "--network", "host",
                 "--name", container_name(name), "--env", f"ROS_DOMAIN_ID={ros_domain}",
                 image, "bash", "-lc", launch]
     return ["bash", "-lc", launch]
@@ -141,16 +145,17 @@ def up(name: str, launch: str | None, log_path: Path | None = None,
     its output streaming into ``log_path``; return the handle.
     ``probe_argv`` is what ``wait_ready`` polls; ``stop_timeout_s`` is how
     long shutdown waits after each signal."""
-    proc = None
+    proc = cid = None
     if launch:
         argv = launch_argv(name, launch, image, ros_domain, run_label)
-        if image:
-            subprocess.run(["docker", "rm", "-f", container_name(name)], capture_output=True)
-        proc = subprocess.Popen(
-            argv, stdin=subprocess.DEVNULL,
+        options = dict(
+            stdin=subprocess.DEVNULL,
             env={**os.environ, "ROS_DOMAIN_ID": str(ros_domain)},
             stdout=(open(log_path, "w") if log_path else subprocess.DEVNULL),
             stderr=subprocess.STDOUT, start_new_session=True,
             cwd=None if image else cwd)
-    return RealHandle(name, proc, probe_argv, container_name(name) if launch and image else None,
-                      stop_timeout_s)
+        if image:
+            cid, proc = containers.attach(argv, **options)
+        else:
+            proc = subprocess.Popen(argv, **options)
+    return RealHandle(name, proc, probe_argv, cid, stop_timeout_s)

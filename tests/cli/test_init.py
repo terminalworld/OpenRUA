@@ -274,3 +274,32 @@ def test_reselecting_a_bundled_scene_uses_local_camera_edits(tmp_path):
     assert main(args) == 0
     cameras = yaml.safe_load((root / '.openrua/cameras.yaml').read_text())
     assert [s['name'] for s in cameras['sensors']] == ['myview']
+
+
+def test_native_handoff_keeps_project_edits_and_live_scene_cameras(tmp_path):
+    import subprocess
+    import sys
+    from openrua.config import compose
+    from openrua.sandbox import project
+    home, root = tmp_path / 'home', tmp_path / 'project'
+    args = ['--home', str(home), 'init', str(root), '--robot', 'panda', '--sim', 'robosuite']
+    assert main(args) == 0
+    assert (root / 'CLAUDE.md').read_text().strip() == '@AGENTS.md'
+    guide = (root / 'README.md').read_text()
+    assert 'check_cameras.py --timeout 10' in guide and 'cam_snap.py agentview' in guide
+    camera = root / 'tools/perception/cam_snap.py'
+    subprocess.run([sys.executable, '-S', str(camera), '--help'], check=True)
+    camera.write_text('# project camera program')
+    (root / 'CLAUDE.md').write_text('Project rules')
+    project.prepare(compose('panda', 'robosuite', home=home).cfg, root, tmp_path / 'live')
+    sensors = yaml.safe_load((tmp_path / 'live/machine.yaml').read_text())['sensors']
+    assert [s['name'] for s in sensors if s['kind'] == 'camera'] == ['agentview', 'robot0_eye_in_hand']
+    assert any(s['kind'] == 'camera_set' for s in sensors)
+    assert sensors == yaml.safe_load((root / 'machine.yaml').read_text())['sensors']
+    assert (root / 'CLAUDE.md').read_text() == 'Project rules'
+    assert camera.read_text() == '# project camera program'
+    existing = tmp_path / 'existing'
+    (existing / '.claude').mkdir(parents=True)
+    (existing / '.claude/CLAUDE.md').write_text('Original instructions')
+    assert main(['--home', str(home), 'init', str(existing), '--trust-workspace']) == 0
+    assert not (existing / 'CLAUDE.md').exists()

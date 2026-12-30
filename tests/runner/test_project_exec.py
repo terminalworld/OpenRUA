@@ -27,7 +27,7 @@ def apparatus(monkeypatch, tmp_path):
     handle.rpc = rpc
     def bring_up(cfg, dest, sim, sandbox, suite, task_id, network, internet, mounts, *a, **kw):
         calls.append((dest, mounts, kw))
-        return dest / 'config.yaml', handle, 0
+        return dest / 'config.yaml', handle, 0, sandbox
     def preflight(cfg, sandbox, agent, **kw):
         checks.append(kw)
         return {'ok': True, 'checks': [], 'failed': []}
@@ -93,6 +93,8 @@ def test_two_exec_tasks_share_project_and_keep_separate_records(
         rec = json.loads((dest / 'result.json').read_text())
         prov = json.loads((dest / 'provenance.json').read_text())
         assert rec['project'] == prov['project'] == str(root)
+        assert rec['service_owner'] == prov['service_owner'] == ('external' if backend == 'real' else 'openrua')
+        assert rec['containers']['sandbox_id'] == prov['containers']['sandbox_id']
         assert 'workspace_template_sha256' not in rec and 'workspace_template_sha256' not in prov
         assert 'robot_materials_template_sha256' in rec
         assert prov['prompt_sha256'] == hashlib.sha256(project.PROMPT.encode()).hexdigest()

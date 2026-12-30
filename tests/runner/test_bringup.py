@@ -164,8 +164,8 @@ def test_every_domain_taken_is_an_error():
 
 def test_a_requested_domain_is_taken_as_given():
     started = []
-    d = bringup.claim_domain("net", 7, lambda dom: started.append(dom) or "me", lambda n: None)
-    assert d == 7 and started == [7]
+    d = bringup.claim_domain("net", 7, lambda dom: started.append(dom) or ("me", "cid"), lambda n: None)
+    assert d == (7, "cid") and started == [7]
 
 
 def test_claim_takes_the_lowest_free_domain_and_keeps_it(monkeypatch):
@@ -177,10 +177,10 @@ def test_claim_takes_the_lowest_free_domain_and_keeps_it(monkeypatch):
         starts.append(domain)
         world["me-sandbox"] = ("2026-09-09T01:00:05.000000000Z", domain)
         _docker(monkeypatch, list(world), [_info(n, t, d) for n, (t, d) in world.items()])
-        return "me-sandbox"
+        return "me-sandbox", "cid"
 
     d = bringup.claim_domain("net", None, start, stops.append)
-    assert d == 1 and starts == [1] and stops == []
+    assert d == (1, "cid") and starts == [1] and stops == []
 
 
 def test_a_race_lost_is_retried_on_the_next_domain(monkeypatch):
@@ -196,14 +196,14 @@ def test_a_race_lost_is_retried_on_the_next_domain(monkeypatch):
             world["rival-sandbox"] = ("2026-09-09T01:00:04.000000000Z", 0)
         world["me-sandbox"] = ("2026-09-09T01:00:05.000000000Z", domain)
         _docker(monkeypatch, list(world), [_info(n, t, d) for n, (t, d) in world.items()])
-        return "me-sandbox"
+        return "me-sandbox", "cid"
 
-    def stop(name):
-        stops.append(name)
-        del world[name]
+    def stop(cid):
+        stops.append(cid)
+        del world["me-sandbox"]
 
     d = bringup.claim_domain("net", None, start, stop)
-    assert d == 1 and starts == [0, 1] and stops == ["me-sandbox"]
+    assert d == (1, "cid") and starts == [0, 1] and stops == ["cid"]
 
 
 def test_a_race_won_keeps_the_domain(monkeypatch):
@@ -215,9 +215,9 @@ def test_a_race_won_keeps_the_domain(monkeypatch):
         world["me-sandbox"] = ("2026-09-09T01:00:04.000000000Z", domain)
         world["rival-sandbox"] = ("2026-09-09T01:00:05.000000000Z", domain)
         _docker(monkeypatch, list(world), [_info(n, t, d) for n, (t, d) in world.items()])
-        return "me-sandbox"
+        return "me-sandbox", "cid"
 
-    assert bringup.claim_domain("net", None, start, lambda n: None) == 0
+    assert bringup.claim_domain("net", None, start, lambda n: None) == (0, "cid")
 
 
 def test_started_at_orders_across_fraction_lengths():
@@ -250,8 +250,8 @@ def test_a_failed_verification_stops_the_container_it_started(monkeypatch):
     monkeypatch.setattr(bringup, "domains_in_use", flaky)
     stops = []
     with pytest.raises(RuntimeError, match="hiccup"):
-        bringup.claim_domain("net", None, lambda d: "me-sandbox", stops.append)
-    assert stops == ["me-sandbox"]
+        bringup.claim_domain("net", None, lambda d: ("me-sandbox", "cid"), stops.append)
+    assert stops == ["cid"]
 
 
 def test_failed_driver_shutdown_still_cleans_sandbox_after_startup_error(tmp_path, monkeypatch):
@@ -267,15 +267,15 @@ def test_failed_driver_shutdown_still_cleans_sandbox_after_startup_error(tmp_pat
     monkeypatch.setattr(bringup, "resolve_robot_files", lambda *a: None)
     monkeypatch.setattr(bringup.record, "write_config", lambda *a: tmp_path / 'config.yaml')
     monkeypatch.setattr(bringup, "sandbox_reachability", lambda *a: {"networks": ()})
-    monkeypatch.setattr(bringup, "claim_domain", lambda *a: 0)
+    monkeypatch.setattr(bringup, "sandbox_up", lambda *a, **kw: "sandbox-id")
     monkeypatch.setattr(bringup.robot, "up", lambda *a, **k: SimpleNamespace(
         wait_ready=fail_ready, shutdown=fail_shutdown))
     monkeypatch.setattr(bringup, "sandbox_down", lambda name: calls.append(name))
     with pytest.raises(RuntimeError, match="driver cleanup failed"):
-        bringup.bring_up({'machine': {'backend': {'kind': 'real'}}}, tmp_path,
+        bringup.bring_up({'machine': {'backend': {'kind': 'real', 'sandbox_image': 'image'}}}, tmp_path,
                          'robot', 'sandbox', None, None, 'network', 'open', (), None,
                          tmp_path / 'robot.log')
-    assert calls == ['driver', 'sandbox']
+    assert calls == ['driver', 'sandbox-id']
 
 
 def test_an_open_internet_creates_and_joins_the_routed_network(tmp_path, monkeypatch):
@@ -286,8 +286,7 @@ def test_an_open_internet_creates_and_joins_the_routed_network(tmp_path, monkeyp
     monkeypatch.setattr(bringup, "ensure_network",
                         lambda name, internal: created.append((name, internal)) or name)
     def claim(network, requested, start, stop):
-        start(7)
-        return 7
+        return 7, start(7)[1]
     monkeypatch.setattr(bringup, "claim_domain", claim)
     monkeypatch.setattr(bringup, "sandbox_up",
                         lambda cfg, ws, **kw: joined.append((kw["internet"], kw["networks"])))
@@ -308,8 +307,7 @@ def test_a_proxied_sandbox_joins_no_routed_network(tmp_path, monkeypatch):
     monkeypatch.setattr(bringup, "ensure_network",
                         lambda name, internal: created.append(name) or name)
     def claim(network, requested, start, stop):
-        start(7)
-        return 7
+        return 7, start(7)[1]
     monkeypatch.setattr(bringup, "claim_domain", claim)
     monkeypatch.setattr(bringup, "sandbox_up",
                         lambda cfg, ws, **kw: joined.append((kw["internet"], kw["networks"])))
@@ -329,9 +327,31 @@ def test_agent_environment_does_not_require_robot_controller_files(tmp_path, mon
     created = []
     monkeypatch.setattr(bringup, 'sandbox_up', lambda *a, **kw: created.append(kw['name']))
     def claim(network, domain, start, stop):
-        start(7)
-        return 7
+        return 7, start(7)[1]
     monkeypatch.setattr(bringup, 'claim_domain', claim)
-    config, domain = bringup.prepare_sandbox(cfg, tmp_path, 'robot', 'agent', 'net', 'open', (), 7)
+    config, domain, cid = bringup.prepare_sandbox(cfg, tmp_path, 'robot', 'agent', 'net', 'open', (), 7)
     assert created == ['agent'] and config.is_file() and domain == 7
     assert not (tmp_path / 'missing-controller.yaml').exists()
+
+
+def test_address_waits_for_network_attachment(monkeypatch):
+    from types import SimpleNamespace
+    answers = iter(['invalid IP', '', '0.0.0.0', '10.0.2.3'])
+    monkeypatch.setattr(bringup.subprocess, 'run', lambda *a, **kw:
+                        SimpleNamespace(returncode=0, stdout=next(answers)))
+    monkeypatch.setattr(bringup.time, 'sleep', lambda _: None)
+    assert bringup.address_on('abc', 'network') == '10.0.2.3'
+
+
+def test_empty_discovery_explains_what_to_check(tmp_path):
+    import subprocess
+    import os
+    ros = tmp_path / 'ros2'
+    ros.write_text('#!/bin/sh\nexit 0\n')
+    ros.chmod(0o755)
+    probe = bringup.graph_probe('sandbox')[-1]
+    env = dict(os.environ, PATH=str(tmp_path) + os.pathsep + os.environ['PATH'])
+    result = subprocess.run(['bash', '-c', probe], env=env, text=True, capture_output=True)
+    assert result.returncode != 0 and 'ROS domain' in result.stderr
+    ros.write_text('#!/bin/sh\necho /camera\n')
+    assert subprocess.run(['bash', '-c', probe], env=env).returncode == 0

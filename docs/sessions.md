@@ -252,7 +252,17 @@ For an external robot configuration, `/adapter/` exposes its maintained source
 folder; `robot.py status` names its configuration. `/robot/machine.yaml` remains
 connection material generated from configuration, not a live observation.
 
-Build leaves the current connection running. Restart rereads maintained files,
+The status field `service_owner` identifies who runs the simulator or drivers.
+
+* With `external`, Stop ends connection monitoring. Restart checks the existing
+  ROS graph again. The drivers keep running and the sandbox still has ROS access.
+* With `openrua`, Stop shuts down the managed simulator or drivers. Restart
+  starts a fresh instance.
+
+To change who manages the drivers, end the old session, verify the running
+services and start a new session. A restart keeps the original ownership.
+
+Build leaves the current connection running. A managed restart rereads maintained files,
 checks prerequisites and referenced files before stopping a working driver, and
 creates a new driver instance from current configuration and image tags. A
 failed stop retains ownership and prevents a competing start. Startup failure

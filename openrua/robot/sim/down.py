@@ -9,13 +9,12 @@ so the cut lives outside the robot's own software.
 from __future__ import annotations
 
 import argparse
-import subprocess
+
+from openrua import containers
 
 
 def down(name: str) -> None:
-    result = subprocess.run(["docker", "rm", "-f", name], capture_output=True, text=True)
-    if result.returncode and "No such container" not in result.stderr:
-        raise RuntimeError(f"could not remove {name}: {result.stderr.strip()}; check docker info")
+    containers.remove(name)
 
 
 def main() -> int:  # standalone: remove one robot container by name

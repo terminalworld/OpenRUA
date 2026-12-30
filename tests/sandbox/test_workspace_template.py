@@ -21,7 +21,8 @@ from openrua.sandbox import workspace
 # Camera tools subscribe with the ROS sensor data profile.
 # Direct motion uses per-arm bounds and requires measured arrival.
 # Camera snapshots accept an explicit manifest for the current connection.
-PINNED = "a62571e623e9a6bc95a2d13e7d76cce22bb79b86f23d014c924b90689817ef28"
+# Camera tool help works before installing ROS.
+PINNED = "e283ddcfecdb6707a4f4295a54b88955aceac735382fbb5cf45fc00b878e2bed"
 
 
 def test_workspace_template_hash_is_unchanged():

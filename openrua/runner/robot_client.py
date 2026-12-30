@@ -2,9 +2,10 @@
 """Inspect or maintain this OpenRUA session without leaving its conversation.
 
 Only the selected robot's declared resources are managed. This is not a
-physical emergency stop. Restart creates a new driver from current configuration;
-old tasks are not replayed. If the ROS tool environment changes, finish the
-current agent turn after acceptance so OpenRUA can perform an internal handover.
+physical emergency stop. Restart reconnects to external drivers or replaces
+managed drivers using current configuration. Old tasks are never replayed.
+If the ROS tool environment changes, finish the current agent turn after
+acceptance so OpenRUA can perform an internal handover.
 """
 
 import argparse
@@ -32,8 +33,11 @@ running more checks. Check the project for an existing diagnostic that works
 with the drivers in their current state. A restart can recalibrate hardware.
 
 These operations apply only to this session's configured resources. Build uses
-the robot's declared image recipes. Restart reads maintained configuration and
-creates a new driver; it does not restart OpenRUA or replay prior tasks. Retain
+the robot's declared image recipes. Check service_owner in status. With
+external drivers, stop ends connection monitoring and restart checks the graph
+again. The drivers keep running and the sandbox still has ROS access. When
+service_owner is openrua, restart uses the project configuration to replace the simulator
+or managed drivers. Neither case replays prior tasks. Retain
 the printed request ID and inspect status before retrying a lost response.
 If status says waiting for a tool-environment handover, finish this turn; the
 same conversation continues internally. A driver stop follows its declared

@@ -82,6 +82,7 @@ def test_tool_probe_imports_only_from_the_selected_materials(tmp_path):
     tool.parent.mkdir(parents=True)
     tool.write_text('VALUE = 1\n')
     checks = dict(build_checks(_ARM_CFG, _Agent(), materials_root=str(root)))
+    assert 'cv_bridge' in checks['camera_dependencies']
     command = checks['workspace_tools_importable']
     assert subprocess.run(['bash', '-c', command], capture_output=True).returncode == 0
     tool.write_text('raise RuntimeError("dependency unavailable")\n')

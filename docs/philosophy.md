@@ -82,6 +82,18 @@ cups on your workbench can live in your project. You can share that routine
 with its assumptions and a sample observation so someone else can adapt it
 to their own setup.
 
+## Choose who runs the project
+
+A team can keep the driver, calibration and startup script in Git and let
+OpenRUA run that script for each task. A lab can also keep its own driver
+running across tasks. In both cases the agent uses the robot's native ROS 2
+interfaces. The difference is who starts and stops the driver.
+
+A project can grow its own [experiment script](../examples/isolated-trials/README.md).
+It can decide what to run next while OpenRUA prepares and releases each
+task environment. With ROS 2 already set up, you can run the project's
+programs directly and manage the environment yourself.
+
 ## Try it in two conversations
 
 Start in a [robot project](projects.md) with a camera.

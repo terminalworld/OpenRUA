@@ -18,7 +18,8 @@ def saved_session(home, name="saved", workspace=None):
     (workspace / "control.py").write_text("# user's program\n")
     (directory / "profile").mkdir(parents=True, exist_ok=True)
     (directory / "profile" / "conversation.json").write_text('{"message": "keep me"}')
-    state.save(name, home, workspace=str(workspace), backend="sim", status="running")
+    state.save(name, home, workspace=str(workspace), backend="sim", status="running",
+               sandbox="a" * 64, sim_id="b" * 64)
     return directory, workspace
 
 
@@ -26,7 +27,7 @@ def test_down_keeps_workspace_and_native_records_and_rejects_attach(monkeypatch,
     directory, workspace = saved_session(tmp_path)
     calls = []
     monkeypatch.setattr(down, "sandbox_down", lambda name: calls.append(name))
-    monkeypatch.setattr(down.robot, "down", lambda name, kind: calls.append((name, kind)))
+    monkeypatch.setattr(down.robot, "down", lambda name: calls.append(name))
     args = build_parser().parse_args(["--home", str(tmp_path), "down", "--name", "saved"])
     assert down.run(args) == 0
     assert (workspace / "control.py").read_text() == "# user's program\n"
@@ -34,7 +35,7 @@ def test_down_keeps_workspace_and_native_records_and_rejects_attach(monkeypatch,
     assert state.load("saved", tmp_path, require_running=False)["status"] == "stopped"
     with pytest.raises(NotFound, match="stopped"):
         state.load("saved", tmp_path)
-    assert calls == ["saved-sandbox", ("saved-sim", "sim")]
+    assert calls == ["a" * 64, "b" * 64]
     assert down.run(args) == 0  # repeat shutdown must also retain the files
 
 
@@ -106,8 +107,8 @@ def test_clean_does_not_delete_when_docker_is_unreachable(monkeypatch, tmp_path)
 def test_clean_all_checks_shutdown_before_deleting(monkeypatch, tmp_path):
     directory, _ = saved_session(tmp_path)
     monkeypatch.setattr(clean, "running", lambda _: True)
-    monkeypatch.setattr(clean, "sandbox_down", lambda _: False)
-    monkeypatch.setattr(clean.robot, "down", lambda *a: None)
+    monkeypatch.setattr(down, "sandbox_down", lambda _: False)
+    monkeypatch.setattr(down.robot, "down", lambda *a: None)
     args = build_parser().parse_args(["--home", str(tmp_path), "clean", "--all"])
     with pytest.raises(UnavailableError, match="still has running"):
         clean.run(args)
@@ -131,11 +132,11 @@ def test_clean_does_not_follow_session_symlink(monkeypatch, tmp_path):
 def test_shutdown_reports_daemon_errors_but_tolerates_missing_container(monkeypatch, module):
     import importlib
     shutdown = importlib.import_module(module)
-    monkeypatch.setattr(shutdown.subprocess, "run", lambda *a, **kw:
+    monkeypatch.setattr("subprocess.run", lambda *a, **kw:
                         SimpleNamespace(returncode=1, stderr="daemon unavailable"))
     with pytest.raises(RuntimeError, match="daemon unavailable"):
         shutdown.down("saved-sandbox")
-    monkeypatch.setattr(shutdown.subprocess, "run", lambda *a, **kw:
+    monkeypatch.setattr("subprocess.run", lambda *a, **kw:
                         SimpleNamespace(returncode=1, stderr="Error: No such container: saved-sandbox"))
     shutdown.down("saved-sandbox")
 
@@ -150,3 +151,25 @@ def test_failed_shutdown_keeps_running_status_and_files(monkeypatch, tmp_path):
         down.run(args)
     assert state.load("saved", tmp_path)["status"] == "running"
     assert directory.exists()
+
+
+def test_old_session_names_are_not_evidence_of_container_ownership(tmp_path, monkeypatch):
+    directory, _ = saved_session(tmp_path)
+    state.save("saved", tmp_path, backend="sim", status="running", sandbox="saved-sandbox", sim="saved-sim")
+    monkeypatch.setattr(clean, "running", lambda _: True)
+    monkeypatch.setattr(down, "sandbox_down", lambda _: pytest.fail("no verified ID"))
+    for args in (["down"], ["clean", "--all"]):
+        command = build_parser().parse_args(["--home", str(tmp_path), *args, "--name", "saved"])
+        with pytest.raises(UnavailableError, match="container IDs"):
+            command.fn(command)
+    assert directory.exists()
+
+
+def test_clean_keeps_session_after_container_rename(monkeypatch, tmp_path):
+    directory, _ = saved_session(tmp_path)
+    def renamed(cmd, **kwargs):
+        assert '--no-trunc' in cmd
+        return SimpleNamespace(returncode=0, stdout='a' * 64 + ' renamed\n')
+    monkeypatch.setattr(clean.subprocess, 'run', renamed)
+    args = build_parser().parse_args(["--home", str(tmp_path), "clean"])
+    assert clean.run(args) == 0 and directory.exists()

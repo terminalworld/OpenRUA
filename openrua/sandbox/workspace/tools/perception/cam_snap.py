@@ -12,17 +12,9 @@ no frame arrives within --timeout seconds (default 15).
 import argparse
 from pathlib import Path
 
-import rclpy
-import yaml
-from cv_bridge import CvBridge
-from rclpy.qos import qos_profile_sensor_data
-from sensor_msgs.msg import Image
-
-import cv2
-
-
 def camera_topic(name: str, stream: str, machine: Path | None = None) -> str:
     """The topic of one stream of a camera machine.yaml names."""
+    import yaml
     root = Path(__file__).resolve().parents[2]
     m = yaml.safe_load((machine or root / "machine.yaml").read_text())
     sensors = m.get("sensors", [])
@@ -48,6 +40,12 @@ def main() -> None:
     ap.add_argument("--depth", action="store_true", help="the camera's depth stream")
     ap.add_argument("--timeout", type=float, default=15.0, help="seconds to wait for a frame")
     args = ap.parse_args()
+    import rclpy
+    from cv_bridge import CvBridge
+    from rclpy.qos import qos_profile_sensor_data
+    from sensor_msgs.msg import Image
+    import cv2
+
     topic = (args.camera if args.camera.startswith("/")
              else camera_topic(args.camera, "depth" if args.depth else "color", args.machine))
     stem = args.camera.strip("/").split("/")[0] + ("_depth" if args.depth else "")

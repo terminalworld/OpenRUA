@@ -10,6 +10,8 @@ import os
 import signal
 import subprocess
 
+from openrua import containers
+
 
 def container_name(name: str) -> str:
     return f"{name}-driver"
@@ -21,10 +23,6 @@ def down(proc: subprocess.Popen | None, container: str | None = None,
     ``stop_timeout_s`` after each of the first two, so a driver that
     releases its robot before exiting has the time it declared."""
     failures = []
-    if container:
-        result = subprocess.run(["docker", "rm", "-f", container], capture_output=True, text=True)
-        if result.returncode and "No such container" not in result.stderr:
-            failures.append(f"could not remove {container}: {result.stderr.strip()}")
     if proc is not None and proc.poll() is None:
         try:
             for sig in (signal.SIGINT, signal.SIGTERM):
@@ -45,5 +43,10 @@ def down(proc: subprocess.Popen | None, container: str | None = None,
                 proc.wait(timeout=5)
         except (OSError, subprocess.TimeoutExpired) as exc:
             failures.append(f"launch process {proc.pid}: {exc}")
+    if container:
+        try:
+            containers.remove(container)
+        except (OSError, RuntimeError) as exc:
+            failures.append(str(exc))
     if failures:
         raise RuntimeError("; ".join(failures) + "; inspect the driver log and retry shutdown")

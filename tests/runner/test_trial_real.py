@@ -32,7 +32,7 @@ def _harness(monkeypatch, tmp_path, seen=None):
                         seen.append(("proxy", whitelist)) or "http://openrua-proxy-ab12cd34:8888")
     def bring_up(cfg, dest, sim, sandbox, suite, task_id, network, internet, *a, **k):
         seen.append(("internet", internet))
-        return tmp_path / "config.yaml", handle, 0
+        return tmp_path / "config.yaml", handle, 0, sandbox
     monkeypatch.setattr(trial, "bring_up", bring_up)
     monkeypatch.setattr(trial, "sandbox_down", lambda name: None)
     monkeypatch.setattr(trial, "run_preflight",

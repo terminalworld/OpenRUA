@@ -102,7 +102,7 @@ def test_live_api_start_skips_native_discovery_and_records_only_mode(tmp_path, m
     mounts = []
     def bring_up(*args, **kwargs):
         mounts.extend(args[8])
-        return None, SimpleNamespace(shutdown=lambda: None), 0
+        return None, SimpleNamespace(shutdown=lambda: None), 0, args[3]
     monkeypatch.setattr(live, "bring_up", bring_up)
     monkeypatch.setattr(live, "sandbox_down", lambda _: None)
     home = tmp_path / "home"
