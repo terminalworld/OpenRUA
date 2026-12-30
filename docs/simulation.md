@@ -67,6 +67,25 @@ policy) and the `notes:` the simulator, the embodiment and the benchmark
 write about what the agent will meet; observations that hold only in
 simulation go there, not into the generic workspace docs.
 
+## Check the simulated gripper
+
+For the robosuite Panda, the `GripperCommand` result reports the position
+of one finger in metres. Compare it with `panda_right_finger_joint1` on
+`/joint_states`. For example, an open request of 0.04 m might finish
+at 0.0387 m. The bridge samples the joint when that command finishes.
+A successful command alone cannot tell you whether the hand holds an object.
+
+Other simulations need a `gripper.joint` that maps to a published joint
+to report a position. Without one, the ROS message retains its default
+zero. Use the joint states to check what moved.
+
+For a managed project, run `openrua build` with the updated package and
+start a new session. Standalone exports contain their own bridge code.
+Export a fresh folder with `openrua init new-panda --robot panda --sim
+robosuite --include-simulator` and compare `simulation/bridge/` before
+bringing changes into an edited project. Rebuild with `python3 sim.py build`
+while the simulation is down.
+
 ## The image
 
 A simulated robot runs in one image that holds its whole environment:

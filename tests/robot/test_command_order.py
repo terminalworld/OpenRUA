@@ -61,13 +61,13 @@ def bridge(monkeypatch):
             on_sim = False
         return await asyncio.gather(*tasks)
 
-    engine = NS(control_dt=lambda: .05, joints=lambda: [("robot0_joint1", 0, 0)],
-                qpos=lambda: np.zeros(1),
+    joints = [("robot0_joint1", 0, 0), ("robot0_finger", 1, 1)]
+    engine = NS(control_dt=lambda: .05, joints=lambda: joints, qpos=lambda: np.zeros(2),
                 bind_arms=lambda arms: None, has_gripper=lambda i: True, mobile=lambda: True,
                 action=lambda i, dq, grips, base: (base[0], grips[0]), step=steps.append)
     arm = {"joints": ["panda_joint1"], "hand_body": "hand",
            "ports": {"gripper": "/grip", "trajectory": "/move"},
-           "gripper": {"open": .04, "closed": 0.}}
+           "gripper": {"open": .04, "closed": 0., "joint": "panda_finger"}}
     machine = {"arms": [arm], "ports": {"base_twist": "/cmd_vel"},
                "control": {"gripper": {"settle_steps": 2}, "trajectory": {"settle_steps": 2}}}
     published = []
@@ -84,6 +84,18 @@ def test_queued_moves_keep_their_gripper_state(bridge):
         callbacks["/grip"](NS(request=NS(command=NS(position=position)),
                               is_cancel_requested=False, succeed=lambda: None))
     assert bridge.steps == [(.1, -1), (0, 1), (0, 1), (.1, 1), (0, -1), (0, -1)]
+
+
+def test_gripper_result_samples_each_goal_before_the_next_one(bridge):
+    # The finger stops short of the request. Both ROS callbacks resume
+    # only after the simulation has processed the second goal.
+    bridge.engine.qpos = lambda: np.array([0., {2: .007, 4: .038}[len(bridge.steps)]])
+    goals = [("/grip", NS(request=NS(command=NS(position=target)),
+                          is_cancel_requested=False, succeed=lambda: None))
+             for target in (0., .04)]
+    results = asyncio.run(bridge.execute(goals))
+    assert [r.position for r in results] == [.007, .038]
+    assert bridge.published == [2, 4]
 
 
 def test_sim_error_reaches_the_trajectory_goal(bridge):

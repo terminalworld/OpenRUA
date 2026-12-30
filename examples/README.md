@@ -4,6 +4,7 @@ Choose the interaction you want:
 
 | Tutorial | What you will do |
 |---|---|
+| [Pass a camera check to the next agent](panda-observation/README.md) | Measure depth in a Panda simulation and reuse the program for the wrist camera in a fresh terminal |
 | [Your first shared robot session](shared-session.md) | Start one simulated robot, chat through the terminal or browser, inspect saved images, and reconnect without losing the running session |
 | [First task in simulation](first-task.md) | Give the agent one task with `openrua exec`, which records the run, or use its original terminal with `openrua agent` |
 | [Isolated trials](isolated-trials/README.md) | Run a project script directly or as a skill and inspect the task result and cleanup for each trial |

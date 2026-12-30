@@ -7,6 +7,18 @@ removed, a default that changes what a run does, an incompatible plugin
 contract) raises b; any other release raises c. Changes collect under
 Unreleased until a release is cut, and the release decides its number.
 
+## Unreleased
+
+- [Try the Panda camera example](examples/panda-observation/README.md)
+  to reuse a measurement program across sessions without an agent login.
+- Project instructions now explain how to check which camera options an
+  existing script supports. See the [upgrade guide](docs/projects.md#use-the-same-camera-programs-inside-and-outside-openrua)
+  for snapshots exported with 0.35.1.
+- Simulated grippers with a mapped finger joint now return its measured
+  position in the ROS 2 action result. Verified against `/joint_states`
+  on a standalone Panda through open, close and reopen. [Update the
+  simulation](docs/simulation.md#check-the-simulated-gripper) to use the fix.
+
 ## 0.36.0
 
 **Your coding project is your robot workspace.** Keep robot setup, programs
