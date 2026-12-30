@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import re
 
 from openrua import robot
@@ -30,6 +31,10 @@ def release(facts: dict) -> None:
 
 
 def run(args) -> int:
+    if getattr(args, "run", None) is not None and getattr(args, "name", None) is not None:
+        raise UsageError("Choose --name or --run.")
+    if getattr(args, "name", None) is None:
+        args.name = DEFAULT_NAME
     if getattr(args, "run", None) is not None:
         from openrua.cli.commands.ps import show_run
         return show_run(args, stop=True)
@@ -59,5 +64,5 @@ def add_parser(sub) -> None:
     add_json(p)
     target = p.add_mutually_exclusive_group()
     target.add_argument("--run", metavar="DIR", help="release an exec run's resources after its runner exits")
-    target.add_argument("--name", default=DEFAULT_NAME, help=f"the robot's handle (default: {DEFAULT_NAME})")
+    target.add_argument("--name", default=argparse.SUPPRESS, help=f"the robot's handle (default: {DEFAULT_NAME})")
     p.set_defaults(fn=run)

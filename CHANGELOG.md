@@ -9,6 +9,9 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+* [Run a program from your editor](examples/managed-programs.md) with
+  `openrua up --no-agent --detach` and `openrua run`. Inspect a named
+  environment with `openrua ps --name NAME` and release it with `openrua down`.
 * [Browse examples by task](examples/README.md). The new [camera walkthrough](examples/first-view.md)
   shows how to capture table and wrist images in simulation without a model
   login, then reuse the same project to measure depth. Existing projects

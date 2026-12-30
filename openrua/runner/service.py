@@ -21,11 +21,13 @@ def connect(endpoint: Path) -> Client:
     snapshot = client.snapshot(timeout=3)
     if snapshot['state']['closed']:
         raise RuntimeError('session is closed; start with a new name')
+    if failure := snapshot['state'].get('failure'):
+        raise RuntimeError(failure)
     return client
 
 
 def start(argv: Sequence[str], endpoint: Path, log: Path, lock: Path,
-          timeout: float = 180, progress: Callable[[str], None] = print) -> Client:
+          timeout: float = 180, progress: Callable[[str], None] = print, *, fresh: bool = False) -> Client:
     """Detach a service with explicit arguments; retain logs on startup failure."""
     lock.parent.mkdir(parents=True, exist_ok=True)
     with lock.open('a') as owner:
@@ -35,6 +37,9 @@ def start(argv: Sequence[str], endpoint: Path, log: Path, lock: Path,
             raise UnavailableError('another client is starting this session',
                                    hint='wait for startup, then reconnect using the same --name') from exc
         # Never create another execution process after an uncertain old startup.
+        if fresh and endpoint.parent.exists():
+            raise UnavailableError(f"Session {endpoint.parent.name!r} already exists.",
+                                   hint="Choose a new --name. Retained sessions are never overwritten.")
         if endpoint.exists():
             try:
                 return connect(endpoint)

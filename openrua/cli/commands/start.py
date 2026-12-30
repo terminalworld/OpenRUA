@@ -19,7 +19,7 @@ from openrua.runner.limits import limit_overrides
 
 # Command arguments belong here; the service launcher only sees explicit argv.
 SELECTION = projects.FIELDS
-RESOURCE_OPTIONS = ('task_suite', 'task_id', 'init_state', 'task', 'workspace', 'ros_domain', 'permissions', 'port')
+RESOURCE_OPTIONS = up.RESOURCE_OPTIONS + ('permissions', 'port')
 
 
 def add_options(parser) -> None:
@@ -38,7 +38,7 @@ def add_options(parser) -> None:
                        help='resume a conversation in this workspace, optionally by ID/name')
     group.add_argument('--all', action='store_true',
                        help='with --resume, show conversations from all project directories')
-    parser.set_defaults(init_state=None, name=None)
+    parser.set_defaults(init_state=None, name=None, workspace=None)
 
 
 def values_for(args, *, editing=True) -> tuple[dict[str, str], dict[str, str]]:
@@ -189,20 +189,7 @@ def launch(args, values: dict[str, str]):
     if directory.exists():
         raise UsageError(f'session name {name!r} already has retained or running work',
                          hint='reconnect with --name only, or choose a new name; files are never overwritten')
-    argv = [sys.executable, '-m', 'openrua', '--home', str(args.home), 'serve']
-    if values['robot']:
-        argv.append(values['robot'])
-    for key in ('sim', 'bench', 'agent', 'model', 'name'):
-        if values[key] or key in {'sim', 'bench'}:
-            argv.extend(['--' + key, values[key]])
-    for key in RESOURCE_OPTIONS:
-        value = getattr(args, key)
-        if value is not None:
-            argv.extend(['--' + key.replace('_', '-'), str(value)])
-    for key, value in limit_overrides(args).items():
-        flag = key.replace('_', '-')
-        argv.append(f'--{flag}' if value is True else f'--no-{flag}' if value is False
-                    else f'--{flag}={value}')
+    argv = up.owner_argv('serve', args, values, RESOURCE_OPTIONS)
     logs = paths.launch_dir(name, args.home)
     return service.start(argv, directory / 'endpoint.json', logs / 'service.log', logs / 'start.lock')
 

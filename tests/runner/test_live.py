@@ -206,3 +206,20 @@ def test_network_failure_leaves_session_name_available(resources, monkeypatch, p
         with pytest.raises(UnavailableError, match="network conflict"):
             live.open_robot(request)
     live.open_robot(request).power_off()
+
+
+def test_program_sandbox_skips_agent_credentials_and_checks(resources, monkeypatch):
+    from dataclasses import replace
+    request, calls, _ = resources
+    def unexpected(*args, **kwargs):
+        pytest.fail('A project program needs no agent')
+    monkeypatch.setattr(live.agents, 'get', unexpected)
+    monkeypatch.setattr(live.agents, 'api_key_file', unexpected)
+    monkeypatch.setattr(live, 'check_agent_cli', unexpected)
+    handle = live.open_robot(replace(request, programs_only=True))
+    try:
+        facts = live_state.load(request.name, request.home)
+        assert facts['programs_only'] and not facts['agent'] and not facts['mounts']
+    finally:
+        handle.power_off()
+    assert _stops(calls) == ['sandbox stopped', 'robot stopped']
