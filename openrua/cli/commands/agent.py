@@ -18,6 +18,8 @@ Interrupting the agent may leave an earlier robot action in progress.
 from __future__ import annotations
 
 import argparse
+import fcntl
+import hashlib
 import os
 import signal
 import subprocess
@@ -59,42 +61,43 @@ def _split(words: list[str]) -> tuple[str | None, str | None]:
 
 
 def _running(home: Path, project: Path | None = None) -> list[str]:
-    """Robots up for the agent's own terminal, newest first: their owner
-    still holds the control endpoint and the sandbox is running."""
+    """Find native sessions locally. Verify only the selected one before opening."""
+    root = str(projects.resolve(project)) if project is not None else None
     found = []
-    for directory in (paths.home(home) / "sandboxes").glob("*"):
+    for directory in paths.sandboxes_dir(home).glob("*"):
+        if (directory / "endpoint.json").exists():
+            continue
         control = directory / "control.json"
-        if not control.is_file() or (directory / "endpoint.json").exists():
+        record = directory / "state.yaml"
+        if not control.is_file() and not record.is_file():
             continue
         try:
-            facts = state.load(directory.name, home)
-        except Exception:  # noqa: BLE001; a stopped or unreadable one is not up
+            facts = state.load(directory.name, home, require_running=False)
+            modified = record.stat().st_mtime
+        except (UnavailableError, OSError) as exc:
+            if control.is_file():
+                raise UnavailableError(f"Cannot identify the session in {directory}.",
+                                       hint="Check its state.yaml or choose another session with --name.") from exc
             continue
-        if project is not None and facts.get('project') != str(project.resolve()):
+        if facts.get("status") == "stopped" or facts.get("interactive") or facts.get("backend") == "connect":
             continue
-        try:
-            modified = control.stat().st_mtime
-        except FileNotFoundError:
+        if root is not None and facts.get("project") != root:
+            project_path = facts.get("project")
+            if control.is_file() and not (isinstance(project_path, str) and project_path):
+                raise UnavailableError(f"Session {directory.name} has no recorded project.",
+                                       hint="Check its original terminal or choose a session with --name.")
             continue
-        try:
-            check = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", facts.get("sandbox", "")],
-                                   capture_output=True, text=True, timeout=10)
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            raise UnavailableError(f"Could not check session {directory.name}. {exc}",
-                                   hint="Check docker info before starting another session.") from exc
-        if check.returncode and "no such" not in check.stderr.lower():
-            raise UnavailableError(f"Could not check session {directory.name}. {check.stderr.strip()}",
-                                   hint="Check docker info before starting another session.")
-        if check.stdout.strip() == "true":
+        # A missing endpoint can mean the owner died while its drivers stayed up.
+        if control.is_file() or facts.get("interactive") is False:
             found.append((modified, directory.name))
     return [name for _, name in sorted(found, reverse=True)]
 
 
 def _argv(args, name: str, agent: str | None, prompt: str | None) -> tuple[list[str], dict]:
-    st = inspect_session(name, args.home) if args.native_resume else state.load(name, args.home)
-    if args.native_resume and st.get("status") == "stopped":
+    st = inspect_session(name, args.home)
+    if st.get("status") == "stopped":
         raise UsageError(f"Session {name} has stopped. Its agent files remain on disk.",
-                         hint="Choose a running session with openrua agent --name NAME --resume.")
+                         hint="Choose a running session with openrua agent --name NAME.")
     if args.workspace and st.get("project") != str(projects.resolve(args.workspace)):
         raise UsageError(f"Session {name} belongs to another project.",
                          hint="Choose a session in this workspace or check openrua ps --name " + name)
@@ -148,7 +151,26 @@ def _start_robot(args, agent: str | None, prompt: str | None) -> tuple[str, subp
     if selected is None:
         return None
     args.workspace = str(selected)
-    name = args.name or history.new_id()
+    if args.name:
+        return _launch(args, selected, args.name, agent, prompt)
+    # Two terminals can both see an empty project before either owner publishes its state.
+    directory = paths.home(args.home) / "launches"
+    directory.mkdir(parents=True, exist_ok=True)
+    key = hashlib.sha256(os.fsencode(selected)).hexdigest()
+    with (directory / f"{key}.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise UnavailableError("Another terminal is starting this project.",
+                                   hint="Wait for startup to finish, then run openrua agent.") from exc
+        if existing := _running(args.home, selected):
+            raise UnavailableError("This project already has a session.",
+                                   hint=f"Check it with openrua ps --name {existing[0]}.")
+        # The detached owner can outlive this terminal even during startup.
+        return _launch(args, selected, history.new_id(), agent, prompt, pass_fds=(lock.fileno(),))
+
+
+def _launch(args, selected: Path, name: str, agent: str | None, prompt: str | None, *, pass_fds=()):
     if paths.sandbox_dir(name, args.home).exists():
         raise UsageError(f"Session {name} already has local files.", hint="Choose a different --name.")
     values = projects.options(selected, dict(robot=args.robot, sim=args.sim, bench=args.bench,
@@ -185,7 +207,7 @@ def _start_robot(args, agent: str | None, prompt: str | None) -> tuple[str, subp
     print("Starting the robot. This can take a minute.", flush=True)
     with log.open("ab") as out:
         owner = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
-                                 start_new_session=True)
+                                 start_new_session=True, pass_fds=pass_fds)
     control = paths.sandbox_dir(name, args.home) / "control.json"
     shown, deadline = 0, time.monotonic() + STARTUP_S
     try:
@@ -270,16 +292,16 @@ def run(args) -> int:
         raise UnavailableError(
             "this robot has a managed conversation; direct terminal input would bypass its queue",
             hint=f"openrua --name {args.name}; use a separate up session for a native terminal")
-    if args.name and state.path(args.name, args.home).is_file():
+    if args.name and (state.path(args.name, args.home).is_file() or
+                      (paths.sandbox_dir(args.name, args.home) / "control.json").exists()):
         name, owner = args.name, None
     elif args.name is None and (up := _running(args.home, Path(getattr(args, 'workspace', None) or Path.cwd()))):
         name, owner = up[0], None
         if len(up) > 1:
             if args.native_resume:
-                raise UsageError(f"Choose a running session in this project: {', '.join(up)}.",
+                raise UsageError(f"Choose a session to check in this project: {', '.join(up)}.",
                                  hint="Run openrua agent --name NAME --resume.")
-            print(f"Opening the agent on {name}, the newest of {len(up)} robots up "
-                  f"(--name picks another).", flush=True)
+            print(f"Checking the newest session, {name}. Use --name to choose another: {', '.join(up[1:])}.", flush=True)
     else:
         if args.native_resume:
             raise UsageError("No running native session was found.",

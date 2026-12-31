@@ -9,6 +9,13 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+**Check the running environment before opening a terminal.** `openrua agent`
+checks the selected session with the same owner and container checks as
+`ps --name` and `agent --resume`. If the simulator has exited, OpenRUA
+reports the failure and keeps the session available for cleanup. Two
+terminals starting the same project automatically now coordinate startup.
+Tests cover concurrent starts, shutdown and simulator failure.
+
 **Keep native history across sandbox rebuilds.** Use `--history NAME`
 with `openrua agent` or `openrua up` to keep Codex sessions or Claude
 Code project records beyond one environment. The current login can
