@@ -38,12 +38,34 @@ def _scope(project: Path, spec: str) -> dict:
                 agent=paths.agent_key(spec))
 
 
-def verify(home: Path, name: str, project: Path, spec: str, adapter) -> None:
-    """A running sandbox can still point at an old directory after a rename."""
+def _location(home: Path, name: str, project: Path, adapter) -> Path:
     root = directory(home, name, adapter)
+    if home.resolve().is_relative_to(project) or project.is_relative_to(root.parent):
+        raise UsageError("Keep native history outside your project.",
+                         hint="Choose an OpenRUA home outside the workspace with --home.")
+    data = root / 'data'
+    identity = root / 'project.json'
+    if any(p.is_symlink() for p in (root.parent, root, data, identity)):
+        raise UsageError(f"Use a plain history directory. Check {root}.")
+    for path in (root.parent, root, data):
+        if path.exists() and not path.is_dir():
+            raise UsageError(f"Expected a history directory at {path}.")
+    if identity.exists() and not identity.is_file():
+        raise UsageError(f"Expected a regular file at {identity}.")
+    return root
+
+
+def verify(home: Path, name: str, project: Path, spec: str, adapter, *, allow_new=False) -> None:
+    """Check the selection before setup. The owner verifies it again under lock."""
+    project = project.resolve()
+    root = _location(home, name, project, adapter)
+    identity = root / 'project.json'
     try:
-        saved = json.loads((root / 'project.json').read_text())
-        if saved != _scope(project.resolve(), spec):
+        if allow_new and not (root / 'data').exists():
+            if not identity.exists() or not identity.stat().st_size:
+                return
+        saved = json.loads(identity.read_text())
+        if saved != _scope(project, spec):
             raise UsageError(f"History {name} belongs to another project or agent.",
                              hint="Choose another history name or omit --history for a fresh session.")
     except (OSError, ValueError) as exc:
@@ -66,15 +88,10 @@ def _check_mount(data: Path) -> None:
 @contextmanager
 def use(home: Path, name: str, project: Path, spec: str, adapter):
     """Only the foreground owner holds the lock. Never infer the user's account."""
-    root = directory(home, name, adapter)
     project = project.resolve()
-    if home.resolve().is_relative_to(project) or project.is_relative_to(root.parent):
-        raise UsageError("Keep native history outside your project.",
-                         hint="Choose an OpenRUA home outside the workspace with --home.")
+    root = _location(home, name, project, adapter)
     data = root / 'data'
     identity = root / 'project.json'
-    if any(p.is_symlink() for p in (root.parent, root, data, identity)):
-        raise UsageError(f"Use a plain history directory. Check {root}.")
     try:
         root.mkdir(mode=0o700, parents=True, exist_ok=True)
         lock = identity.open('a+')

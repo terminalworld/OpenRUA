@@ -9,6 +9,11 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+**Catch a mismatched native history before setup.** If a history name
+belongs to another project or agent, `openrua agent` now tells you
+before copying templates or preparing the sandbox. Tests cover the
+first launch, switching agents and invalid storage paths.
+
 **Keep session profiles outside the project.** Starting a robot session
 now rejects a private sandbox directory inside the workspace, including
 when a symlink points there. If you used a project directory as `--home`,
