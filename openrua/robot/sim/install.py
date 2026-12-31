@@ -25,6 +25,8 @@ import shlex
 import shutil
 from pathlib import Path
 
+from openrua.build_inputs import assets_digest, ignore as _IGNORE
+
 ROOT = "/opt/openrua/simulators"   # checkouts, inside the image
 VENV = f"{ROOT}/.venv"             # the one venv the bridge runs in, next to the checkouts:
                                    # a loader finds its checkout at Path(sys.prefix).parent / <path>
@@ -134,9 +136,6 @@ _PRELUDE = ("set -euo pipefail\n"
             "run()  { printf '    $ %s\\n' \"$*\"; \"$@\"; }\n")
 
 
-_IGNORE = shutil.ignore_patterns("__pycache__", ".venv*", "*.pyc")
-
-
 def context(dockerfile: str, files: dict[str, Path], dest: Path) -> Path:
     """Lay a build context out under ``dest``: the Dockerfile and every
     referenced file or directory at its context path."""
@@ -156,6 +155,9 @@ def fingerprint(dockerfile: str, files: dict[str, Path]) -> str:
     """Hash the recipe, bridge and files actually staged for Docker."""
     h = hashlib.sha256(dockerfile.encode())
     for key, host in sorted(files.items()):
+        if key == "here":
+            h.update(b"here\0" + assets_digest(host).encode())
+            continue
         for f in sorted(host.rglob("*")) if host.is_dir() else [host]:
             relative = f.relative_to(host)
             if f.is_file() and not _IGNORE("", relative.parts):

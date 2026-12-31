@@ -7,6 +7,13 @@ removed, a default that changes what a run does, an incompatible plugin
 contract) raises b; any other release raises c. Changes collect under
 Unreleased until a release is cut, and the release decides its number.
 
+## Unreleased
+
+* Project simulator images now track files reached through directory links
+  in `{here}`. Changes to those files invalidate the cached image. Projects
+  using `{here}`, including LIBERO-PRO, may need to build once after upgrading.
+  Other simulator recipes and driver images keep their existing cache rules.
+
 ## 0.43.0
 
 **Open your coding agent's own terminal by default.** In new and existing

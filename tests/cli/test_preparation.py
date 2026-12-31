@@ -78,7 +78,7 @@ def test_no_build_when_docker_cannot_be_reached(tmp_path, monkeypatch):
         preparation.prepare(tmp_path, values(), seen.append)
 
 
-@pytest.mark.parametrize('change', ['none', 'permissions', 'base', 'bridge', 'tag', 'unlabelled', 'benchmark', 'linked'])
+@pytest.mark.parametrize('change', ['none', 'permissions', 'base', 'bridge', 'tag', 'unlabelled', 'benchmark', 'linked', 'unchanged-link'])
 def test_project_simulator_reuse_requires_matching_inputs(tmp_path, monkeypatch, change):
     from openrua.config import projects
     from openrua.robot.sim import build as sim_build
@@ -86,16 +86,21 @@ def test_project_simulator_reuse_requires_matching_inputs(tmp_path, monkeypatch,
     from openrua.config.schema import sim_image
 
     root = tmp_path / 'project'
-    benchmark = change in ('benchmark', 'linked')
+    benchmark = change in ('benchmark', 'linked', 'unchanged-link')
     choice = dict(robot='', sim='', bench='libero_pro') if benchmark else dict(robot='panda', sim='robosuite', bench='')
     projects.save_selection(root, dict(**choice, agent='codex', model=''))
     selection = projects.selection(root)
     cfg = compose(selection['robot'], selection['sim'], selection['bench'], home=tmp_path)
-    if change == 'linked':
+    if change in ('linked', 'unchanged-link'):
         from pathlib import Path
-        (Path(cfg.install['here']) / 'assets').symlink_to(tmp_path, target_is_directory=True)
+        assets = tmp_path / "assets"
+        assets.mkdir()
+        (assets / "scene").write_text("original")
+        (Path(cfg.install['here']) / 'assets').symlink_to(assets, target_is_directory=True)
     name = 'libero_pro' if benchmark else 'robosuite'
     old = sim_image(project_image_key(name, cfg.install, version='0.39.0'))
+    if change == 'linked':
+        (assets / "scene").write_text("new scene")
     if change == 'permissions':
         requirements = root / '.openrua/configs/simulators/robosuite/requirements.txt'
         requirements.chmod(requirements.stat().st_mode ^ 0o100)
@@ -142,7 +147,7 @@ def test_project_simulator_reuse_requires_matching_inputs(tmp_path, monkeypatch,
     for only in (True, False, False):
         preparation.prepare_resolved(tmp_path, cfg, SimpleNamespace(sandbox_cli_check=lambda: ('', 'true')),
                                      selection['bench'], lambda msg: None, environment_only=only)
-        assert len(lookups) == int(not only and change != 'linked')
-    matches = change in ('none', 'benchmark')
+        assert len(lookups) == int(not only)
+    matches = change in ('none', 'benchmark', 'unchanged-link')
     assert tags == ([['sha256:abcd', target]] if matches else [])
     assert len(builds) == int(not matches)

@@ -62,9 +62,6 @@ def image_exists(tag: str) -> bool:
 def matching_images(install: dict, name: str):
     """Yield ID, version and tags of local builds with matching base and install recipes."""
     dockerfile, files = installer.render(install, name)
-    # Docker stages linked directories recursively, while the digest skips them.
-    if "here" in files and any(p.is_symlink() and p.is_dir() for p in files["here"].rglob("*")):
-        return
     distro = install.get("ros_distro", "jazzy")
     base = hashlib.sha256((_HERE / f"Dockerfile.{distro}").read_bytes()).hexdigest()
     recipe = installer.fingerprint(dockerfile, files)

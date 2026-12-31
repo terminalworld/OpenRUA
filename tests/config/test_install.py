@@ -130,3 +130,59 @@ def test_portable_and_managed_images_use_the_same_local_bridge():
         assert set(files) == {"bridge"}
         assert (files["bridge"] / "ros/launch/panda.srdf").is_file()
         assert "COPY bridge " in recipe and "openrua==" not in recipe
+
+
+def test_linked_assets_follow_the_staged_files(tmp_path):
+    from openrua.config.inputs import project_image_key
+
+    here, assets = tmp_path / 'here', tmp_path / 'assets'
+    here.mkdir()
+    assets.mkdir()
+    for alias in ('left', 'right'):
+        (here / alias).symlink_to(assets, target_is_directory=True)
+    recipe = dict(python='3.12', shell='ls {here}', here=str(here))
+    dockerfile, files = installer.render(recipe, 'test')
+
+    def identities():
+        return project_image_key('test', recipe), installer.fingerprint(dockerfile, files)
+
+    scene = assets / 'table.xml'
+    scene.write_text('one')
+    before = identities()
+    (assets / '.venv-local').mkdir()
+    (assets / '.venv-local/skip').symlink_to(here, target_is_directory=True)
+    assert identities() == before
+    scene.write_text('two')
+    assert all(a != b for a, b in zip(before, identities()))
+    before = identities()
+    (assets / "empty").mkdir()
+    assert all(a != b for a, b in zip(before, identities()))
+    staged = installer.context(dockerfile, files, tmp_path / 'context')
+    for alias in ('left', 'right'):
+        assert (staged / 'here' / alias / 'table.xml').read_text() == 'two'
+        assert not (staged / 'here' / alias / '.venv-local').exists()
+    assert identities() == (project_image_key('test', dict(recipe, here=str(staged / 'here'))),
+                            installer.fingerprint(dockerfile, {**files, 'here': staged / 'here'}))
+
+
+@pytest.mark.parametrize("target", ["parent", "missing"])
+def test_invalid_simulator_link_fails_before_build(tmp_path, target):
+    from openrua.config.inputs import project_image_key
+    from openrua.errors import ConfigError
+
+    here = tmp_path / "here"
+    here.mkdir()
+    (here / "bad").symlink_to(tmp_path if target == 'parent' else tmp_path / 'absent', target_is_directory=True)
+    with pytest.raises(ConfigError, match="bad"):
+        project_image_key('test', dict(shell="ls {here}", here=str(here)))
+
+
+def test_non_file_dependency_is_rejected_before_reading(tmp_path):
+    import os
+    from openrua.config.inputs import project_image_key
+    from openrua.errors import ConfigError
+
+    pipe = tmp_path / 'requirements'
+    os.mkfifo(pipe)
+    with pytest.raises(ConfigError, match="regular file"):
+        project_image_key('test', dict(requirements=str(pipe)))
