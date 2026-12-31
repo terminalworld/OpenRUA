@@ -152,8 +152,5 @@ class Kimi(Agent):
                    '--home', '/kimi-home', '--cwd', '/workspace', '--', self.binary]
         return Conversation(command, KimiConversation('/workspace', 'openrua', session_id))
 
-    def sandbox_cli_check(self):
-        return ('sandbox_cli_matches_pin', "bash -c 'kimi --version | grep -qF 2.1.1'")
-
 
 HOOKS = Kimi

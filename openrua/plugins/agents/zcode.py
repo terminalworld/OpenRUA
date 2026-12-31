@@ -150,8 +150,5 @@ class ZCode(Agent):
         argv = [*self.exec_argv(sandbox, self._env(proxy), stdin=True), self.binary, "app-server"]
         return Conversation(argv, ZCodeConversation("/workspace", session_id))
 
-    def sandbox_cli_check(self):
-        return ("sandbox_cli_matches_pin", "bash -c 'zcode --version | grep -qF 0.16.9'")
-
 
 HOOKS = ZCode

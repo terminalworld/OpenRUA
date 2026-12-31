@@ -675,3 +675,30 @@ def test_codex_left_unlimited_passes_its_users_own_config():
     assert not any(a.startswith("web_search=") for a in argv)
     assert not any(a.startswith(("HTTPS_PROXY", "HTTP_PROXY")) for a in argv)
     assert 'sandbox_mode="danger-full-access"' not in argv
+
+
+def test_version_pin_identifies_the_same_release_at_install_and_reconnect():
+    import subprocess
+    from openrua.agents.base import Agent, version_numbers
+
+    versions = ["0.4.0", "0.4.0-rc.2", "0.4.0-rc.12+linux.1", "0.4.0+build9", "0.4.0rc1", "0.4.0.post1"]
+    for actual in versions:
+        response = f"example v{actual} (linux)"
+        assert agents.version_from_output(response) == actual
+        assert version_numbers(response) == (0, 4, 0)
+        for requested in versions:
+            adapter = Agent(name="example", default_model="default", version=requested,
+                            version_argv=("echo", actual), min_version="0.4.0-rc.1")
+            check = adapter.sandbox_cli_check()[1]
+            assert (subprocess.run(["bash", "-c", check]).returncode == 0) == (actual == requested)
+
+
+def test_pinned_native_agents_reject_suffixes_and_longer_versions():
+    import subprocess
+
+    for name in ("kimi", "zcode"):
+        adapter = agents.get(name)
+        for suffix in ("", "-rc.2", "0"):
+            adapter.version_argv = ("echo", adapter.version + suffix)
+            check = adapter.sandbox_cli_check()[1]
+            assert (subprocess.run(["bash", "-c", check]).returncode == 0) == (not suffix)
