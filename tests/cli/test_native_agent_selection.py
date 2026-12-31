@@ -604,6 +604,20 @@ def first_launch(tmp_path, monkeypatch):
                                                "--workspace", str(project)])
 
 
+def test_directory_replaced_during_setup_cannot_launch(first_launch, monkeypatch):
+    root, args = first_launch
+
+    def prepare(*args):
+        root.rename(root.with_name("original"))
+        root.mkdir()
+        return {}, {}, {}
+
+    monkeypatch.setattr(agent, "_prepare", prepare)
+    monkeypatch.setattr(agent, "_spawn", lambda *a: pytest.fail("started a detached owner"))
+    with pytest.raises(agent.UsageError, match="changed during setup"):
+        agent._start_robot(args, None, None)
+
+
 def test_closing_setup_must_succeed_before_launching_an_owner(first_launch, monkeypatch):
     from openrua.terminal.application import Application
 

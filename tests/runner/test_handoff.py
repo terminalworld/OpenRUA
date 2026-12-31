@@ -20,6 +20,7 @@ def session(tmp_path, monkeypatch):
     events = []
     limits = dict(internet="model-only", web_search=False, account_connectors=False)
     state.save("desk", home, agent="codex", agent_spec="codex", sim="desk-sim", sandbox="old",
+               project=str(project), project_identity=state.project_identity(project),
                robot="panda", sim_id="robot", limits=limits, native_history="work", mounts=["original"])
     machine = SimpleNamespace(container_id="robot", stopped=lambda: None, shutdown=lambda: events.append("robot"))
     cfg = {"machine": {"backend": dict(kind="sim", ros_distro="jazzy")}}
@@ -82,6 +83,26 @@ def test_busy_login_and_manifest_guards(session):
         change(owner, agent="./plugin.yaml")
     assert "old" not in events
     assert not list(directory.glob("claude-code-*"))
+
+
+@pytest.mark.parametrize("during_probe", [False, True])
+def test_switch_keeps_original_sandbox_if_project_changes(session, monkeypatch, during_probe):
+    owner, events = session
+
+    def replace_directory(*args, **kwargs):
+        owner.project.rename(owner.home / "original")
+        owner.project.mkdir()
+        return SimpleNamespace(returncode=0)
+
+    if during_probe:
+        monkeypatch.setattr(handoff.subprocess, "run", replace_directory)
+    else:
+        replace_directory()
+    with pytest.raises(UsageError, match="project directory"):
+        change(owner)
+    assert state.load(owner.name, owner.home)["sandbox"] == "old"
+    assert "old" not in events and not owner.pending
+    assert ("next" in events) == during_probe
 
 
 def test_probe_failure_removes_candidate_login_and_preserves_owner(session, monkeypatch):

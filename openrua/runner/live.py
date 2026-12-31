@@ -188,6 +188,12 @@ def project_mounts(cfg, project_root, sandbox_dir, home, adapter, mounts):
 def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=None,
                owner: ExitStack | None = None) -> LiveRobot:
     """Bring up resources under a new handle and retain files after shutdown."""
+    project_root = request.project.expanduser().resolve() if request.project is not None else None
+    binding = {}
+    if project_root is not None:
+        binding["project"] = str(project_root)
+        if not interactive and project_root.exists():
+            binding["project_identity"] = state.project_identity(project_root)
     composed = resolved or compose(request.robot, request.simulator, request.benchmark, request.home, agent=request.agent)
     cfg = composed.cfg
     suite = request.task_suite or composed.suite
@@ -254,11 +260,17 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
             mounts = profile_mounts(request.home, adapter, cfg_agent, sandbox_dir / "profile", key_file, limits)
             if history_mount:
                 mounts = (*mounts, history_mount)
-    project_root = request.project.expanduser().resolve() if request.project is not None else None
     if project_root is not None:
         with phase('Preparing project files'):
+            state.check_project(binding)
             materials, mounts = project_mounts(cfg, project_root, sandbox_dir, request.home, adapter, mounts)
+            if not interactive and "project_identity" not in binding:
+                # Library callers can initialize a project in a new directory.
+                binding["project_identity"] = state.project_identity(project_root)
+            else:
+                state.check_project(binding)
             workdir = project.run_directory(project_root, request.name)
+            binding["run_directory"] = str(workdir)
     if interactive:
         from openrua.runner.robot_client import prepare_client, guide
         service = sandbox_dir / 'maintenance'
@@ -339,6 +351,7 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
             task = start_episode(machine, request.init_state).get("language", "")
         else:
             task = request.task or ""
+        state.check_project(binding)
         handoff = None
         if not interactive and project_root and history_owner is not None:
             from openrua.runner.handoff import Handoff
@@ -363,7 +376,7 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
                    workspace=str(project_root or workdir / "workspace"), task=task,
                    **({'configuration': '/adapter/' + source.name} if interactive and source is not None
                        and not source.is_relative_to(paths.bundled('robots')) else {}),
-                   **({"project": str(project_root), "run_directory": str(workdir)} if project_root is not None else {}),
+                   **binding,
                    # What the terminal shows in its header; the resolved config is
                    # the source and these are its names, not a second copy of facts.
                    robot=composed.robot, robot_model=robot.get("model"),

@@ -71,6 +71,7 @@ def _argv(args, name: str, agent: str | None, prompt: str | None) -> tuple[list[
     if st.get("status") == "stopped":
         raise UsageError(f"Session {name} has stopped. Its agent files remain on disk.",
                          hint="Choose a running session with openrua agent --name NAME.")
+    live_state.check_project(st, name=name, home=args.home)
     if args.workspace and st.get("project") != str(projects.resolve(args.workspace)):
         raise UsageError(f"Session {name} belongs to another project.",
                          hint="Choose a session in this workspace or check openrua ps --name " + name)
@@ -143,6 +144,7 @@ def _start_robot(args, agent: str | None, prompt: str | None) -> tuple[str, subp
                 if selected is None:
                     return None
                 args.workspace = str(selected)
+                original = live_state.project_identity(selected) if selected.exists() else None
                 pass_fds = ()
                 if not args.name:
                     lock = locks.enter_context(project_start(args.home, selected))
@@ -158,6 +160,8 @@ def _start_robot(args, agent: str | None, prompt: str | None) -> tuple[str, subp
             raise UnavailableError(str(exc)) from exc
         if launch is None:
             return None
+        if original and live_state.project_identity(selected) != original:
+            raise UsageError(f"The project directory at {selected} changed during setup. Nothing started.")
         values, cfg, limits = launch
         return _spawn(args, selected, name, values, cfg, limits, pass_fds)
 
@@ -401,6 +405,7 @@ def _switch(args, name, agent, prompt):
     if facts.get("status") == "stopped" or not facts.get("switch_image"):
         raise UsageError(f"Session {name} cannot switch agents.",
                          hint="Use a running native session started with a version that supports --switch.")
+    live_state.check_project(facts, name=name, home=args.home)
     if facts["project"] != str(projects.resolve(args.workspace or Path.cwd())):
         raise UsageError(f"Session {name} belongs to another project. Run this command in {facts['project']}.")
     if paths.agent_key(agent) == paths.agent_key(facts["agent_spec"]):
