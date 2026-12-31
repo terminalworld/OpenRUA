@@ -44,6 +44,42 @@ def test_agent_reopens_the_recorded_manifest_and_version(tmp_path, monkeypatch):
 
 
 @pytest.mark.usefixtures("verified")
+@pytest.mark.parametrize("pin", ["", "@2.0"])
+def test_repeating_the_agent_keeps_the_running_version(tmp_path, monkeypatch, pin):
+    manifest = plugin(tmp_path)
+    save(tmp_path, str(manifest) + "@1.0")
+    launched = []
+    monkeypatch.setattr(agent.os, "execvp", lambda binary, argv: launched.append(argv))
+    args = build_parser().parse_args(["--home", str(tmp_path), "agent", str(manifest) + pin, "--name", "robot"])
+    assert agent.run(args) == 0
+    assert launched[0][:2] == ["custom-display", "2.0"]
+
+
+@pytest.mark.usefixtures("verified")
+@pytest.mark.parametrize("spec, version", [("codex@1.0", "2.0"), ("codex@1.0", None), ("claude-code@2.0", "2.0")])
+def test_join_cannot_silently_ignore_an_unverified_version(tmp_path, monkeypatch, spec, version):
+    from openrua.errors import UsageError
+
+    live_state.save("robot", tmp_path, agent="codex", agent_version=version)
+    monkeypatch.setattr(agent.os, "execvp", lambda *a: pytest.fail("unexpected launch"))
+    args = build_parser().parse_args(["--home", str(tmp_path), "agent", spec, "--name", "robot"])
+    with pytest.raises(UsageError, match="uses codex") as error:
+        agent.run(args)
+    assert spec in str(error.value)
+
+
+@pytest.mark.usefixtures("verified")
+def test_plugin_no_longer_supports_the_sessions_version(tmp_path, monkeypatch):
+    from openrua.errors import UsageError
+
+    live_state.save("robot", tmp_path, agent="kimi", agent_version="1.0")
+    monkeypatch.setattr(agent.os, "execvp", lambda *a: pytest.fail("unexpected launch"))
+    args = build_parser().parse_args(["--home", str(tmp_path), "agent", "--name", "robot"])
+    with pytest.raises(UsageError, match="session robot.*Kimi Code"):
+        agent.run(args)
+
+
+@pytest.mark.usefixtures("verified")
 def test_explicit_agent_override_does_not_inherit_another_plugins_version(tmp_path, monkeypatch):
     save(tmp_path, plugin(tmp_path))
     alternative = plugin(tmp_path, "alternative", "3.0")

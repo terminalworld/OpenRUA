@@ -14,6 +14,12 @@ Unreleased until a release is cut, and the release decides its number.
 check a session before reconnecting. Local lookup works without Docker.
 Tests cover project filtering, unreadable records and custom home directories.
 
+**Check the agent before reconnecting.** `openrua ps --name NAME` shows
+the agent and version recorded at startup. Repeating the agent name
+keeps the session's version. If you specify a version, OpenRUA now
+declines to join when the session cannot confirm that agent and version.
+Tests cover matching, unknown and conflicting versions.
+
 ## 0.40.0
 
 **Open a new robot project in your agent's own terminal.** Run

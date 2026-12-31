@@ -78,13 +78,21 @@ def _argv(args, name: str, agent: str | None, prompt: str | None) -> tuple[list[
         raise UsageError(f"Session {name} has no agent profile. Release it with openrua down --name {name}.")
     spec = st.get("agent_spec") or st["agent"]
     same = not agent or paths.agent_key(agent) == paths.agent_key(spec)
-    if (args.native_resume or st.get("native_history")) and agent:
-        pin = paths.split_pin(agent)[1]
-        if not same or (pin and pin != st.get("agent_version")):
-            raise UsageError(f"Session {name} uses {st['agent']}.",
-                             hint=f"Run openrua agent --name {name} to open its installed agent.")
-        agent = None
-    adapter = agents.get(agent or spec, args.home, version=None if agent else st.get("agent_version"))
+    pin = paths.split_pin(agent)[1] if agent else None
+    version = st.get("agent_version")
+    if (pin and pin != version) or (not same and (pin or args.native_resume or st.get("native_history"))):
+        installed = f"{st['agent']} {version}" if version else f"{st['agent']} with no recorded version"
+        raise UsageError(f"Session {name} uses {installed}. You requested {agent}.",
+                         hint="To use the session's agent, repeat the command without specifying an agent.")
+    try:
+        if same:
+            manifest, original_pin = paths.split_pin(spec)
+            adapter = agents.get(manifest, args.home, version=version or original_pin)
+        else:
+            adapter = agents.get(agent, args.home)
+    except ValueError as exc:
+        raise UsageError(f"Cannot open the requested agent in session {name}. {exc}",
+                         hint="Use an agent plugin compatible with the session's CLI version.") from exc
     if st.get("native_history"):
         native_history.verify(args.home, st["native_history"], Path(st["project"]), spec, adapter)
     model = st["model"] if same else adapter.default_model

@@ -79,6 +79,8 @@ def run(args) -> int:
         facts = inspect_session(args.name, args.home)
         row = {key: facts.get(key) for key in ('status', 'project', 'backend', 'robot', 'service_owner')}
         row['name'] = args.name
+        if facts.get("agent"):
+            row.update(agent=facts["agent"], agent_version=facts.get("agent_version"))
         limits = facts.get('limits')
         if isinstance(limits, dict):
             row['limits'] = {key: limits[key] for key in LIMITS if key in limits}
@@ -88,6 +90,8 @@ def run(args) -> int:
             print(json.dumps(row))
         else:
             print(f"{args.name}: {row['status']} ({row['backend']}) in {row['project']}")
+            if 'agent' in row:
+                print(f"Agent: {row['agent']} {row['agent_version'] or '(version unknown)'}")
             if row.get('limits'):
                 print("Access settings: " + " ".join(limit_flags(row['limits'])))
             if 'native_history' in row:
