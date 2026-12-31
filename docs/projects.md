@@ -515,7 +515,14 @@ In the project folder, run `openrua ps --sessions`. It lists local records
 for native sessions without a recorded shutdown, newest first. If startup
 is still in progress, the session may not appear yet. Run a suggested
 `openrua ps --name NAME` command to check the owner and containers before
-reconnecting. To end a verified session, use `openrua down --name NAME`.
+reconnecting. The check shows the session's recorded agent and CLI version
+when available. To end a verified session, use `openrua down --name NAME`.
+
+If you specify an agent version when reconnecting, it must match the
+session record. For example, `openrua agent codex@0.164.0 --name desk`
+only joins a session that recorded that version of Codex. Use
+`openrua agent --name desk` to open the session's own agent. Reconnecting
+leaves the installed CLI unchanged.
 
 For scripts, `--sessions --json` returns an array of names. If a record
 cannot be identified, OpenRUA prints a warning to stderr, returns the
@@ -586,6 +593,15 @@ are prepared for each new environment. `openrua clean` leaves named
 histories in place. To remove one, stop the environment using it and
 delete only the corresponding `native-history/NAME/` folder. Shared chat
 and experiment runs never mount these histories.
+
+For a project that spans several months, check your agent's retention
+settings before you take a break. [Claude Code's CLI](https://code.claude.com/docs/en/settings-reference#cleanupperioddays)
+defaults to 30 days and may remove older conversations when it starts.
+To request a year for this project, set `"cleanupPeriodDays": 365` in
+the project's `.claude/settings.local.json` before reopening Claude Code.
+Keep existing settings and [exclude the local file from Git](https://code.claude.com/docs/en/settings).
+This choice also applies when you use Claude Code directly in the same
+directory. It cannot recover deleted files.
 
 ## Run a task without the interactive interface
 
