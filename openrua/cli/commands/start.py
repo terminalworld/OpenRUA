@@ -91,12 +91,10 @@ def authentication_choices(home: Path, names: list[str], *, project: Path | None
     for name in names:
         spec = projects.options(project, {'agent': name}, relative_to=project)['agent'] if project else name
         adapter, selected = agent_settings.resolve(home, spec)
-        if 'conversation' not in adapter.capabilities:
-            if name == current:
-                result[name] = {'conversation': False, 'title': adapter.title or adapter.name}
-                continue
-            raise UsageError(f'{adapter.name} does not support shared chat',
-                             hint='Run openrua --setup to choose a chat agent. Use openrua exec for a scripted task.')
+        if name == current and 'conversation' not in adapter.capabilities:
+            result[name] = {'conversation': False, 'title': adapter.title or adapter.name}
+            continue
+        agents.require_chat(adapter)
         auth = selected.get('auth') or {}
         result[name] = {'api': 'prepare_api_profile' in adapter.capabilities,
                         'auth_mode': auth.get('mode', 'native'),
@@ -169,9 +167,7 @@ def validate_values(home: Path, values: dict[str, str]) -> dict:
         agents.api_key_file(adapter, selected.get('auth'))
     except ValueError as exc:
         raise UsageError(str(exc), hint='choose native login, or API key file with a readable raw-key file') from exc
-    if 'conversation' not in adapter.capabilities:
-        raise UsageError(f'{adapter.name} does not support shared chat',
-                         hint='Run openrua --setup to choose a chat agent. Use openrua exec for a scripted task.')
+    agents.require_chat(adapter)
     return cfg
 
 

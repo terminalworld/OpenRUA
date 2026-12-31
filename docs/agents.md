@@ -27,8 +27,10 @@ profile directory and options. It overrides the configured CLI version;
 it does not select a separate account or reset the agent's preferences.
 When opening a native terminal with `openrua agent`, OpenRUA reuses the
 plugin manifest and version `openrua up` recorded at robot startup.
-An explicit `agent --agent` selection uses the replacement plugin's own
-version rather than inheriting the previous plugin's pin.
+When attaching with a different plugin, the new plugin supplies its own
+version, model and options unless you specify a model. The existing sandbox
+still needs that CLI and its login. To prepare another environment, close
+the old one first and start a new session with the selected agent.
 A test (`tests/agents/test_agent_boundary.py`) fails the build if agent-specific
 knowledge appears anywhere else.
 
@@ -99,17 +101,42 @@ An optional `instructions` project-relative path names a native instructions
 file; the project runner appends the same skills guidance there, preserving
 existing text, for agents whose other instruction files can hide AGENTS.md.
 
-A subclass of `openrua.agents.Agent` (`openrua/agents/base.py`). One
-method is required, `launch_argv`: the command that runs the agent
-headless on a task inside the sandbox (`openrua exec`, `openrua bench`),
-transcript on stdout;
-`self.exec_argv(sandbox, env, token_file)` gives the `docker exec`
-prefix every agent shares. OpenRUA's own terminal, its browser, plain
-chat and `openrua connect` hold a conversation through a second hook,
-`conversation` ([structured conversations](#structured-conversations));
-an agent without it runs headless and in its own terminal only.
-Every other hook has a documented default, and a consumer that finds the
-default does without: `interactive_argv` (`openrua agent`), `steps`
+Subclass `openrua.agents.Agent` and implement the entry points you support.
+One is enough. Run `openrua agents` to see which modes each bundled agent
+offers. Use `openrua agents --json` for the hook names.
+
+| Mode | Hook | Where it runs |
+| --- | --- | --- |
+| Native terminal | `interactive_argv` | `openrua agent` gives the terminal to the agent's own CLI |
+| Batch tasks | `launch_argv` | `openrua exec`, `openrua bench --operator agent` and skill reviews use a command that writes its transcript to stdout |
+| Shared chat | [`conversation`](#structured-conversations) | The default OpenRUA chat, browser, `serve` and `connect` use structured conversations |
+
+For a CLI that already has its own terminal, start with the native hook.
+This minimal example assumes the CLI is installed and configured in the
+sandbox and accepts an optional first message as a positional argument.
+
+```python
+from openrua.agents import Agent
+
+
+class Terminal(Agent):
+    def interactive_argv(self, sandbox, model, proxy, prompt=None, **kwargs):
+        env = ["-e", f"HTTPS_PROXY={proxy}"] if proxy else []
+        return [*self.exec_argv(sandbox, env, interactive=True),
+                self.binary, *([prompt] if prompt else [])]
+
+
+HOOKS = Terminal
+```
+
+Keep command construction free of side effects. OpenRUA can check the
+requested model and opening message before starting a sandbox, then build
+the command again with the actual container and connection settings.
+If the CLI cannot take an opening message, raise `ValueError` with
+instructions to enter it after launch. See [the run's limits](#the-runs-limits)
+before enabling a CLI with built-in web search or account connectors.
+
+Optional hooks include `steps`
 (what `openrua exec` shows while the agent works),
 `sandbox_cli_check`, `login_hint`, `token_hint`, the quota hooks
 (`quota_probe_argv`, `quota_window_open`, `matches_quota_anomaly`,
@@ -121,7 +148,7 @@ reading hooks something finer than the stdout stream; the files an
 agent keeps are named by that agent alone and land beside the
 transcript, so agents never read each other's). The
 manifest's fields are available on `self`. An agent's `capabilities` is
-the set of hooks its class overrides; `openrua agents` lists them.
+the set of hooks its class overrides.
 
 ### Project instructions
 

@@ -256,6 +256,10 @@ def _run_set(cfg: dict, cfg_path: Path, args: argparse.Namespace, home: Path,
     # reads the resulting file.
     apply_suite_overrides(cfg, args.task_suite)
     normalize_arms(cfg)
+    agent = agents.get(cfg.get("agent", {}).get("name"), home,
+                       version=cfg.get("agent", {}).get("version"))
+    if args.operator == "agent":
+        agents.require_batch(agent)
     project_root = getattr(args, 'project', None)
     if project_root is not None:
         project_root = Path(project_root).resolve()
@@ -269,8 +273,6 @@ def _run_set(cfg: dict, cfg_path: Path, args: argparse.Namespace, home: Path,
         run_dir = runs_root.resolve() / label / args.run_id
         run_dir.mkdir(parents=True, exist_ok=True)
     prompt = project.PROMPT if project_root is not None else agents.PROMPT
-    agent = agents.get(cfg.get("agent", {}).get("name"), home,
-                       version=cfg.get("agent", {}).get("version"))
     prov = {**record.provenance(
         cfg_path, cfg, args, agent=agent,
         template_hash=workspace.template_hash(cfg) if project_root is None else project.template_hash(cfg),

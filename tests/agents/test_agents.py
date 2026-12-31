@@ -195,14 +195,14 @@ def test_every_bundled_agent_conforms():
 def test_capabilities_are_the_overridden_hooks():
     a = agents.get("claude-code")
     assert {"interactive_argv", "read_final", "quota_since", "replay_ops"} <= a.capabilities
-    # a bare adapter has none, and every hook keeps its documented default
+    # A batch adapter needs no interactive hooks.
     class Bare(agents.Agent):
         name, default_model = "bare", "m"
 
         def launch_argv(self, sandbox, prompt, model, max_turns, proxy, **_):
             return ["docker", "exec", sandbox, "bare", prompt]
     b = Bare()
-    assert b.capabilities == frozenset()
+    assert b.capabilities == {"launch_argv"}
     assert b.interactive_argv("s", "m", "p") is None and b.read_final(Path("/x")) == {}
     assert b.sandbox_mounts(Path("/c"), Path("/f")) == () and b.credentials_check() is None
     from openrua.testing import check_agent

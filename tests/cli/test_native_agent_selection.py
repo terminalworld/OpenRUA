@@ -1,6 +1,7 @@
 """Native terminal entry points retain the plugin selected at robot startup."""
 
 from types import SimpleNamespace
+import signal
 
 import pytest
 
@@ -43,7 +44,10 @@ def test_explicit_agent_override_does_not_inherit_another_plugins_version(tmp_pa
     monkeypatch.setattr(agent.os, "execvp", lambda binary, argv: launched.append(argv))
     args = build_parser().parse_args(["--home", str(tmp_path), "agent", "--name", "robot", "--agent", str(alternative), "--model", "another-model"])
     agent.run(args)
-    assert launched[0][:4] == ["alternative-display", "3.0", "sandbox", "another-model"]
+    assert launched[0] == ["alternative-display", "3.0", "sandbox", "another-model", "", ""]
+    args.model = None
+    agent.run(args)
+    assert launched[1][3] == "model"
 
 
 def test_legacy_state_without_plugin_spec_still_opens(tmp_path, monkeypatch):
@@ -103,35 +107,162 @@ def test_without_a_name_the_newest_robot_up_is_opened(tmp_path, monkeypatch):
     assert launched[0][2] == "newer-sandbox" and launched[0][4] == "hello"
 
 
-def test_with_none_up_it_starts_one_and_asks_to_turn_it_off(tmp_path, monkeypatch):
+@pytest.mark.parametrize("code, expected", [(0, 0), (17, 17), (-2, 130)])
+def test_with_none_up_it_starts_one_and_asks_to_turn_it_off(tmp_path, monkeypatch, code, expected):
     manifest = plugin(tmp_path)
     started, ended, called = [], [], []
 
-    def start_robot(args, name):
+    def start_robot(args, name, prompt):
+        assert prompt == "go"
         started.append(name)
         live_state.save("fresh", tmp_path, agent="custom-display", agent_spec=str(manifest),
                         agent_version="2.0", sandbox="fresh-sandbox", model="m", proxy="",
                         backend="real")
-        return "fresh", SimpleNamespace(wait=lambda timeout: 0)
+        return "fresh", SimpleNamespace(wait=lambda timeout: 0, poll=lambda: None, send_signal=ended.append)
     monkeypatch.setattr(agent, "_running", lambda home, project=None: [])
     monkeypatch.setattr(agent, "_start_robot", start_robot)
     monkeypatch.setattr(agent.sys, "stdin", SimpleNamespace(isatty=lambda: True))
     monkeypatch.setattr(agent.sys, "stdout", SimpleNamespace(isatty=lambda: True, write=lambda s: None, flush=lambda: None))
-    monkeypatch.setattr(agent.subprocess, "call", lambda argv: called.append(argv) or 0)
-    monkeypatch.setattr(agent.Client, "from_file", lambda path: SimpleNamespace(end=lambda: ended.append(path)))
+    monkeypatch.setattr(agent.subprocess, "call", lambda argv: called.append(argv) or code)
     monkeypatch.setattr("builtins.input", lambda prompt: "")
     monkeypatch.setattr(agent.os, "execvp", lambda *a: pytest.fail("a robot it started is not exec'd into"))
-    agent.run(build_parser().parse_args(["--home", str(tmp_path), "agent", str(manifest), "go"]))
+    assert agent.run(build_parser().parse_args(["--home", str(tmp_path), "agent", str(manifest), "go"])) == expected
     assert started == [str(manifest)] and called[0][2] == "fresh-sandbox" and called[0][4] == "go"
-    assert ended and ended[0].name == "control.json"
+    assert ended == [signal.SIGINT]
 
 
 def test_no_answer_to_the_turn_off_question_leaves_the_robot_running(tmp_path, monkeypatch, capsys):
-    ended = []
-    monkeypatch.setattr(agent.Client, "from_file", lambda path: SimpleNamespace(end=lambda: ended.append(path)))
     def interrupted(prompt):
         raise KeyboardInterrupt
     monkeypatch.setattr("builtins.input", interrupted)
     args = build_parser().parse_args(["--home", str(tmp_path), "agent"])
-    agent._turn_off(args, "fresh", SimpleNamespace(wait=lambda timeout: 0))
-    assert not ended and "openrua down --name fresh" in capsys.readouterr().out
+    agent._turn_off(args, "fresh", SimpleNamespace(poll=lambda: None))
+    assert "openrua down --name fresh" in capsys.readouterr().out
+
+
+def test_native_only_plugin_passes_validation_and_opens_without_chat(tmp_path, monkeypatch):
+    from openrua.testing import check_manifest
+
+    manifest = plugin(tmp_path)
+    (tmp_path / "terminal.py").write_text(
+        "from openrua.agents import Agent\n"
+        "class Terminal(Agent):\n"
+        "    def interactive_argv(self, sandbox, model, proxy, **kwargs):\n"
+        "        return [*self.exec_argv(sandbox, interactive=True), 'my-cli']\n"
+        "HOOKS = Terminal\n")
+    assert check_manifest(manifest).capabilities == {"interactive_argv"}
+    save(tmp_path, manifest)
+    launched = []
+    monkeypatch.setattr(agent.os, "execvp", lambda binary, argv: launched.append(argv))
+    args = build_parser().parse_args(["--home", str(tmp_path), "agent", "--name", "robot"])
+    assert agent.run(args) == 0
+    assert launched == [["docker", "exec", "-it", "-u", "robot", "-w", "/workspace", "sandbox", "my-cli"]]
+
+
+@pytest.mark.parametrize("command", [
+    ["exec", "--robot", "panda", "--sim", "robosuite", "--trust-workspace", "Observe"],
+    ["bench", "--config", "libero_pro", "--task-suite", "libero_spatial",
+     "--operator", "agent", "--run-id", "check"],
+    ["--trust-workspace", "skills", "review"],
+])
+def test_terminal_only_plugin_cannot_start_batch_work(tmp_path, monkeypatch, command):
+    from openrua.cli import updates
+    from openrua.errors import UsageError
+    from openrua.runner import main
+
+    root = tmp_path / "project"
+    root.mkdir()
+    monkeypatch.chdir(root)
+    monkeypatch.setattr(updates, "notice", lambda *a: None)
+    monkeypatch.setattr(main, "run_trial", lambda *a, **kw: pytest.fail("no trial should start"))
+    args = build_parser().parse_args(["--home", str(tmp_path / "home"), *command, "--agent", str(plugin(tmp_path))])
+    with pytest.raises(UsageError, match="cannot run unattended tasks"):
+        args.fn(args)
+    assert not (root / ".openrua/runs").exists()
+    assert not (root / "runs").exists()
+
+
+@pytest.mark.parametrize("name", ["kimi", "zcode"])
+def test_unsupported_opening_message_rejected_before_setup(tmp_path, monkeypatch, name):
+    from openrua.errors import UsageError
+
+    monkeypatch.setattr(agent.docker_setup, "ensure", lambda: pytest.fail("no Docker setup"))
+    args = build_parser().parse_args(["--home", str(tmp_path / "home"), "agent", "--trust-workspace",
+                                      "--workspace", str(tmp_path), "--robot", "panda", "--sim", "robosuite"])
+    with pytest.raises(UsageError, match="start without a prompt"):
+        agent._start_robot(args, name, "observe")
+
+
+@pytest.mark.parametrize("attached", [False, True])
+def test_failure_to_spawn_releases_only_a_new_session(tmp_path, monkeypatch, attached):
+    from openrua.errors import UnavailableError
+
+    manifest = plugin(tmp_path)
+    if attached:
+        save(tmp_path, manifest)
+    def start_robot(*args):
+        save(tmp_path, manifest)
+        return "robot", SimpleNamespace(wait=lambda timeout: 0, send_signal=stopped.append)
+    def fail(*args):
+        raise FileNotFoundError("missing executable")
+    stopped = []
+    monkeypatch.setattr(agent, "_start_robot", start_robot)
+    monkeypatch.setattr(agent.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(agent.sys.stdout, "isatty", lambda: True)
+    monkeypatch.setattr(agent.subprocess, "call", fail)
+    monkeypatch.setattr(agent.os, "execvp", fail)
+    args = build_parser().parse_args(["--home", str(tmp_path), "agent", "--name", "robot"])
+    with pytest.raises(UnavailableError, match="missing executable"):
+        agent.run(args)
+    assert stopped == ([] if attached else [signal.SIGINT])
+
+
+def test_competing_owner_cannot_be_mistaken_for_our_child(tmp_path, monkeypatch):
+    from openrua.errors import UnavailableError
+
+    manifest = plugin(tmp_path)
+    stopped = []
+    def launch(*args, **kwargs):
+        live_state.save("racing", tmp_path, agent="other", owner_pid=222)
+        directory = tmp_path / "sandboxes" / "racing"
+        (directory / "control.json").write_text("{}")
+        return SimpleNamespace(pid=111, poll=lambda: None, send_signal=stopped.append)
+    monkeypatch.setattr(agent.docker_setup, "ensure", lambda: None)
+    monkeypatch.setattr(agent.preparation, "prepare_resolved", lambda *a: None)
+    monkeypatch.setattr(agent.subprocess, "Popen", launch)
+    args = build_parser().parse_args(["--home", str(tmp_path), "agent", "--trust-workspace",
+                                      "--workspace", str(tmp_path), "--robot", "panda", "--sim", "robosuite",
+                                      "--name", "racing"])
+    with pytest.raises(UnavailableError, match="who started"):
+        agent._start_robot(args, str(manifest), None)
+    assert stopped == [signal.SIGINT]
+    assert live_state.load("racing", tmp_path)["owner_pid"] == 222
+
+
+@pytest.mark.parametrize("command", [["connect"], ["serve", "panda", "--sim", "robosuite"]])
+def test_native_only_plugin_refuses_shared_chat_before_setup(tmp_path, monkeypatch, command):
+    from openrua.errors import UsageError
+    from openrua.runner import live
+
+    monkeypatch.setattr(agent.docker_setup, "ensure", lambda: pytest.fail("no Docker setup"))
+    monkeypatch.setattr(live, "ensure_networks", lambda *args: pytest.fail("no robot network"))
+    args = build_parser().parse_args(["--home", str(tmp_path / "home"), *command, "--agent", str(plugin(tmp_path)),
+                                      "--workspace", str(tmp_path), "--trust-workspace"])
+    with pytest.raises(UsageError, match="does not support shared chat") as exc:
+        args.fn(args)
+    assert "openrua agent" in exc.value.hint
+    assert not (tmp_path / "CONNECT.md").exists()
+
+
+def test_agent_modes_are_readable_and_plugins_can_still_inspect_hooks(capsys):
+    import json
+
+    for flags in ([], ["--json"]):
+        args = build_parser().parse_args(["agents", *flags])
+        args.fn(args)
+        output = capsys.readouterr().out
+        if flags:
+            assert {"interactive_argv", "conversation", "launch_argv"} <= set(json.loads(output)[0]["capabilities"])
+        else:
+            assert "Native terminal, Batch tasks, Shared chat" in output
+            assert "launch_argv" not in output

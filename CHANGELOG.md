@@ -7,6 +7,20 @@ removed, a default that changes what a run does, an incompatible plugin
 contract) raises b; any other release raises c. Changes collect under
 Unreleased until a release is cut, and the release decides its number.
 
+## Unreleased
+
+**Use an agent's native terminal independently.** Plugin authors can now
+implement just the terminal, batch tasks or shared chat. Run `openrua agents`
+to see the available modes. Existing plugins need no changes.
+
+`openrua agent` checks the opening message before starting the robot.
+If the terminal cannot launch, OpenRUA requests cleanup from the process
+it started. Scripts now receive the terminal's exit status. When attaching
+with a different plugin, pass `--model` to override its own default.
+Tests cover unsupported modes and session ownership. A local terminal
+plugin read ROS 2 topics in Panda simulation and a separate batch plugin
+saved camera data from the same project.
+
 ## 0.38.0
 
 **Add a camera check to a project you already use.** Run

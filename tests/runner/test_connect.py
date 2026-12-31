@@ -323,7 +323,7 @@ def test_connect_keeps_the_project_workspace_from_the_first_turn(tmp_path, monke
     path.home = Path.home
     monkeypatch.setattr(connect, 'Path', path)
     monkeypatch.setattr(connect.shutil, 'which', lambda binary: '/usr/bin/docker')
-    adapter = SimpleNamespace(name='fixture', title='Fixture', default_options={}, default_permissions='ask', permission_modes=('ask',),
+    adapter = SimpleNamespace(name='fixture', title='Fixture', capabilities={'conversation'}, default_options={}, default_permissions='ask', permission_modes=('ask',),
                               prepare_profile=lambda *a, **kw: SimpleNamespace(mounts=()))
     selected = {'name': str(root / 'local.yaml'), 'version': '1.2.3'}
     monkeypatch.setattr(connect, '_agent', lambda r: (adapter, selected, 'fixture-model',

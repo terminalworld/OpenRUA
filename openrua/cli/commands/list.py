@@ -134,8 +134,14 @@ def _show_benchmark(args) -> int:
 def run_agents(args) -> int:
     rows = []
     for a in agents.available():
-        desc = (f"FAILED: {a.error}" if a.agent is None else
-                f"{a.agent.default_model:<24} {' '.join(sorted(a.agent.capabilities))}")
+        if a.agent is None:
+            desc = f"FAILED: {a.error}"
+        else:
+            modes = [label for hook, label in (("interactive_argv", "Native terminal"),
+                                               ("launch_argv", "Batch tasks"),
+                                               ("conversation", "Shared chat"))
+                     if hook in a.agent.capabilities]
+            desc = f"{a.agent.default_model:<24} {', '.join(modes)}"
         rows.append({"name": a.name, "path": str(a.path), "description": desc,
                      "capabilities": sorted(a.agent.capabilities) if a.agent else None})
     print_listing(rows, args.json)
@@ -150,6 +156,8 @@ def add_parser(sub) -> None:
                            description=f"Every {kind[:-1]} shipped in the package"
                            + ". A file of your own elsewhere is not listed; pass it as a "
                            "path where a name is expected."
+                           + (" Shows native terminal, batch task and shared chat support. Use --json for plugin hooks."
+                              if kind == "agents" else "")
                            + (" With a name: that benchmark's suites, each suite's task ids "
                               "and sentences, and what a seed means, for choosing "
                               "--task-suite, --task-ids and --seeds." if kind == "benchmarks" else ""))

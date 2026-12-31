@@ -13,5 +13,5 @@ from openrua.agents.credentials import api_key_file, prepare_profile, resolve_pr
 from openrua.agents.prompts import PROMPT, RESUME_PROMPT  # noqa: F401
 from openrua.agents.registry import (  # noqa: F401
     Listed, Manifest, available, compose, fact_sha256, get, manifest, manifests, preinstall, preparation,
-    split_pin, whitelist,
+    require_batch, require_chat, split_pin, whitelist,
 )

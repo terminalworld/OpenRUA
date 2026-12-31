@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import sys
 
+from openrua import agents
 from openrua.cli import agent_settings
 from openrua.artifacts import WorkspaceFiles
 from openrua.cli.workspace import choose
@@ -25,6 +26,7 @@ def selection(root, home, agent=None, model=None):
         if paths.is_path(source) and not Path(source).is_absolute():
             requested = str((root / source).resolve()) + (f'@{pin}' if pin else '')
     adapter, settings = agent_settings.resolve(home, requested)
+    agents.require_batch(adapter)
     chosen = model or agent_settings.project_model(saved, agent) or settings.get('model') or adapter.default_model
     return requested or adapter.name, adapter, settings, chosen
 
