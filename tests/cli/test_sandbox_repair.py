@@ -62,3 +62,17 @@ def test_concurrent_image_change_prevents_promotion(tmp_path, monkeypatch):
                        base_image='sha256:previous', expected_base='sha256:previous')
     assert not any(command[1] == 'tag' for command in docker)
     assert docker[-1][1] == 'rmi'
+
+
+def test_repair_does_not_reinstall_an_incompatible_cli(tmp_path, monkeypatch):
+    probes = []
+
+    def probe(image, command):
+        probes.append(image)
+        return SimpleNamespace(returncode=0, stdout="2.1.197")
+
+    monkeypatch.setattr(build, "cli_result", probe)
+    monkeypatch.setattr(build, "build_sandbox", lambda **kwargs: pytest.fail("do not reinstall an old version"))
+    with pytest.raises(UnavailableError, match="2.1.197.*2.1.251"):
+        build._sandbox(["claude-code"], None, "jazzy", None, "tools", tmp_path, base_image="previous")
+    assert probes == ["previous"]

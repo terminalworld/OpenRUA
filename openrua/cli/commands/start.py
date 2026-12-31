@@ -267,6 +267,20 @@ def setup_project(args, selected: Path, application=None, *, values=None, models
         values, models = values_for(args)
     def interact(title):
         return (lambda operation: application.perform(title, operation, native=True)) if application else None
+    def check_version(incoming, connecting):
+        if connecting:
+            from openrua.config.schema import sandbox_image
+            _, selected_agent = agent_settings.resolve(args.home, incoming["agent"] or None)
+            image = sandbox_image("jazzy")
+        else:
+            cfg = validate_values(args.home, incoming)
+            selected_agent = cfg["agent"]
+            image = cfg["machine"]["backend"]["sandbox_image"]
+        offer = updates.required_update(selected_agent, image, args.home)
+        if not offer:
+            return True
+        return updates.present(offer, args.home, application) if application else updates.ask(offer, args.home)
+
     def open_previous(name):
         if before_launch is not None and name != previous_session and not before_launch():
             return None
@@ -293,6 +307,7 @@ def setup_project(args, selected: Path, application=None, *, values=None, models
                                                                   project=selected, current=values['agent']),
                             resolve_agent=lambda name: authentication_choices(args.home, [name], project=selected)[name],
                             ready=lambda values: docker_setup.ensure(**({'interact': interact('Docker setup')} if application else {})),
+                            check_version=check_version,
                             save_connect=lambda values: connect.save_values(args.home, values),
                             sign_in=lambda values: login.ensure(args.home, values['agent'] or None,
                                                                 values.get('auth_mode', 'native'), **({'interact': interact('Agent sign-in')} if application else {})),
@@ -379,13 +394,8 @@ def offer_update(args, values: dict, application=None) -> bool:
     """Offer a newer OpenRUA and a newer agent CLI before the session
     starts (see updates); False when the person chose to quit or to run
     the new OpenRUA. Only at an interactive terminal."""
-    if not (sys.stdin.isatty() and sys.stdout.isatty()):
-        return True
-    try:
-        composed = config.compose(values['robot'], values['sim'], values['bench'], args.home,
-                                  agent=values['agent'] or None, model=values['model'] or None)
-    except Exception:  # noqa: BLE001; an incomplete selection is the setup screen's job
-        composed = None
+    composed = config.compose(values['robot'], values['sim'], values['bench'], args.home,
+                              agent=values['agent'] or None, model=values['model'] or None)
     for offer in updates.offers(composed, args.home):
         if not (updates.present(offer, args.home, application) if application else updates.ask(offer, args.home)):
             return False
@@ -489,9 +499,6 @@ def _run(args, application=None) -> int:
 
     def interact(title):
         return (lambda operation: application.perform(title, operation, native=True)) if application else None
-    updated = application.perform('Checking updates', lambda: offer_update(args, values, application)) if application else offer_update(args, values)
-    if not updated:
-        return 0
     if args.setup or not (values['robot'] or values['bench']):
         if not sys.stdin.isatty() or not sys.stdout.isatty():
             raise UsageError('terminal setup needs an interactive terminal',
@@ -505,6 +512,8 @@ def _run(args, application=None) -> int:
         def perform(title, operation, native=False):
             return application.perform(title, operation, native=native) if application else operation()
         if interactive:
+            if not perform('Checking updates', lambda: offer_update(args, values, application)):
+                return 0
             perform('Docker setup', lambda: docker_setup.ensure(**({'interact': interact('Docker setup')} if application else {})))
         perform('Preparing environment', lambda: prepare(args.home, values,
                 progress=application.progress if application else print, limits=limit_overrides(args), environment_only=True))

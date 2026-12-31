@@ -27,7 +27,10 @@ from importlib import metadata
 from pathlib import Path
 
 from openrua import agents
+from openrua.agents.base import version_numbers
 from openrua.config import paths
+from openrua.sandbox import SandboxError
+from openrua.sandbox.check import cli_result
 
 CHECK_EVERY = timedelta(days=1)
 PACKAGE = "openrua"
@@ -46,22 +49,16 @@ class Offer:
     target: str | None = None
 
 
-def _numbers(text: str | None) -> tuple[int, ...] | None:
-    found = agents.version_from_output(text)
-    return tuple(int(x) for x in found.split('.')) if found else None
-
-
 def installed_version(agent, image: str) -> str | None:
     """The CLI version the image carries, as the CLI prints it."""
     probe = agent.version_probe()
     if not probe:
         return None
     try:
-        r = subprocess.run(["docker", "run", "--rm", "--entrypoint", "", image,
-                            "bash", "-c", probe], capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.TimeoutExpired):
+        result = cli_result(image, probe)
+    except SandboxError:
         return None
-    return r.stdout.strip() or None
+    return result.stdout.strip() if result.returncode == 0 else None
 
 
 def _cache(home: Path | None) -> Path:
@@ -142,11 +139,11 @@ def skip_version(home: Path | None, name: str, version: str) -> None:
 
 def _offer(name: str, have: str | None, latest: str | None, minimum: str | None,
            home: Path | None, update: list[str], restart: bool) -> Offer | None:
-    have_n = _numbers(have)
+    have_n = version_numbers(have)
     if have_n is None:
         return None
-    required = _numbers(minimum) is not None and have_n < _numbers(minimum)
-    newer = _numbers(latest) is not None and _numbers(latest) > have_n
+    required = have_n < (version_numbers(minimum) or ())
+    newer = (version_numbers(latest) or ()) > have_n
     if not required and (not newer or _read(home).get(name, {}).get("skipped") == latest):
         return None
     return Offer(name, have, latest if newer else None, required, update, restart,
@@ -191,12 +188,24 @@ def offer_for(composed, home: Path | None, now: datetime | None = None) -> Offer
     if agent.version:
         return None
     image = composed.cfg["machine"]["backend"]["sandbox_image"]
-    latest = latest_version(agent, home, now)
-    target = latest if _numbers(latest) and (not _numbers(agent.min_version) or _numbers(latest) >= _numbers(agent.min_version)) else agent.min_version
+    return _agent_offer(selected["name"], agent, image, home, latest_version(agent, home, now))
+
+
+def required_update(selected, image: str, home: Path) -> Offer | None:
+    """Check the local CLI minimum without querying a registry during setup."""
+    agent = agents.get(selected["name"], home, version=selected.get("version"))
+    if agent.version or not agent.min_version:
+        return None
+    return _agent_offer(selected["name"], agent, image, home, None)
+
+
+def _agent_offer(name, agent, image, home, latest):
+    available = version_numbers(latest)
+    target = latest if available and available >= (version_numbers(agent.min_version) or ()) else agent.min_version
     if not target:
         return None
     command = [sys.executable, "-m", "openrua", *(["--home", str(home)] if home else []),
-               'update', '--agent', selected['name'] + '@' + target, '--image', image]
+               'update', '--agent', name + '@' + target, '--image', image]
     offer = _offer(agent.name, installed_version(agent, image), latest,
                    agent.min_version, home, command, False)
     if offer is not None:

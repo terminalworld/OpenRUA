@@ -36,6 +36,7 @@ def parse(tmp_path, *argv):
 
 @pytest.fixture
 def ran(monkeypatch):
+    monkeypatch.setattr(execute.updates, 'notice', lambda *a: None)
     calls = []
     monkeypatch.setattr(execute, "run_set", lambda cfg, source, trials, home, label:
                         calls.append((cfg, source, trials, label)) or 0)
@@ -100,7 +101,6 @@ def test_recording_check_and_video_flags_reach_the_runner(tmp_path, ran):
 
 
 def test_explicit_agent_uses_its_own_model_in_an_existing_project(tmp_path, project_root, ran, monkeypatch):
-    monkeypatch.setattr(execute.updates, 'notice', lambda *a: None)
     projects.save_selection(project_root, dict(robot='panda', sim='robosuite', bench='', agent='codex', model='codex-only-model'))
     (tmp_path / 'home/config.yaml').write_text('agents:\n  claude-code:\n    model: claude-project-default\n')
     execute.run(parse(tmp_path, 'inspect', '--agent', 'claude-code'))

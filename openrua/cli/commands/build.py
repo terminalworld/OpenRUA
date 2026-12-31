@@ -29,6 +29,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from openrua import agents, config, proxy
+from openrua.agents.base import version_numbers
 from openrua.errors import UnavailableError, UsageError
 from openrua.config import paths, projects
 from openrua.config.schema import sim_image
@@ -208,10 +209,13 @@ def _sandbox(agent, preinstall, distro, robot_uid, tag, home, robot=None, *, bas
         for manifest in chosen:
             adapter = agents.compose(manifest)
             if not adapter.version and adapter.version_probe():
-                found = subprocess.run(['docker', 'run', '--rm', '--entrypoint', '', base_image,
-                                        'bash', '-c', adapter.version_probe()], capture_output=True, text=True, timeout=60)
+                found = cli_result(base_image, adapter.version_probe())
                 version = agents.version_from_output(getattr(found, 'stdout', ''))
-                if getattr(found, 'returncode', 1) == 0 and version:
+                if found.returncode == 0 and version:
+                    if version_numbers(version) < (version_numbers(adapter.min_version) or ()):
+                        raise UnavailableError(
+                            f"{adapter.name} {version} cannot be reused. This release requires {adapter.min_version} or newer.",
+                            hint=f"Choose a supported version with --agent {adapter.name}@{adapter.min_version}.")
                     manifest = agents.manifest(str(manifest.path), version=version)
             retained.append(manifest)
         chosen = retained

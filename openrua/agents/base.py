@@ -36,6 +36,11 @@ def version_from_output(text: str | None) -> str | None:
     return found.group() if found else None
 
 
+def version_numbers(text: str | None) -> tuple[int, ...] | None:
+    found = version_from_output(text)
+    return tuple(int(x) for x in found.split('.')) if found else None
+
+
 def saved_permissions(agent, facts: dict, state: dict | None = None) -> str | None:
     """Restore a recorded mode using its own catalog, including older identifiers."""
     if getattr(agent, 'permission_modes', None) == ():

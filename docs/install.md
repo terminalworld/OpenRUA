@@ -382,9 +382,14 @@ does not stop existing sessions.
 
 ## Update or remove
 
-`openrua` checks PyPI for a newer OpenRUA at most once a day and, when
-there is one, asks before the session starts: update now, skip, or skip
-until the next version. Updating runs the upgrade your installer uses
+An unconfigured project and `openrua --setup` open setup without waiting
+for an update check. Once you choose Start or Connect, OpenRUA checks
+the selected CLI locally if it requires a minimum version. You can choose
+whether to install a required update or exit.
+
+When you start a configured project, `openrua`
+checks PyPI for a newer release at most once a day. You can update now,
+skip, or skip until the next version. Updating runs the upgrade your installer uses
 (`pip install -U openrua`, `uv tool upgrade openrua` or `pipx upgrade
 openrua`); run `openrua` again to start the new version. `openrua up`
 and `openrua exec` print one line instead of asking. An install from a
