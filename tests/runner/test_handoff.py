@@ -21,11 +21,13 @@ def session(tmp_path, monkeypatch):
     limits = dict(internet="model-only", web_search=False, account_connectors=False)
     state.save("desk", home, agent="codex", agent_spec="codex", sim="desk-sim", sandbox="old",
                robot="panda", sim_id="robot", limits=limits, native_history="work", mounts=["original"])
-    machine = SimpleNamespace(stopped=lambda: None, shutdown=lambda: events.append("robot"))
+    machine = SimpleNamespace(container_id="robot", stopped=lambda: None, shutdown=lambda: events.append("robot"))
     cfg = {"machine": {"backend": dict(kind="sim", ros_distro="jazzy")}}
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(home / "account"))
     monkeypatch.setattr(handoff, "down", events.append)
     monkeypatch.setattr(handoff.live, "sandbox_down", events.append)
+    monkeypatch.setattr(handoff.bringup, "set_sim_peer",
+                        lambda cid, sim, net: events.append((cid, sim.container_id, net)))
     monkeypatch.setattr(handoff, "idle", lambda cid: events.append(("idle", cid)))
     monkeypatch.setattr(handoff.live, "profile_mounts", lambda *a: ("new-profile",))
     monkeypatch.setattr(handoff.live, "project_mounts", lambda *a: (None, a[-1]))
@@ -59,7 +61,7 @@ def test_switch_transfers_only_workspace_and_releases_previous_history(session):
     assert facts["sandbox"] == "next" and facts["sim_id"] == "robot"
     assert facts["native_history"] == "next-chat" and facts["agent_version"] == "2.1.310"
     assert facts["proxy"] == "http://new-proxy" and "pending_sandbox" not in facts
-    assert events == [("idle", "old"), ("idle", "old"), "old", "unlock"]
+    assert events == [("idle", "old"), ("next", "robot", "private"), ("idle", "old"), "old", "unlock"]
     with pytest.raises(UnavailableError, match="changed"):
         change(owner)
     owner.shutdown()
@@ -95,7 +97,7 @@ def test_probe_failure_removes_candidate_login_and_preserves_owner(session, monk
     facts = state.load(owner.name, owner.home)
     assert facts["sandbox"] == "old" and facts["native_history"] == "work"
     assert "pending_sandbox" not in facts and not owner.pending
-    assert events == [("idle", "old"), "next"]
+    assert events == [("idle", "old"), ("next", "robot", "private"), "next"]
     assert not list(state.path(owner.name, owner.home).parent.glob("claude-code-*"))
 
 

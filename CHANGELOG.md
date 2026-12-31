@@ -9,6 +9,12 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+**Read ROS output in simulation without spurious address errors.**
+OpenRUA writes the containers' network addresses to Fast DDS profiles
+on Jazzy and Humble, including after an agent switch. If the simulator
+exits while its address is pending, startup reports that exit. Tests
+cover both ROS distributions, startup failure and sandbox replacement.
+
 **Keep the full CLI version when checking an agent.** A release candidate
 such as `0.4.0-rc.2` now matches that exact pin and no longer passes
 a check for `0.4.0`. Kimi and ZCode use this same exact check.

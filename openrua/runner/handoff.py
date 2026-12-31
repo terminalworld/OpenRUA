@@ -122,9 +122,8 @@ class Handoff:
             self.pending = candidate
             try:
                 state.save(self.name, self.home, **old, pending_sandbox=candidate)
-                if backend['kind'] == 'sim' and backend['ros_distro'] not in bringup.NAMES_RESOLVE:
-                    address = bringup.address_on(self.machine.container_id, self.network)
-                    bringup.sandbox_peers(candidate, bringup.peers_profile([address]))
+                if backend['kind'] == 'sim':
+                    bringup.set_sim_peer(candidate, self.machine, self.network)
                 version = live.check_agent_cli(candidate, adapter, backend, old['robot'])
                 probe = subprocess.run(bringup.graph_probe(candidate), capture_output=True, text=True, timeout=15)
                 if probe.returncode:
