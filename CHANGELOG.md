@@ -10,10 +10,11 @@ Unreleased until a release is cut, and the release decides its number.
 ## Unreleased
 
 * [Personalize your workspace](docs/projects.md#personalize-your-workspace)
-  with optional tools, skills and guides. Try `openrua init --addons camera-check`
-  to give your agent a reusable camera check, or choose `camera,depth`
-  for programs alone. The default camera setup stays the same. Review updates to tracked
-  sources with `openrua init --check-addons`. Your edits stay in place.
+  with optional tools, skills and guides. Try `openrua addons add camera-check`
+  to give your agent a reusable camera check, or choose `camera depth`
+  for programs alone. Browse with `openrua addons list` or preview and add files
+  with `/addons` in terminal chat. The default camera setup stays the same.
+  Review updates with `openrua addons check`. Your edits stay in place.
   Project sessions expose current machine facts at `.openrua/runtime/machine.yaml`.
   Move any files you already store in `.openrua/runtime/` before starting
   a session. Older `/robot/machine.yaml` references still work. If your

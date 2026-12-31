@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import fcntl
 from pathlib import Path
 import re
@@ -37,8 +38,8 @@ describe earlier observations and machines.
 
 For project tools that support it, pass --machine .openrua/runtime/machine.yaml.
 Review the code and confirm motion settings with the operator before moving.
-Add optional tools, skills and guides on the host with openrua init --addons NAME.
-Run openrua init --help for the available names.
+Add optional tools, skills and guides on the host with openrua addons add NAME.
+Run openrua addons list for the available names.
 
 For an upgrade, run openrua config check from this directory on the host
 if OpenRUA is installed there. Show the proposed changes before editing.
@@ -107,7 +108,7 @@ the local files and their --help first. Where supported, pass
 refuses a target, investigate the reason before trying another program.
 
 For older instructions that refer to /robot/tools/, review the corresponding
-project file under tools/. On the host, openrua init --help lists optional
+project file under tools/. On the host, openrua addons list shows optional
 programs you can add to the project.
 
 ## Working in this project
@@ -148,23 +149,32 @@ def prepare(cfg: dict, root: Path, materials: Path, *, instructions_hook=None) -
         workspace.write_machine_manifest(cfg, materials / 'machine.yaml', scene_defaults=True)
 
 
-def initialize(root: Path, *, instructions_hook=None) -> None:
-    """Add project guidance once, retaining existing files and instructions."""
+@contextmanager
+def setup_lock(root: Path):
+    """Serialize project setup and optional file copies independently of a session."""
     root.mkdir(parents=True, exist_ok=True)
     metadata = root / ".openrua"
     if metadata.is_symlink() or (metadata.exists() and not metadata.is_dir()):
         raise SandboxError(f"project metadata is not a plain directory: {metadata}")
     metadata.mkdir(exist_ok=True)
-    for path in (metadata / "initialize.lock", root / "AGENTS.md"):
-        if path.is_symlink() or (path.exists() and not path.is_file()):
-            raise SandboxError(f"project instructions must be regular files: {path}")
-    with (metadata / "initialize.lock").open("a") as lock:
+    path = metadata / "initialize.lock"
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise SandboxError(f"project lock must be a regular file: {path}")
+    with path.open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        yield metadata
+
+
+def initialize(root: Path, *, instructions_hook=None) -> None:
+    """Add project guidance once, retaining existing files and instructions."""
+    with setup_lock(root) as metadata:
+        instructions = root / "AGENTS.md"
+        if instructions.is_symlink() or (instructions.exists() and not instructions.is_file()):
+            raise SandboxError(f"project instructions must be regular files: {instructions}")
         marker = metadata / "project"
         if marker.is_symlink():
             raise SandboxError(f"project marker must not be a symlink: {marker}")
         if not marker.exists():
-            instructions = root / "AGENTS.md"
             if instructions_hook is not None:
                 instructions_hook(root)
             with instructions.open("a") as stream:

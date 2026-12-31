@@ -1,6 +1,5 @@
 """Prepare project files on an explicit setup, independently of session startup."""
 
-import fcntl
 import os
 from pathlib import Path
 import tempfile
@@ -50,9 +49,7 @@ HEADER = '# Generated from the saved project environment. Run openrua init to re
 
 
 def add_files(root: Path, names) -> list[str]:
-    initialize(root)
-    with (root / '.openrua/initialize.lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with project.setup_lock(root):
         return addons.copy(root, names) if names else []
 
 
@@ -60,8 +57,7 @@ def save(root: Path, values: dict, cfg: dict | None, home: Path, *, selected=Non
     """Save the selection and refresh only the derived camera topic list."""
     initialize(root)
     target = root / '.openrua' / 'cameras.yaml'
-    with (target.parent / 'initialize.lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with project.setup_lock(root):
         if target.is_symlink() or (target.exists() and (
                 not target.is_file() or not target.read_text().startswith(HEADER))):
             raise UsageError(f'Cannot replace {target}. Move your file before saving the environment.')

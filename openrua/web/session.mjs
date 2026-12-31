@@ -12,6 +12,7 @@ export const COMMANDS = [
   {name: 'setup', description: 'Configure a new session and keep this conversation in history', clients: ['terminal']},
   {name: 'tools', description: 'Expand or collapse a tool result', clients: ['terminal']},
   {name: 'files', description: 'Browse saved workspace files and images', clients: ['terminal', 'browser']},
+  {name: 'addons', description: 'Browse optional tools, skills and guides for this project', clients: ['terminal']},
   {name: 'project', description: 'Manage skills, review finished work and choose how the agent saves useful methods', clients: ['terminal']},
   {name: 'robot', description: 'Robot connection status, logs, build and restart', clients: ['terminal', 'browser']},
   {name: 'watch', description: "See the robot's cameras live, in a browser", clients: ['terminal', 'browser']},

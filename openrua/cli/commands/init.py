@@ -7,6 +7,7 @@ import sys
 import yaml
 
 from openrua.cli import portable, workspace
+from openrua.cli.commands import addons as addon_cli
 from openrua.config import compose, paths, projects, startup
 from openrua.errors import OpenRUAError, UsageError
 from openrua.runner import addons, project_setup
@@ -15,9 +16,8 @@ from openrua.terminal import launcher
 
 
 def add_parser(sub):
-    choices = '\n'.join(f'  {name:<14}{text}' for name, text in addons.DESCRIPTIONS.items())
     parser = sub.add_parser('init', formatter_class=argparse.RawDescriptionHelpFormatter,
-                            epilog=f'Optional workspace files\n{choices}',
+                            epilog=addon_cli.choices(),
                             help='prepare project files without starting a session',
                             description='Prepare the current directory or a chosen folder.\n'
                             'Use openrua on its own to set up and start a session.')
@@ -63,12 +63,7 @@ def initialize(args):
     if args.check_addons:
         if args.robot or args.sim or args.bench or args.include_simulator or args.include_discovery:
             raise UsageError('Use --check-addons on its own in the project directory.')
-        if not args.trust_workspace and not projects.trusted(root, args.home):
-            raise UsageError('To review this project, run openrua init --check-addons --trust-workspace.')
-        if not (root / '.openrua/project').is_file():
-            raise UsageError('Run openrua init --check-addons in an existing OpenRUA project.')
-        addons.compare(root)
-        return 0
+        return addon_cli.check(root, args)
     external = (args.robot and paths.is_path(args.robot)
                 and not Path(args.robot).expanduser().resolve().is_relative_to(root))
     if args.include_simulator or args.include_discovery or external:
@@ -87,6 +82,7 @@ def initialize(args):
     overrides = {key: getattr(args, key) for key in startup.FIELDS}
     explicit = any(overrides.values())
     if selected is not None and not explicit:
+        project_setup.initialize(root)
         return report(root, selected, project_setup.add_files(root, selected))
     saved = projects.selection(root)
     interactive = sys.stdin.isatty() and sys.stdout.isatty()
@@ -128,16 +124,7 @@ def initialize(args):
 
 def report(root, selected, created):
     if selected:
-        if created:
-            print('Added to your project\n  ' + '\n  '.join(created))
-        kept = [str(path) for path in addons.sources(selected) if str(path) not in created]
-        if kept:
-            print('Kept your existing files: ' + ', '.join(kept))
-        for path in created:
-            if path.endswith('/SKILL.md'):
-                print(f'In the project, run openrua skills show {Path(path).parent.name} to read the skill.')
-        if set(selected) & {'arm', 'gripper', 'base'}:
-            print('Review the programs together and verify the motion settings before use.')
+        addon_cli.report(root, selected, created)
     print(f'Project ready in {root}. Run openrua there to start a session.')
     return 0
 

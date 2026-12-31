@@ -66,6 +66,14 @@ export class Client {
   workspaceRead(path) { return this.request(`/api/workspace/read?path=${encodeURIComponent(path)}`); }
   events(after = 0) { return this.request(`/api/events?after=${after}&limit=1000`); }
   async command(operation, params) { return (await this.request('/api/commands', {operation, params})).result; }
+  async addons(operation, params = {}) {
+    try {
+      return (await this.request('/api/actions/addons', {operation, ...params})).result;
+    } catch (error) {
+      if (error.status === 404) throw new Error('This session does not support /addons. Run openrua addons list in your project or start a new session.');
+      throw error;
+    }
+  }
   async projectSkills(operation, params = {}) {
     return (await this.request('/api/actions/project-skills', {operation, ...params})).result;
   }

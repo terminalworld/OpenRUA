@@ -101,7 +101,7 @@ def addon_notice(root: Path, home: Path) -> str:
     except (OSError, ValueError, UsageError):
         # An optional update check must not block opening the conversation.
         return ''
-    return 'Updated starter files are available. Review with openrua init --check-addons on the host.'
+    return 'Updated starter files are available. Review with openrua addons check on the host.'
 
 
 def _latest(name: str, url: str | None, home: Path | None, now: datetime | None,

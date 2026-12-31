@@ -8,7 +8,7 @@ import signal
 from pathlib import Path
 from dataclasses import replace
 
-from openrua.cli.commands import up
+from openrua.cli.commands import addons, up
 from openrua.cli import workspace
 from openrua.cli.project_skills import ProjectSkills
 from openrua.web import assets
@@ -56,6 +56,7 @@ async def serve(args) -> None:
         server = LocalServer(owned.execution, owned.end, secrets.token_urlsafe(32), port=args.port,
                              assets=assets(), artifacts=owned.artifacts,
                              actions={"project-skills": project_skills.action,
+                                      "addons": addons.session_action(args.home, project),
                                       "reconnect": owned.reconnect,
                                       **({"robot": owned.maintenance.action} if owned.maintenance else {}),
                                       **({"check": flow.check} if flow else {})}, cameras=view)

@@ -44,12 +44,14 @@ def test_update_notice_and_review_preserve_edits_and_deletions(tmp_path, monkeyp
     offered = tmp_path / 'new.py'
     offered.write_text('updated example\n')
     monkeypatch.setattr(addons, 'sources', lambda names: {path.relative_to(root): offered})
-    assert '--check-addons' in updates.addon_notice(root, home)
+    assert 'addons check' in updates.addon_notice(root, home)
     assert not updates.addon_notice(root, home)
     before = {p: p.read_bytes() for p in root.rglob('*') if p.is_file()}
     assert main([*args, '--check-addons']) == 0
     out = capsys.readouterr().out
     assert '-local changes' in out and '+updated example' in out
+    assert main(['--home', str(home), 'addons', 'check', '-C', str(root), '--trust-workspace']) == 0
+    assert '-local changes' in capsys.readouterr().out
     assert {p: p.read_bytes() for p in root.rglob('*') if p.is_file()} == before
     path.write_bytes(offered.read_bytes())
     assert not addons.updates(root)
@@ -131,7 +133,7 @@ def test_keep_existing_skill_and_references_together(tmp_path, capsys, location)
     method.write_text('---\nname: camera-check\ndescription: Our own method\n---\n')
     args = ['--home', str(tmp_path / 'home'), 'init', str(root), '--trust-workspace', '--addons']
     assert main([*args, 'camera-check']) == 2
-    assert '--addons camera' in capsys.readouterr().err
+    assert 'addons add camera' in capsys.readouterr().err
     assert list(existing.iterdir()) == [method]
     assert not (root / '.openrua/addons.json').exists()
     assert not (root / 'tools').exists()
@@ -170,3 +172,79 @@ def test_trials_use_only_the_original_six_tools():
     assert len(copied) == len(workspace.TRIAL_TOOLS) == 6
     assert all(p.parts[0] == 'tools' and files[p] == sources[p] for p in copied)
     assert not any('.agents' in p.parts for p in files)
+
+
+def test_standalone_addons_only_supply_selected_files(tmp_path, capsys):
+    home = tmp_path / 'home'
+    root = tmp_path / 'existing project'
+    root.mkdir()
+    (root / '.gitignore').write_text('my files')
+    args = ['--home', str(home), 'addons']
+    target = ['-C', str(root), '--trust-workspace']
+    assert main([*args, 'check', *target]) == 2
+    assert main([*args, 'check', '-C', str(root / 'missing'), '--trust-workspace']) == 2
+    assert main([*args, 'list']) == 0
+    assert 'camera-check' in capsys.readouterr().out
+    assert main([*args, 'add', 'camera', 'unknown', *target]) == 2
+    assert list(root.iterdir()) == [root / '.gitignore']
+    assert main([*args, 'add', 'camera-check', 'depth', *target]) == 0
+    assert (root / '.agents/skills/camera-check/SKILL.md').is_file()
+    assert (root / '.gitignore').read_text() == 'my files'
+    for path in ('AGENTS.md', 'CLAUDE.md', 'robot.yaml', '.openrua/settings.json', '.openrua/cameras.yaml'):
+        assert not (root / path).exists()
+    local = root / 'tools/perception/px2world.py'
+    local.write_text('custom')
+    before = {p: p.read_bytes() for p in root.rglob('*') if p.is_file()}
+    assert main([*args, 'add', 'depth', '-C', str(root)]) == 0
+    assert 'Kept your existing files: tools/perception/px2world.py' in capsys.readouterr().out
+    assert main([*args, 'check', '-C', str(root)]) == 0
+    assert before == {p: p.read_bytes() for p in root.rglob('*') if p.is_file()}
+
+
+def test_session_addons_only_write_bundled_files_in_trusted_project(tmp_path):
+    import asyncio
+    from openrua.cli.commands import addons as addon_cli
+    from openrua.config import projects
+    from openrua.sessions.client import Client
+    from tests.sessions.test_http import running_server, stop
+
+    root, home = tmp_path / 'project', tmp_path / 'home'
+    root.mkdir()
+
+    async def run():
+        store, session, native, execution, server = await running_server(
+            tmp_path / 'http-owner', actions={'addons': addon_cli.session_action(home, lambda: root)})
+        try:
+            client = Client(server.url, server.token)
+
+            async def request(**body):
+                result = await asyncio.to_thread(client.request, '/api/actions/addons', body)
+                return result['result']
+
+            items = await request(operation='list')
+            camera = next(item for item in items if item['name'] == 'camera')
+            with pytest.raises(RuntimeError, match='trusted project'):
+                await request(operation='add', name='camera')
+            projects.trust(root, home)
+            for params in ({'name': '../'}, {'name': 'camera', 'path': str(tmp_path)}):
+                with pytest.raises(RuntimeError, match='Choose an addon'):
+                    await request(operation='add', **params)
+            assert not list(root.iterdir())
+            result = await request(operation='add', name='camera')
+            assert result['added'] == camera['files']
+            assert all((root / path).is_file() for path in result['added'])
+            assert await request(operation='add', name='camera') == {'added': [], 'kept': camera['files']}
+            other = tmp_path / 'other'
+            other.mkdir()
+            projects.trust(other, home)
+            root.rename(tmp_path / 'moved')
+            root.symlink_to(other)
+            with pytest.raises(RuntimeError, match='trusted project'):
+                await request(operation='add', name='camera')
+            assert not list(other.iterdir())
+            assert store.snapshot()['state']['messages'] == []
+            assert not any('submit' in frame for frame in native.writes)
+        finally:
+            await stop(store, execution, server)
+
+    asyncio.run(run())
