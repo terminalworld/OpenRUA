@@ -9,11 +9,6 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
-**Catch a mismatched native history before setup.** If a history name
-belongs to another project or agent, `openrua agent` now tells you
-before copying templates or preparing the sandbox. Tests cover the
-first launch, switching agents and invalid storage paths.
-
 **Keep session profiles outside the project.** Starting a robot session
 now rejects a private sandbox directory inside the workspace, including
 when a symlink points there. If you used a project directory as `--home`,
@@ -26,6 +21,11 @@ the native terminal for model and permission choices. Verified installation
 on Jazzy and Humble, opening the CLI and reading joint states from the
 same sandbox in Panda simulation with a synthetic key. Online model
 requests and actual chat recovery remain unverified.
+
+**Catch a mismatched native history before setup.** If a history name
+belongs to another project or agent, `openrua agent` now tells you
+before copying templates or preparing the sandbox. Tests cover the
+first launch, switching agents and invalid storage paths.
 
 ## 0.41.0
 
