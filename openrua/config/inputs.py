@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 
 from openrua import __version__
+from openrua.build_inputs import assets_digest
+from openrua.errors import ConfigError
 
 
 def file_digest(path: Path) -> str:
@@ -30,7 +32,15 @@ def project_image_key(name: str, install: dict, *, version: str = __version__) -
         if isinstance(value, list):
             return [content(item) for item in value]
         if key in {'requirements', 'patch', 'here'} and value:
-            return file_digest(Path(value))
+            path = Path(value)
+            try:
+                if key == 'here':
+                    return assets_digest(path)
+                if not path.is_file():
+                    raise ValueError(f"Expected a regular file at {path}.")
+                return file_digest(path)
+            except (ValueError, OSError) as exc:
+                raise ConfigError(f"Cannot prepare simulator files. {exc}") from exc
         return value
     digest = hashlib.sha256(json.dumps([version, content(install)], sort_keys=True).encode())
     return name + '-' + digest.hexdigest()[:16]

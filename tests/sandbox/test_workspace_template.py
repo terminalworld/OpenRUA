@@ -24,8 +24,9 @@ from openrua.sandbox import workspace
 # Camera tool help works before installing ROS.
 # Motion and depth tools accept --machine. Base pose arguments are parsed
 # independently of tolerance flags. Project copies prefer live machine facts.
+# Camera snapshots also accept the output path after options.
 # Trial file locations stay unchanged.
-PINNED = "1c94f78b674d6bbf3cf03db6624db817cab15623e5f26161fac1125feabb6596"
+PINNED = "c0c4e033ce6f58ebd1f3314313cba3f42b3aadb6640d7255da918059fd111b2f"
 
 
 def test_workspace_template_hash_is_unchanged():

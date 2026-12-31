@@ -122,6 +122,11 @@ Inside the image the checkouts live under `/opt/openrua/simulators/`
 (`{root}` in a shell tail) and the venv beside them at
 `/opt/openrua/simulators/.venv` (`{venv}`); a file the shell needs from the declaration's own
 directory, `<name>/` next to `<name>.yaml`, is copied in as `{here}`.
+OpenRUA copies the targets of symbolic links under `{here}`, including
+directories outside the project. Check what the links point to before
+building or sharing the image. The copy skips `__pycache__`, `.venv*`
+and `*.pyc`. Repair missing targets and directory loops before building.
+
 Both managed images and standalone exports copy the bridge from the
 OpenRUA installation that runs the build or export. This also works for
 a local wheel containing changes that have yet to reach PyPI. Managed
