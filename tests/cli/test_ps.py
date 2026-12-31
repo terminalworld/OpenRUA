@@ -77,3 +77,35 @@ def test_global_session_arguments_do_not_override_explicit_run(tmp_path):
     args = build_parser().parse_args(['-C', str(tmp_path), '--name', 'mine', 'up', 'panda'])
     assert args.name == 'mine' and args.workspace == str(tmp_path)
     assert main(['--home', str(tmp_path), '--name', 'mine', 'down', '--run', 'other']) == 2
+
+
+def test_find_native_session_after_losing_the_terminal(tmp_path, monkeypatch, capsys):
+    from openrua.cli import main
+    from openrua.runner import live_state
+
+    project = tmp_path / "project"
+    project.mkdir()
+    for name, folder, shared in (("mine", project, False), ("chat", project, True),
+                                 ("other", tmp_path, False), ("old", project, False)):
+        live_state.save(name, tmp_path, project=str(folder), interactive=shared, backend="sim",
+                        status="stopped" if name == "old" else "running", private="hidden")
+    args = ["--home", str(tmp_path), "-C", str(project), "ps", "--sessions"]
+    def unexpected(*args, **kwargs):
+        raise AssertionError("listing records should not contact Docker or a service")
+    monkeypatch.setattr(subprocess, "run", unexpected)
+    assert main(args) == 0
+    text = capsys.readouterr().out
+    assert f"openrua --home {tmp_path} ps --name mine" in text and "hidden" not in text
+    assert main([*args, "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == ["mine"]
+    broken = tmp_path / "sandboxes" / "broken"
+    broken.mkdir()
+    (broken / "control.json").write_text("{}")
+    assert main([*args, "--json"]) == 1
+    captured = capsys.readouterr()
+    assert json.loads(captured.out) == ["mine"]
+    assert "broken" in captured.err
+    (broken / "control.json").unlink()
+    live_state.stopped("mine", tmp_path)
+    assert main([*args, "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == []

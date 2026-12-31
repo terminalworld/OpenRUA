@@ -103,7 +103,7 @@ start or reconnect (without a subcommand):
 | `agent` | your coding agent's own terminal, on a robot |
 | `down` | stop owned resources and keep project files |
 | `bench` | run a benchmark: one trial per task and seed |
-| `ps` | list trial attempts or inspect a named robot session |
+| `ps` | find native sessions, inspect a session or list trial attempts |
 | `demo` | export camera videos or a terminal and camera demo from a recorded trial |
 | `probe` | draft a robot profile from a live ROS 2 graph |
 | `config` | view, check or save project settings; --user for personal preferences |
@@ -1065,18 +1065,21 @@ options:
 ## openrua ps
 
 ```
-usage: openrua ps [-h] [--name NAME | --run DIR] [--all] [--runs-root
-                  RUNS_ROOT] [--json]
+usage: openrua ps [-h] [--sessions | --name NAME | --run DIR] [--all]
+                  [--runs-root RUNS_ROOT] [--json]
 
-Use --name to check a session started by openrua up. Otherwise list every
-trial directory that carries an attempt's claim: the process, when it started,
-whether it is still working (process alive, or its containers running), and
-its container name stem. Check this before restarting anything that launches
-trials; a live attempt is run over if a second writer starts on its directory.
-A stale claim is a crashed attempt and is taken over by the next run.
+Use --sessions to find native session names and --name to verify one.
+Otherwise list every trial directory that carries an attempt's claim: the
+process, when it started, whether it is still working (process alive, or its
+containers running), and its container name stem. Check this before restarting
+anything that launches trials; a live attempt is run over if a second writer
+starts on its directory. A stale claim is a crashed attempt and is taken over
+by the next run.
 
 options:
   -h, --help            show this help message and exit
+  --sessions            find native session names in this project without
+                        contacting Docker
   --name NAME           inspect a named openrua up session
   --run DIR             inspect an exec run by its recorded directory
   --all, -a             also list stale claims (crashed attempts, and claims

@@ -6,14 +6,16 @@ import argparse
 import json
 import shlex
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 from openrua.cli.output import add_json
+from openrua.config import paths
 from openrua.errors import UnavailableError, UsageError
 from openrua.runner import lock, recovery
 from openrua.runner.main import RUNS_ROOT
-from openrua.runner.control import inspect_session
+from openrua.runner.control import inspect_session, native_sessions
 from openrua.runner.limits import LIMITS, limit_flags
 
 
@@ -51,6 +53,26 @@ def show_run(args, *, stop=False):
 
 
 def run(args) -> int:
+    if args.sessions:
+        if args.name is not None or args.all or args.runs_root:
+            raise UsageError("Use --sessions in a project, optionally with --json.")
+        warnings = []
+        names = native_sessions(args.home, Path(args.workspace or Path.cwd()), warn=warnings.append)
+        for warning in warnings:
+            print(warning, file=sys.stderr)
+        if args.json:
+            print(json.dumps(names))
+        elif names:
+            print("Native sessions recorded in this project")
+            print("Run a command below to check whether the session is still running.")
+            prefix = ["openrua"]
+            if args.home != paths.home():
+                prefix.extend(["--home", str(args.home)])
+            for name in names:
+                print("  " + shlex.join([*prefix, "ps", "--name", name]))
+        elif not warnings:
+            print("No open native sessions found in this project's records.")
+        return 1 if warnings else 0
     if getattr(args, 'name', None) is not None:
         if args.run is not None or args.all or args.runs_root:
             raise UsageError("Use --name by itself or with --json.")
@@ -94,8 +116,8 @@ def run(args) -> int:
 
 def add_parser(sub) -> None:
     p = sub.add_parser(
-        "ps", help="list trial attempts or inspect a named robot session",
-        description="Use --name to check a session started by openrua up. Otherwise list "
+        "ps", help="find native sessions, inspect a session or list trial attempts",
+        description="Use --sessions to find native session names and --name to verify one. Otherwise list "
         "every trial directory that carries an attempt's claim: the "
         "process, when it started, whether it is still working (process alive, or "
         "its containers running), and its container name stem. Check this before "
@@ -103,6 +125,8 @@ def add_parser(sub) -> None:
         "second writer starts on its directory. A stale claim is a crashed attempt "
         "and is taken over by the next run.")
     selection = p.add_mutually_exclusive_group()
+    selection.add_argument("--sessions", action="store_true",
+                           help="find native session names in this project without contacting Docker")
     selection.add_argument("--name", default=argparse.SUPPRESS, help="inspect a named openrua up session")
     selection.add_argument("--run", metavar="DIR", help="inspect an exec run by its recorded directory")
     p.add_argument("--all", "-a", action="store_true",

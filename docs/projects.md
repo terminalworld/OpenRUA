@@ -509,6 +509,19 @@ The native terminal has its own conversation history. The OpenRUA
 resume picker lists shared conversations. Recorded `exec` and benchmark trials
 have separate execution records, as described below.
 
+### Find a session after closing the terminal
+
+In the project folder, run `openrua ps --sessions`. It lists local records
+for native sessions without a recorded shutdown, newest first. If startup
+is still in progress, the session may not appear yet. Run a suggested
+`openrua ps --name NAME` command to check the owner and containers before
+reconnecting. To end a verified session, use `openrua down --name NAME`.
+
+For scripts, `--sessions --json` returns an array of names. If a record
+cannot be identified, OpenRUA prints a warning to stderr, returns the
+names it could read and exits with status 1. An empty list alone cannot
+confirm that all drivers have stopped.
+
 ### Return to a chat in the native terminal
 
 If you kept the robot session running when you left Codex or Claude Code,

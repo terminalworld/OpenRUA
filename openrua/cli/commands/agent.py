@@ -35,7 +35,7 @@ from openrua.cli.commands import init, login, up as up_command
 from openrua.config import paths, projects
 from openrua.errors import OpenRUAError, UnavailableError, UsageError
 from openrua.runner import history, native_history, project_setup
-from openrua.runner.control import inspect_session
+from openrua.runner.control import inspect_session, native_sessions
 from openrua.runner.limits import add_limit_options, limit_flags, limit_overrides
 
 STARTUP_S = 900    # a first start may build images and boot a simulator
@@ -61,39 +61,6 @@ def _split(words: list[str]) -> tuple[str | None, str | None]:
         raise UsageError("one opening message, quoted",
                          hint='openrua agent [agent] "the opening message"')
     return agent, (words[0] if words else None)
-
-
-def _running(home: Path, project: Path | None = None) -> list[str]:
-    """Find native sessions locally. Verify only the selected one before opening."""
-    root = str(projects.resolve(project)) if project is not None else None
-    found = []
-    for directory in paths.sandboxes_dir(home).glob("*"):
-        if (directory / "endpoint.json").exists():
-            continue
-        control = directory / "control.json"
-        record = directory / "state.yaml"
-        if not control.is_file() and not record.is_file():
-            continue
-        try:
-            facts = state.load(directory.name, home, require_running=False)
-            modified = record.stat().st_mtime
-        except (UnavailableError, OSError) as exc:
-            if control.is_file():
-                raise UnavailableError(f"Cannot identify the session in {directory}.",
-                                       hint="Check its state.yaml or choose another session with --name.") from exc
-            continue
-        if facts.get("status") == "stopped" or facts.get("interactive") or facts.get("backend") == "connect":
-            continue
-        if root is not None and facts.get("project") != root:
-            project_path = facts.get("project")
-            if control.is_file() and not (isinstance(project_path, str) and project_path):
-                raise UnavailableError(f"Session {directory.name} has no recorded project.",
-                                       hint="Check its original terminal or choose a session with --name.")
-            continue
-        # A missing endpoint can mean the owner died while its drivers stayed up.
-        if control.is_file() or facts.get("interactive") is False:
-            found.append((modified, directory.name))
-    return [name for _, name in sorted(found, reverse=True)]
 
 
 def _argv(args, name: str, agent: str | None, prompt: str | None) -> tuple[list[str], dict]:
@@ -166,7 +133,7 @@ def _start_robot(args, agent: str | None, prompt: str | None) -> tuple[str, subp
         except BlockingIOError as exc:
             raise UnavailableError("Another terminal is starting this project.",
                                    hint="Wait for startup to finish, then run openrua agent.") from exc
-        if existing := _running(args.home, selected):
+        if existing := native_sessions(args.home, selected):
             raise UnavailableError("This project already has a session.",
                                    hint=f"Check it with openrua ps --name {existing[0]}.")
         # The detached owner can outlive this terminal even during startup.
@@ -355,7 +322,7 @@ def run(args) -> int:
     if args.name and (state.path(args.name, args.home).is_file() or
                       (paths.sandbox_dir(args.name, args.home) / "control.json").exists()):
         name, owner = args.name, None
-    elif args.name is None and (up := _running(args.home, Path(getattr(args, 'workspace', None) or Path.cwd()))):
+    elif args.name is None and (up := native_sessions(args.home, Path(getattr(args, 'workspace', None) or Path.cwd()))):
         name, owner = up[0], None
         if len(up) > 1:
             if args.native_resume:

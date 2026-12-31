@@ -7,6 +7,13 @@ removed, a default that changes what a run does, an incompatible plugin
 contract) raises b; any other release raises c. Changes collect under
 Unreleased until a release is cut, and the release decides its number.
 
+## Unreleased
+
+**Find a native session after closing the terminal.** Run
+`openrua ps --sessions` in your project, then use a suggested command to
+check a session before reconnecting. Local lookup works without Docker.
+Tests cover project filtering, unreadable records and custom home directories.
+
 ## 0.40.0
 
 **Open a new robot project in your agent's own terminal.** Run
