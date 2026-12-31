@@ -368,11 +368,20 @@ End the session, return to the same directory later, and run `openrua` again.
 This opens the native agent with the same project files. If you kept the
 environment running, OpenRUA checks it before reconnecting. For a previous
 native chat, use `openrua agent --resume` in a running session that supports it.
-Use `openrua --shared` for OpenRUA chat or `openrua --resume` to continue an
-earlier shared conversation. The project's
-robot, simulator, benchmark and agent choices are remembered locally; explicit
-command arguments override them. Authentication stays in OpenRUA's private
-user directory.
+To keep Codex or Claude Code conversations after releasing the environment,
+[choose a history name](#keep-native-history-across-sandbox-rebuilds) when
+you start the session. Use `openrua --shared` for OpenRUA chat or
+`openrua --resume` to continue an earlier shared conversation.
+
+OpenRUA remembers the project's robot, simulator, benchmark and agent
+choices locally. Explicit command arguments override them. Authentication
+stays in OpenRUA's private user directory.
+
+Before moving or replacing a project folder, run `openrua ps --sessions`
+in the project. A running sandbox keeps the original folder mounted even
+if another project takes its place. Check each native session with
+`openrua ps --name NAME` and release it with `openrua down --name NAME`
+when ready. You can then run `openrua` in the new location.
 
 Give a new conversation a short way into your project. For example, if you
 have a camera check, put its command in the project README. Say whether it
