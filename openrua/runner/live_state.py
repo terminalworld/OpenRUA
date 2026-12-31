@@ -14,6 +14,13 @@ from openrua.errors import NotFound, UnavailableError, UsageError
 DEFAULT_NAME = "openrua"
 
 
+def check_profile_location(directory: Path, project: Path | None) -> None:
+    """Keep session profiles and credentials out of the mounted project."""
+    if project is not None and directory.resolve().is_relative_to(project.expanduser().resolve()):
+        raise UsageError("Keep the OpenRUA home outside the project to separate agent profiles.",
+                         hint="Use openrua --home /path/outside/project or choose another project.")
+
+
 def container_names(name: str) -> tuple[str, str]:
     """(robot container, sandbox container) for a handle."""
     return f"{name}-sim", f"{name}-sandbox"

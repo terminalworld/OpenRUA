@@ -272,6 +272,8 @@ def test_competing_owner_cannot_be_mistaken_for_our_child(tmp_path, monkeypatch)
     from openrua.errors import UnavailableError
 
     manifest = plugin(tmp_path)
+    project = tmp_path / "project"
+    project.mkdir()
     stopped = []
     def launch(*args, **kwargs):
         live_state.save("racing", tmp_path, agent="other", owner_pid=222)
@@ -282,7 +284,7 @@ def test_competing_owner_cannot_be_mistaken_for_our_child(tmp_path, monkeypatch)
     monkeypatch.setattr(agent.preparation, "prepare_resolved", lambda *a: None)
     monkeypatch.setattr(agent.subprocess, "Popen", launch)
     args = build_parser().parse_args(["--home", str(tmp_path), "agent", "--trust-workspace",
-                                      "--workspace", str(tmp_path), "--robot", "panda", "--sim", "robosuite",
+                                      "--workspace", str(project), "--robot", "panda", "--sim", "robosuite",
                                       "--name", "racing"])
     with pytest.raises(UnavailableError, match="who started"):
         agent._start_robot(args, str(manifest), None)
@@ -505,6 +507,8 @@ def test_automatic_start_rechecks_selected_project_and_excludes_concurrent_start
 @pytest.mark.parametrize("before", [False, True])
 def test_new_native_session_carries_access_and_scene_options_to_its_owner(tmp_path, monkeypatch, before):
     manifest = plugin(tmp_path)
+    project = tmp_path / "project"
+    project.mkdir()
     prepared = []
     commands = []
     suites = []
@@ -523,7 +527,7 @@ def test_new_native_session_carries_access_and_scene_options_to_its_owner(tmp_pa
              "--task-suite", "suite", "--task-id", "0", "--init-state", "3"]
     args = build_parser().parse_args(["--home", str(tmp_path), *(flags if before else []),
                                       "agent", "--name", "desk", "--trust-workspace",
-                                      "--workspace", str(tmp_path), "--robot", "panda",
+                                      "--workspace", str(project), "--robot", "panda",
                                       "--sim", "robosuite", *([] if before else flags)])
     agent._start_robot(args, str(manifest), None)
     command, = commands

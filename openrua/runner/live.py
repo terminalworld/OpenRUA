@@ -216,7 +216,8 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
         try:
             key_file = agents.api_key_file(adapter, cfg_agent.get("auth"))
         except ValueError as exc:
-            raise UsageError(str(exc), hint="check the selected API key file, or use openrua config set --auth native") from exc
+            raise UsageError(str(exc), hint="Check the selected API key file and personal agent settings.") from exc
+    state.check_profile_location(paths.sandbox_dir(request.name, request.home), request.project)
     history_owner = owner.enter_context(ExitStack()) if owner is not None else None
     history_mount = None
     if request.history is not None:

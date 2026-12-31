@@ -30,6 +30,8 @@ TOKENS = (
     "moonshot",
     "zcode",
     "bigmodel",
+    "mistral",
+    "vibe_home",
     "codex_home",
     ".credentials.json",
     "rate_limit_event",

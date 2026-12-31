@@ -9,6 +9,19 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+**Keep session profiles outside the project.** Starting a robot session
+now rejects a private sandbox directory inside the workspace, including
+when a symlink points there. If you used a project directory as `--home`,
+select a private directory outside the project. Existing files stay in place.
+Tests cover nested directories and redirected sandbox storage.
+
+**Open Mistral Vibe in a robot project (preview).** Select Vibe in
+`openrua agent` with an explicitly configured Mistral API key. Use
+the native terminal for model and permission choices. Verified installation
+on Jazzy and Humble, opening the CLI and reading joint states from the
+same sandbox in Panda simulation with a synthetic key. Online model
+requests and actual chat recovery remain unverified.
+
 ## 0.41.0
 
 **Switch coding agents without losing your robot scene.** Save a camera

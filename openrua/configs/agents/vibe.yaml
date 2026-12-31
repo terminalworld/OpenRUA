@@ -1,0 +1,26 @@
+name: vibe
+title: Mistral Vibe (preview, API key required)
+default_model: Vibe default
+binary: vibe
+version: 3.2.10
+entry_point: vibe
+prepare: >-
+  apt-get update && apt-get install -y --no-install-recommends ca-certificates python3-venv git
+  && python3 -m venv /opt/openrua-vibe/installer
+  && /opt/openrua-vibe/installer/bin/pip install --no-cache-dir uv==0.11.30
+  && rm -rf /var/lib/apt/lists/*
+prepare_check: /opt/openrua-vibe/installer/bin/uv --version
+install: >-
+  export UV_PYTHON_INSTALL_DIR=/opt/openrua-vibe/python
+  && /opt/openrua-vibe/installer/bin/uv venv --python 3.12 /opt/openrua-vibe/cli
+  && /opt/openrua-vibe/installer/bin/uv pip install --no-cache --python /opt/openrua-vibe/cli/bin/python mistral-vibe=={version}
+  && ln -sf /opt/openrua-vibe/cli/bin/vibe /usr/local/bin/vibe
+whitelist:
+  - '^api\.mistral\.ai$'
+credentials:
+  dirname: vibe
+  filename: .env
+  native_dir: .vibe
+  config_env: VIBE_HOME
+  mount_point: /vibe-home
+version_argv: [vibe, --version]

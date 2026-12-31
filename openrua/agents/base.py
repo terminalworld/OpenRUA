@@ -191,6 +191,8 @@ class Agent:
     default_permissions: str | None = None
     legacy_permission_modes: dict[str, str] = {}
     model_selection: bool = True
+    requires_api_key: bool = False
+    read_api_key = staticmethod(read_api_key)
     token_env: str | None = None        # env var carrying a long-lived token, when
                                         # the CLI accepts one (passed by file)
     version_argv: tuple[str, ...] | None = None   # prints the CLI version (provenance)
