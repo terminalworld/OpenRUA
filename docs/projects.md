@@ -500,6 +500,53 @@ no drivers. Closing the picker leaves the running environment alone.
 A stopped session keeps its files on disk until you clean it. This command
 requires a running native session. For shared chats, use `openrua --resume`.
 
+### Keep native history across sandbox rebuilds
+
+For a longer project, choose a name for the history you want your current
+login to use. In a configured project, start Codex with:
+
+```bash
+openrua agent codex --history calibration
+```
+
+When you finish, you can release the session. Next time, use the same
+command and choose a conversation with `/resume` inside Codex. Claude
+Code also supports named history. Choose a different name for each agent,
+project and account.
+
+If you start the environment separately, you can use the same history
+when creating the new session and open the picker from another terminal:
+
+```bash
+openrua up --agent codex --name desk --history calibration
+# In a second terminal, from the same project
+openrua agent --name desk --resume
+```
+
+* `--name desk` identifies one running environment. Use a fresh session
+  name when you rebuild. Check its history with `openrua ps --name desk`.
+* `--history calibration` makes the stored history available to **your
+  current login**. OpenRUA cannot verify that you are still signed in to
+  the same account. Only reuse a name with an account you intend to share
+  these conversations with. One environment at a time can use that name.
+* `--resume` opens the running agent's picker. It never starts a robot.
+
+New environments get separate histories by default. Joining an existing
+environment keeps its history. OpenRUA stores named histories under
+`~/.openrua/native-history/NAME/`, outside the project and session files.
+It checks the original path and directory on disk, a local identifier in
+`.openrua/history-id` and the selected agent. Keep the identifier out of
+version control. A moved, copied or restored project may need a new history
+name if its path, device or directory identity changes.
+
+The agent controls retention and deletion. Codex stores session logs in
+this directory. Claude Code stores its native projects directory, which
+can include memory and related files. The agent's other settings and login
+are prepared for each new environment. `openrua clean` leaves named
+histories in place. To remove one, stop the environment using it and
+delete only the corresponding `native-history/NAME/` folder. Shared chat
+and experiment runs never mount these histories.
+
 ## Run a task without the interactive interface
 
 `exec` uses the same project files and saved environment selection as the

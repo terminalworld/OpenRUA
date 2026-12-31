@@ -5,7 +5,7 @@ shutdown. This command deletes those materials under ``<home>/sandboxes/``:
 by default all stopped sessions, or just ``--name``. ``--all`` can also stop
 verified simulation containers before deletion. User-supplied workspace directories
 outside the session directory, ``config.yaml`` and ``credentials/`` are
-never deleted.
+never deleted. Named native histories are stored separately and kept.
 """
 
 from __future__ import annotations

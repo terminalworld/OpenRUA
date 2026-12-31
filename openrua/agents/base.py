@@ -181,6 +181,7 @@ class Agent:
                                         # the proxy (tinyproxy filter syntax)
     credentials: Credentials | None = None   # profile-directory login, or None
     skills: SkillLocations | None = None
+    history_mount: str | None = None   # native history subdirectory inside the sandbox
     permission_modes: tuple[str, ...] = ()
     default_permissions: str | None = None
     legacy_permission_modes: dict[str, str] = {}

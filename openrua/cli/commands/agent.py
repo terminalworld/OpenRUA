@@ -27,10 +27,10 @@ from pathlib import Path
 
 from openrua import agents, config
 from openrua.cli import docker_setup, preparation, state, workspace
-from openrua.cli.commands import login
+from openrua.cli.commands import login, up as up_command
 from openrua.config import paths, projects
 from openrua.errors import UnavailableError, UsageError
-from openrua.runner import history
+from openrua.runner import history, native_history
 from openrua.runner.control import inspect_session
 
 STARTUP_S = 900    # a first start may build images and boot a simulator
@@ -92,24 +92,28 @@ def _running(home: Path, project: Path | None = None) -> list[str]:
 
 def _argv(args, name: str, agent: str | None, prompt: str | None) -> tuple[list[str], dict]:
     st = inspect_session(name, args.home) if args.native_resume else state.load(name, args.home)
-    if args.native_resume:
-        if st.get("status") == "stopped":
-            raise UsageError(f"Session {name} has stopped. Its agent files remain on disk.",
-                             hint="Choose a running session with openrua agent --name NAME --resume.")
-        if args.workspace and st.get("project") != str(projects.resolve(args.workspace)):
-            raise UsageError(f"Session {name} belongs to another project.",
-                             hint="Choose a session in this workspace or check openrua ps --name " + name)
+    if args.native_resume and st.get("status") == "stopped":
+        raise UsageError(f"Session {name} has stopped. Its agent files remain on disk.",
+                         hint="Choose a running session with openrua agent --name NAME --resume.")
+    if args.workspace and st.get("project") != str(projects.resolve(args.workspace)):
+        raise UsageError(f"Session {name} belongs to another project.",
+                         hint="Choose a session in this workspace or check openrua ps --name " + name)
+    if args.history is not None and st.get("native_history") != args.history:
+        raise UsageError(f"Session {name} is using a different history.",
+                         hint=f"Check the current history with openrua ps --name {name}")
     if not st.get('agent'):
         raise UsageError(f"Session {name} has no agent profile. Release it with openrua down --name {name}.")
     spec = st.get("agent_spec") or st["agent"]
     same = not agent or paths.agent_key(agent) == paths.agent_key(spec)
-    if args.native_resume and agent:
+    if (args.native_resume or st.get("native_history")) and agent:
         pin = paths.split_pin(agent)[1]
         if not same or (pin and pin != st.get("agent_version")):
             raise UsageError(f"Session {name} uses {st['agent']}.",
-                             hint=f"Run openrua agent --name {name} --resume to use its installed version.")
+                             hint=f"Run openrua agent --name {name} to open its installed agent.")
         agent = None
     adapter = agents.get(agent or spec, args.home, version=None if agent else st.get("agent_version"))
+    if st.get("native_history"):
+        native_history.verify(args.home, st["native_history"], Path(st["project"]), spec, adapter)
     model = st["model"] if same else adapter.default_model
     options = st.get("options") if same else adapter.default_options
     argv = _terminal_command(adapter, st["sandbox"], args.model or model, st["proxy"],
@@ -143,6 +147,7 @@ def _start_robot(args, agent: str | None, prompt: str | None) -> tuple[str, subp
                                 accept=getattr(args, 'trust_workspace', False))
     if selected is None:
         return None
+    args.workspace = str(selected)
     name = args.name or history.new_id()
     if paths.sandbox_dir(name, args.home).exists():
         raise UsageError(f"Session {name} already has local files.", hint="Choose a different --name.")
@@ -153,8 +158,12 @@ def _start_robot(args, agent: str | None, prompt: str | None) -> tuple[str, subp
                          hint="Run openrua --setup or specify --robot and, for simulation, --sim.")
     composed = config.compose(values["robot"], values["sim"], values["bench"], args.home,
                               agent=values["agent"], model=values["model"])
+    if composed.suite is not None:
+        config.apply_suite_overrides(composed.cfg, composed.suite)
     cfg = composed.cfg["agent"]
     adapter = agents.get(cfg["name"], args.home, version=cfg.get("version"))
+    if args.history is not None:
+        native_history.directory(args.home, args.history, adapter)
     # Validate the opening message before preparing images or starting drivers.
     _terminal_command(adapter, "sandbox", values["model"] or cfg.get("model") or adapter.default_model,
                       "", {**adapter.default_options, **cfg.get("options", {})}, {}, prompt)
@@ -166,7 +175,7 @@ def _start_robot(args, agent: str | None, prompt: str | None) -> tuple[str, subp
     if values["robot"]:
         argv.append(values["robot"])
     argv += ["--name", name, "--workspace", str(selected)]
-    for flag, value in (("--agent", cfg["name"]), ("--model", values["model"]),
+    for flag, value in (("--history", args.history), ("--agent", cfg["name"]), ("--model", values["model"]),
                         ("--sim", values["sim"] or ""), ("--bench", values["bench"] or ""),
                         ("--ros-domain", args.ros_domain), ("--task", args.task)):
         if value is not None:
@@ -187,8 +196,9 @@ def _start_robot(args, agent: str | None, prompt: str | None) -> tuple[str, subp
                     print(line, flush=True)
             shown = len(lines)
             if owner.poll() is not None:
-                raise UnavailableError(f"the robot did not start (exit {owner.returncode})",
-                                       hint=f"its output is in {log}")
+                detail = next((line for line in reversed(lines) if line.startswith("error: ")), None)
+                raise UnavailableError(detail[7:] if detail else f"The robot did not start (exit {owner.returncode}).",
+                                       hint=f"Check {log} for startup details.")
             if time.monotonic() > deadline:
                 raise UnavailableError("the robot is still starting", hint=f"its output is in {log}")
             time.sleep(0.5)
@@ -321,6 +331,7 @@ def add_parser(sub) -> None:
                    "one), then an opening message")
     p.add_argument("--name", default=argparse.SUPPRESS,
                    help="session to open or create (default: the newest native session in this project, else a new one)")
+    up_command.add_history_option(p)
     p.add_argument("--agent", default=argparse.SUPPRESS, help="agent, as the first word does")
     p.add_argument("--resume", dest="native_resume", action="store_true",
                    help="open the running agent's conversation picker (default: start a new chat)")

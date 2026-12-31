@@ -7,6 +7,7 @@ agent conversation loop.
 
 from __future__ import annotations
 
+from contextlib import ExitStack
 import json
 import os
 import subprocess
@@ -28,7 +29,7 @@ from openrua.runner.startup import phase
 from openrua.runner.bringup import (agent_proxy_url, bring_up, ensure_networks,
                                     internet_access, start_episode, prepare_sandbox)
 from openrua.sandbox.down import down as sandbox_down
-from openrua.runner import project_setup
+from openrua.runner import native_history, project_setup
 from openrua.sandbox import project
 
 
@@ -57,6 +58,7 @@ class RobotRequest:
     # just connected takes over the session it was connected in, and the
     # conversation goes on (its native record lives in that profile).
     continuing: bool = False
+    history: str | None = None
 
 
 @dataclass
@@ -158,7 +160,8 @@ def stop_resources(sandbox: str, shutdown_machine: Callable[[], None]) -> None:
             hint="retry resource shutdown before deleting session files") from failures[0][1]
 
 
-def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=None) -> LiveRobot:
+def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=None,
+               owner: ExitStack | None = None) -> LiveRobot:
     """Bring up resources under a new handle and retain files after shutdown."""
     composed = resolved or compose(request.robot, request.simulator, request.benchmark, request.home, agent=request.agent)
     cfg = composed.cfg
@@ -189,6 +192,12 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
             key_file = agents.api_key_file(adapter, cfg_agent.get("auth"))
         except ValueError as exc:
             raise UsageError(str(exc), hint="check the selected API key file, or use openrua config set --auth native") from exc
+    history_mount = None
+    if request.history is not None:
+        if owner is None or interactive or previous is not None or request.project is None:
+            raise UsageError("Named history requires a new native session in a project.")
+        history_mount = owner.enter_context(native_history.use(
+            request.home, request.history, request.project, cfg_agent["name"], adapter))
     sim_name, sandbox_name = state.container_names(request.name)
     sandbox_dir = paths.sandbox_dir(request.name, request.home)
     workdir = Path(request.workspace or sandbox_dir / "workspace").resolve()
@@ -225,6 +234,8 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
             profile = adapter.prepare_profile(creds_home, sandbox_dir / "profile", limits=limits)
         if previous is None:
             mounts = profile.mounts
+            if history_mount:
+                mounts = (*mounts, history_mount)
     project_root = request.project.expanduser().resolve() if request.project is not None else None
     if project_root is not None:
         with phase('Preparing project files'):
@@ -315,6 +326,7 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
             task = request.task or ""
         state.save(request.name, request.home, status="running", owner_pid=os.getpid(), sim=sim_name, sandbox=cid,
                    backend=cfg["machine"]["backend"]["kind"], interactive=interactive,
+                   **({"native_history": request.history} if history_mount else {}),
                    service_owner=service_owner(cfg["machine"]["backend"]),
                    sim_id=getattr(machine, 'container_id', None),
                    network=network,

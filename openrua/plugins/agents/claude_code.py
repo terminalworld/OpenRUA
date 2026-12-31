@@ -69,6 +69,7 @@ def _isolate(directory: Path) -> None:
 class ClaudeCode(Agent):
     """Hooks only; every fact comes from the manifest."""
 
+    history_mount = '/claude-config/projects'
     skills = SkillLocations('.claude/skills', '/claude-config/skills',
                            '.claude/rules/openrua-skills.md')
     permission_modes = tuple(ClaudeConversation.MODES)

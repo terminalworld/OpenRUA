@@ -65,6 +65,7 @@ def _model_unavailable(error) -> bool:
 class Codex(Agent):
     """Hooks only; every fact comes from the manifest."""
 
+    history_mount = '/codex-home/sessions'
     skills = SkillLocations('.agents/skills', '/codex-home/skills')
     permission_modes = tuple(CodexConversation.APPROVAL)
     default_permissions = CodexConversation.DEFAULT_PERMISSIONS

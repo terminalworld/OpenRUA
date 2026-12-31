@@ -40,6 +40,11 @@ Return the native picker command with the same terminal, options and
 limits as `interactive_argv`. Leave it unimplemented if the CLI has no
 picker. OpenRUA will explain that limitation without starting a new chat.
 
+A plugin can opt into named history by setting `history_mount` to the
+absolute path of its native history directory inside the sandbox. Use
+only a dedicated history subdirectory. Credentials and settings must
+remain outside it. See [project history](projects.md#keep-native-history-across-sandbox-rebuilds).
+
 ## The manifest
 
 `openrua/configs/agents/claude-code.yaml` is the reference. Keys:
