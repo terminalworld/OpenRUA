@@ -15,7 +15,6 @@ import importlib
 import importlib.util
 import json
 import logging
-import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -55,7 +54,7 @@ def _read(path: Path, version: str | None = None) -> Manifest:
     m = config.validate(config.AgentManifest, config.load_yaml(path), path)
     fields = config.dump(m)
     version = version or m.version
-    if version and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._+-]*', version) is None:
+    if version and not paths.valid_agent_version(version):
         raise UsageError('invalid CLI version; use a release identifier without shell syntax')
     fields["version"] = version
     install = fields["install"]

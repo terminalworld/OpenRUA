@@ -9,6 +9,13 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+**Return to a native chat.** Use `openrua agent --resume` to open the
+Codex or Claude Code conversation picker in a running native session.
+Choose `--name` when several are running. OpenRUA starts no drivers and
+sends no message. Shared chats still use `openrua --resume`. Tests cover
+session selection, plugin support, version pins and limits. Both native
+pickers displayed a sample chat in isolated containers.
+
 **Choose whether a project experiment uses personal skills.** Run
 `openrua exec --no-personal-skills` to omit the personal skills mount for
 one task. The isolated trials example accepts the same flag. Existing

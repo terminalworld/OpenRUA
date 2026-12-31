@@ -482,6 +482,24 @@ project. Its native terminal has its own conversation history; the OpenRUA
 resume picker lists shared conversations. Recorded `exec` and benchmark trials
 have separate execution records, as described below.
 
+### Return to a chat in the native terminal
+
+If you kept the robot session running when you left Codex or Claude Code,
+open the same project and run:
+
+```bash
+openrua agent --resume
+```
+
+Choose a conversation in the agent's own terminal. If several sessions
+are running, select one with `openrua agent --name desk --resume`.
+Here `desk` identifies the running environment. The agent lists the
+conversations in that environment. OpenRUA sends no message and starts
+no drivers. Closing the picker leaves the running environment alone.
+
+A stopped session keeps its files on disk until you clean it. This command
+requires a running native session. For shared chats, use `openrua --resume`.
+
 ## Run a task without the interactive interface
 
 `exec` uses the same project files and saved environment selection as the
