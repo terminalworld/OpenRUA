@@ -1515,3 +1515,51 @@ test('native first launch reviews the robot and skips shared chat settings', asy
   assert.equal(result.environment, 'simulation');
   assert.deepEqual(result.values, selection);
 });
+
+test('a new native project chooses a terminal after the simulation and can go back', async () => {
+  const {Setup} = await import('../src/screens.mjs');
+  const terminal = new Terminal();
+  const setup = new Setup({native_agent: 'First', project: '/project', values: {},
+    native_choices: [{value: 'first', label: 'First'}, {value: 'second', label: 'Second'}],
+    environments: [{selection: {robot: 'panda', sim: 'robosuite', bench: ''}}]}, terminal);
+  const running = setup.run();
+  const page = () => setup.body.render(72).join('\n');
+  const enter = () => terminal.input('\r');
+  const down = () => terminal.input('\x1b[B');
+  down(); enter(); enter(); enter();
+  assert.match(page(), /Choose your coding agent/);
+  assert.doesNotMatch(page(), /Agent settings|Authentication/);
+  terminal.input('\x1b');
+  assert.match(page(), /Choose an environment/);
+  enter(); down(); enter();
+  assert.match(page(), /Open Second in this project/);
+  terminal.input('\x1b');
+  assert.match(page(), /Choose your coding agent/);
+  enter(); enter();
+  const result = await running;
+  assert.equal(result.environment, 'simulation');
+  assert.equal(result.values.agent, 'second');
+});
+
+test('native agent review retains the real configuration and shows a driver warning', async () => {
+  const {Setup} = await import('../src/screens.mjs');
+  const terminal = new Terminal();
+  const setup = new Setup({native_agent: 'First', values: {},
+    native_choices: [{value: 'first', label: 'First'}]}, terminal);
+  const running = setup.run();
+  const enter = () => terminal.input('\r');
+  enter();
+  for (const c of 'robot.yaml') terminal.input(c);
+  enter();
+  assert.match(setup.body.render(80).join('\n'), /Choose your coding agent/);
+  enter();
+  assert.match(setup.body.render(80).join('\n'), /may start the drivers/);
+  terminal.input('\x1b');
+  terminal.input('\x1b');
+  assert.equal(setup.values.robot, 'robot.yaml');
+  enter(); enter();
+  enter();
+  const result = await running;
+  assert.equal(result.environment, 'real');
+  assert.deepEqual(result.values, {agent: 'first', robot: 'robot.yaml'});
+});

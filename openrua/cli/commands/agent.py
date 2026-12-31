@@ -6,7 +6,8 @@
     openrua agent <name>                    a named one (openrua agents), or a manifest's path
     openrua agent <name> "open the drawer"  with an opening message
 
-In a new project, choose an environment and confirm before it starts.
+In a new project, choose an environment and a native agent, then confirm.
+Naming an agent on the command line skips the agent picker for this launch.
 Use ``openrua agents`` to find agents with a native terminal. Normally the
 newest running session in this project opens. With --resume, choose --name
 if several are running. Resuming never starts a robot or sends a message.
@@ -155,16 +156,34 @@ def _start_robot(args, agent: str | None, prompt: str | None) -> tuple[str, subp
         return _launch(args, selected, history.new_id(), agent, prompt, pass_fds=(lock.fileno(),))
 
 
-def _first_environment(root, home, values):
+def _first_environment(root, home, values, *, history=None):
     """Review and resolve the actual project files before saving a launch choice."""
-    label = "the configured agent"
+    choices = []
     if values["agent"]:
         adapter, _ = agent_settings.resolve(home, values["agent"])
         if "interactive_argv" not in adapter.capabilities:
             raise UsageError(f"{adapter.name} has no interactive terminal.",
                              hint="Run openrua agents and choose an agent with a native terminal.")
         label = adapter.title or adapter.name
-    choice = init.choose_environment(root, native_agent=label)
+    else:
+        entries = [entry for entry in agents.available()
+                   if entry.agent and "interactive_argv" in entry.agent.capabilities
+                   and (history is None or entry.agent.history_mount)]
+        preferred = config.load_user_config(paths.config_path(home)).agent
+        default = preferred or config.load_user_config(paths.package_config_path()).agent
+        key = paths.agent_key(default or "")
+        entries.sort(key=lambda entry: entry.name != key)
+        choices = [{"value": default if entry.name == key else entry.name,
+                    "label": entry.agent.title or entry.name} for entry in entries]
+        if paths.is_path(key):
+            adapter, _ = agent_settings.resolve(home, default)
+            if "interactive_argv" in adapter.capabilities and (history is None or adapter.history_mount):
+                choices.insert(0, {"value": paths.agent_spec(default), "label": adapter.title or adapter.name,
+                                   "temporary": True})
+        if not choices:
+            raise UsageError("No native terminals are available. Check openrua agents.")
+        label = choices[0]["label"]
+    choice = init.choose_environment(root, native_agent=label, native_choices=choices)
     if choice is None:
         return None
     expected, chosen = choice
@@ -173,7 +192,11 @@ def _first_environment(root, home, values):
     saved = projects.options(root, chosen, relative_to=root)
     init.check_paths(root, saved)
     local = projects.materialize(root, {key: value or "" for key, value in saved.items()})
-    return expected, local
+    # A personal plugin may live outside the project. Never publish its path as a team default.
+    selected = chosen.get("agent") or values["agent"]
+    if chosen.get("agent") and paths.is_path(paths.split_pin(selected)[0]):
+        local["agent"] = ""
+    return expected, local, selected
 
 
 def _launch(args, selected: Path, name: str, agent: str | None, prompt: str | None, *, pass_fds=()):
@@ -186,15 +209,15 @@ def _launch(args, selected: Path, name: str, agent: str | None, prompt: str | No
         if args.sim or args.robot is not None or args.bench is not None:
             raise UsageError("Choose a robot for this project.", hint="Specify --robot or --bench.")
         try:
-            first = _first_environment(selected, args.home, values)
+            first = _first_environment(selected, args.home, values, history=args.history)
         except OpenRUAError:
             raise
         except (OSError, ValueError, RuntimeError) as exc:
             raise UsageError(f"Could not set up this project. {exc}") from exc
         if first is None:
             return None
-        expected, local = first
-        values = {**local, "agent": values["agent"], "model": values["model"]}
+        expected, local, selected_agent = first
+        values = {**local, "agent": selected_agent, "model": values["model"]}
     composed = config.compose(values["robot"], values["sim"], values["bench"], args.home,
                               agent=values["agent"], model=values["model"])
     suite = args.task_suite or composed.suite

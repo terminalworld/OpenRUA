@@ -9,6 +9,12 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+**Choose your agent when creating a project.** Run `openrua agent` in
+an empty directory. After you choose an environment, pick a native
+terminal and save both choices in the project. Explicit agent names still
+skip the picker and apply to one launch. Tests cover keyboard navigation,
+cancellation, saved choices and both real and simulated setup screens.
+
 **Switch agents while keeping the same robot connection.** Close the
 agent terminal, keep the session running and use
 `openrua agent --switch claude-code` in the project. A different agent

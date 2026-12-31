@@ -895,7 +895,8 @@ usage: openrua agent [-h] [--name NAME] [--switch] [--history NAME]
     openrua agent <name>                    a named one (openrua agents), or a manifest's path
     openrua agent <name> "open the drawer"  with an opening message
 
-In a new project, choose an environment and confirm before it starts.
+In a new project, choose an environment and a native agent, then confirm.
+Naming an agent on the command line skips the agent picker for this launch.
 Use ``openrua agents`` to find agents with a native terminal. Normally the
 newest running session in this project opens. With --resume, choose --name
 if several are running. Resuming never starts a robot or sends a message.

@@ -722,3 +722,83 @@ def test_switch_requires_consent_and_rechecks_target(tmp_path, monkeypatch):
     with pytest.raises(UnavailableError, match="changed again"):
         agent.run(args)
     assert calls == [("claude-code", "jazzy", "tools"), "tools"]
+
+
+def test_native_first_launch_saves_the_terminal_selected_in_setup(first_launch, monkeypatch):
+    project, args = first_launch
+    seen = []
+
+    def choose(spec):
+        seen.append(spec['native_choices'])
+        assert 'codex' in [entry['value'] for entry in seen[-1]]
+        return dict(action='start', environment='simulation',
+                    values=dict(robot='panda', sim='robosuite', agent='codex'))
+
+    class Prepared(Exception):
+        pass
+
+    def prepared():
+        raise Prepared
+
+    monkeypatch.setattr(agent.init.launcher, 'run_screen', choose)
+    monkeypatch.setattr(agent.docker_setup, 'ensure', prepared)
+    for _ in range(2):
+        with pytest.raises(Prepared):
+            agent._start_robot(args, None, None)
+    assert len(seen) == 1
+    assert agent.projects.selection(project)['agent'] == 'codex'
+
+
+def test_native_setup_rejects_unlisted_agent_before_loading_it(first_launch, monkeypatch):
+    from openrua.errors import UsageError
+    root, args = first_launch
+    monkeypatch.setattr(agent.init.launcher, 'run_screen', lambda spec: {
+        'action': 'start', 'environment': 'simulation',
+        'values': {'robot': 'panda', 'sim': 'robosuite', 'agent': './other.yaml'}})
+    with pytest.raises(UsageError, match='native terminal'):
+        agent._start_robot(args, None, None)
+    assert not list(root.iterdir())
+
+
+def test_native_picker_respects_personal_version_and_history_support(first_launch, monkeypatch):
+    root, args = first_launch
+    args.history = "work"
+    (args.home / "config.yaml").write_text("agent: codex@0.163.0\n")
+    shown = []
+
+    def choose(spec):
+        shown.extend(row['value'] for row in spec['native_choices'])
+        return {'action': 'quit'}
+
+    monkeypatch.setattr(agent.init.launcher, 'run_screen', choose)
+    assert agent._start_robot(args, None, None) is None
+    assert shown[0] == "codex@0.163.0"
+    assert "claude-code" in shown and "kimi" not in shown and "zcode" not in shown
+    assert not list(root.iterdir())
+
+
+def test_personal_plugin_wins_over_benchmark_without_saving_its_path(first_launch, monkeypatch):
+    root, args = first_launch
+    manifest = plugin(args.home)
+    (args.home / "config.yaml").write_text(f"agent: {manifest}\n")
+    selected = []
+
+    def choose(spec):
+        row = spec["native_choices"][0]
+        assert row["value"] == str(manifest) and row["temporary"]
+        return dict(action="start", environment="simulation",
+                    values=dict(bench="libero_pro", agent=row["value"]))
+
+    class Prepared(Exception):
+        pass
+
+    def prepared():
+        raise Prepared
+
+    monkeypatch.setattr(agent.init.launcher, "run_screen", choose)
+    monkeypatch.setattr(agent, "_terminal_command", lambda adapter, *a: selected.append(adapter.name))
+    monkeypatch.setattr(agent.docker_setup, "ensure", prepared)
+    with pytest.raises(Prepared):
+        agent._start_robot(args, None, None)
+    assert selected == ["custom-display"]
+    assert not agent.projects.selection(root)["agent"]
