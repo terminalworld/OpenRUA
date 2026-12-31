@@ -10,6 +10,7 @@ import asyncio
 import fcntl
 import re
 import secrets
+import shlex
 import subprocess
 from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
@@ -112,7 +113,7 @@ async def serve_control(stop: Callable[[], None], directory: Path, *, stopped=No
                 endpoint.unlink(missing_ok=True)
 
 
-def native_sessions(home: Path, project: Path | None = None, *,
+def native_sessions(home: Path, project: Path | None = None, *, before_start=False,
                     warn: Callable[[str], None] | None = None) -> list[str]:
     """Find native sessions locally. Verify only the selected one before opening."""
     try:
@@ -121,7 +122,8 @@ def native_sessions(home: Path, project: Path | None = None, *,
         raise UsageError(str(exc)) from exc
     found = []
     for directory in paths.sandboxes_dir(home).glob("*"):
-        if (directory / "endpoint.json").exists():
+        shared = (directory / "endpoint.json").exists()
+        if shared and not before_start:
             continue
         control = directory / "control.json"
         record = directory / "state.yaml"
@@ -137,7 +139,17 @@ def native_sessions(home: Path, project: Path | None = None, *,
                 raise UnavailableError(f"Cannot identify the session in {directory}.",
                                        hint="Check its state.yaml or choose another session with --name.") from exc
             continue
-        if facts.get("status") == "stopped" or facts.get("interactive") or facts.get("backend") == "connect":
+        # A shared owner can be between connection setup and driver startup.
+        if facts.get("status") == "stopped" and not shared:
+            continue
+        if shared or facts.get("interactive") or facts.get("backend") == "connect":
+            if before_start and root and facts.get("project") == root:
+                location = [] if home == paths.home() else ["--home", str(home)]
+                command = shlex.join(["openrua", *location, "session", "--name", directory.name])
+                raise UnavailableError(
+                    f"Shared session {directory.name} in this project may still be using the robot.",
+                    hint=f"Check it with {command} status. To release its resources, run {command} end. "
+                         "If the service is unreachable, check the original session and drivers before starting again.")
             continue
         if root is not None and facts.get("project") != root:
             project_path = facts.get("project")

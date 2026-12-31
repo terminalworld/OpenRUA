@@ -70,11 +70,12 @@ def connection(client) -> dict:
     if not getattr(client, 'read_only', False):
         return {'url': client.url, 'token': client.token}
     snapshot, events, cursor = client.snapshot(), [], 0
-    while True:
+    # A live journal may keep growing while the user opens a saved snapshot.
+    while cursor < snapshot['cursor']:
         batch = client.events(cursor)
         if not batch:
             break
-        events.extend(batch)
+        events.extend(event for event in batch if event['seq'] <= snapshot['cursor'])
         cursor = batch[-1]['seq']
     return {'read_only': True, 'reason': client.reason, 'snapshot': snapshot, 'events': events}
 
@@ -98,10 +99,10 @@ def workspace(directory: str, screen=run_screen) -> str | None:
 
 
 def choose_history(list_sessions, open_session, screen=run_screen, *, environments=None, prepare=None,
-                   list_all=None, scope=None, all_projects=False):
+                   list_all=None, scope=None, all_projects=False, offline=False):
     notice = ''
     while True:
-        result = screen({'mode': 'history', 'rows': (list_all if all_projects and list_all else list_sessions)(),
+        result = screen({'mode': 'history', 'offline': offline, 'rows': (list_all if all_projects and list_all else list_sessions)(),
                          'notice': notice, 'scope': 'All projects' if all_projects else scope,
                          'can_all': list_all is not None})
         if result['action'] == 'quit':
@@ -260,7 +261,7 @@ def leave(client, name, screen=run_screen, *, application=None, after_end=None):
 
 
 def chat(client, name, list_sessions, open_session, screen=run_screen, *, facts=None,
-         list_all=None, scope=None, setup_session=None, version='', application=None, retained_session=None, notice=''):
+         list_all=None, scope=None, setup_session=None, version='', application=None, retained_session=None, notice='', offline=False):
     while True:
         spec = {'mode': 'chat', 'name': name, 'connection': connection(client),
                 'facts': facts(name) if facts else {}, 'version': version,
@@ -324,7 +325,7 @@ def chat(client, name, list_sessions, open_session, screen=run_screen, *, facts=
         if result['action'] not in {'history', 'history_all'}:
             raise RuntimeError('Invalid chat result; no action was taken.')
         selected = choose_history(list_sessions, select, screen, list_all=list_all,
-                                  scope=(facts(name).get('project') if facts else scope),
-                                  all_projects=result['action'] == 'history_all')
+                                  scope=(scope if offline or not facts else facts(name).get('project')),
+                                  all_projects=result['action'] == 'history_all', offline=offline)
         if selected:
             client, name = selected

@@ -101,6 +101,7 @@ start or reconnect (without a subcommand):
 | `serve` | own a robot and shared native conversation for local clients |
 | `session` | inspect, queue messages, pause/resume or end a shared session |
 | `agent` | your coding agent's own terminal, on a robot |
+| `history` | Read saved shared conversations without starting an agent or robot. |
 | `down` | stop owned resources and keep project files |
 | `bench` | run a benchmark: one trial per task and seed |
 | `ps` | find native sessions, inspect a session or list trial attempts |
@@ -895,7 +896,8 @@ usage: openrua agent [-h] [--name NAME] [--switch] [--history NAME]
     openrua agent <name>                    a named one (openrua agents), or a manifest's path
     openrua agent <name> "open the drawer"  with an opening message
 
-In a new project, choose an environment and confirm before it starts.
+In a new project, choose an environment and a native agent, then confirm.
+Naming an agent on the command line skips the agent picker for this launch.
 Use ``openrua agents`` to find agents with a native terminal. Normally the
 newest running session in this project opens. With --resume, choose --name
 if several are running. Resuming never starts a robot or sends a message.
@@ -948,6 +950,21 @@ options:
                         persistent project directory (default: the current
                         directory)
   --trust-workspace     explicitly trust this directory without a question
+```
+
+## openrua history
+
+```
+usage: openrua history [-h] [--all] [ID]
+
+Read saved shared conversations without starting an agent or robot.
+
+positional arguments:
+  ID          saved shared conversation to view
+
+options:
+  -h, --help  show this help message and exit
+  --all       include other projects and older records
 ```
 
 ## openrua down

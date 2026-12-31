@@ -9,6 +9,24 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+**Check existing shared sessions before a native start.** When a shared
+session in this project may still own the robot, `openrua agent` tells you
+how to check and release it before automatically starting another one.
+Tests cover connection setup, stopped sessions and unrelated projects.
+
+**Read shared conversations without restarting the robot.** Use
+`openrua history` to browse saved messages locally. Older conversations
+remain available through `openrua history --all` even if the project
+record is missing or damaged. Tests cover switching between saved and live
+chats in the viewer, project scope and unreadable project metadata.
+`openrua --resume` still continues a shared conversation.
+
+**Choose your agent when creating a project.** Run `openrua agent` in
+an empty directory. After you choose an environment, pick a native
+terminal and save both choices in the project. Explicit agent names still
+skip the picker and apply to one launch. Tests cover keyboard navigation,
+cancellation, saved choices and both real and simulated setup screens.
+
 **Switch agents while keeping the same robot connection.** Close the
 agent terminal, keep the session running and use
 `openrua agent --switch claude-code` in the project. A different agent

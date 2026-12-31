@@ -82,6 +82,7 @@ export function parseCommand(text, state) {
 // colour: plain, muted, good, warn, bad, busy. `readOnly` for a retained
 // conversation shown as history.
 export function status(state, {readOnly = false} = {}) {
+  if (readOnly) return {head: {kind: 'readonly', tone: 'muted', text: 'Viewing saved conversation. You cannot send messages here.'}, notes: []};
   if (!state) return {head: {kind: 'connecting', tone: 'muted', text: 'Connecting…'}, notes: []};
   const notes = [];
   if (state.robot) notes.push({tone: state.robot.status === 'ready' ? 'good' : 'warn', kind: 'robot',
@@ -110,14 +111,13 @@ export function status(state, {readOnly = false} = {}) {
   if (held) notes.push({tone: 'warn', text: `${held} instruction${held === 1 ? ' needs' : 's need'} review. Open /queue.`});
   const queued = state.messages.filter(m => m.status === 'queued' && !m.held_reason).length;
   if (queued) notes.push({tone: 'plain', text: `${queued} waiting`});
-  if (!(state.connected || state.closed || readOnly)) notes.push({tone: 'warn',
+  if (!(state.connected || state.closed)) notes.push({tone: 'warn',
     text: state.pause_reason?.startsWith('agent disconnected') ? state.pause_reason : 'agent disconnected'});
   const questions = Object.values(state.requests ?? {}).filter(r => r.status === 'pending');
   const asking = questions.length;
   if (asking) notes.push({tone: 'warn', kind: 'questions', text: `${asking} question${asking === 1 ? '' : 's'} to answer. Type a reply or open /questions.`});
   let head;
-  if (readOnly) head = {kind: 'readonly', tone: 'muted', text: 'Viewing saved conversation. You cannot send messages here.'};
-  else if (state.closed) head = {kind: 'closed', tone: 'muted', text: 'Session stopped'};
+  if (state.closed) head = {kind: 'closed', tone: 'muted', text: 'Session stopped'};
   else if (state.paused) {
     if (state.pause_reason && (state.connected || !state.pause_reason.startsWith('agent disconnected')))
       notes.push({tone: 'warn', text: `Reason: ${state.pause_reason}`});

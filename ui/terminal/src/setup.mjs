@@ -9,6 +9,7 @@ export class Setup extends Screen {
     this.spec = spec; this.values = {...spec.values};
     this.authentication = {...spec.authentication}; this.positions = new Map();
     this.nativeAgent = spec.native_agent;
+    this.nativeChoices = spec.native_choices || [];
     this.environmentOnly = spec.init_only || Boolean(this.nativeAgent);
     this.previousEnvironment = spec.previous_environment;
     this.intent = spec.intent || 'start';
@@ -76,10 +77,10 @@ export class Setup extends Screen {
       else this.submit('history');
     }, () => this.previousEnvironment ? this.menu() : this.finish(), {close: !this.previousEnvironment});
   }
-  real() {
+  real(revisit = false) {
     if (this.environmentOnly) {
-      this.values = {};
-      return this.edit('robot', 'Robot configuration path in this project', true, () => this.environment());
+      if (!revisit) this.values = {};
+      return this.edit('robot', 'Robot configuration path in this project', true, () => this.environment(), () => this.chooseAgent());
     }
     this.list('Environment › Real robot', 'Choose a connection', [
       {value: 'project', label: 'Use a project configuration…'},
@@ -123,11 +124,15 @@ export class Setup extends Screen {
     const environment = this.intent === 'connect' ? 'Real robot / New connection'
       : paths.join(paths.some(value => value.includes('/')) ? '\n  ' : ' / ') || empty;
     if (this.nativeAgent) {
+      const chosen = this.nativeChoices.find(item => item.value === this.values.agent);
+      const back = () => chosen ? this.chooseAgent() : this.environment();
       return this.list('Review', 'Start this robot session?', [
-        {value: 'start', label: 'Save environment and start'},
+        {value: 'start', label: chosen && !chosen.temporary ? 'Save project and start' : 'Save environment and start'},
+        ...(chosen ? [{value: 'agent', label: 'Change agent…'}] : []),
         {value: 'environment', label: 'Change environment…'},
-      ], value => value === 'start' ? this.submit('start') : this.environment(), () => this.environment(),
-      {summary: [plain(environment), muted(`Open ${plain(this.nativeAgent)} in this project.`),
+      ], value => value === 'start' ? this.submit('start') : value === 'agent' ? this.chooseAgent() : this.environment(), back,
+      {summary: [plain(environment), muted(`Open ${plain(chosen?.label || this.nativeAgent)} in this project.`),
+        ...(chosen?.temporary ? [muted('This personal plugin applies to this launch only.')] : []),
         muted(this.environmentKind === 'simulation' ? 'OpenRUA will start the simulation.'
           : 'OpenRUA may start the drivers in your robot configuration.')]});
     }
@@ -161,6 +166,13 @@ export class Setup extends Screen {
       `  ${plain(this.authentication[this.values.agent]?.title || this.values.agent || 'Configured default agent')} · ${plain(this.modelLabel())}`]});
   }
   chooseAgent(step = true, close = false) {
+    if (this.nativeChoices.length) {
+      return this.list('Agent', 'Choose your coding agent', this.nativeChoices, value => {
+        this.values.agent = value;
+        this.menu();
+      }, () => this.environmentKind === 'real' ? this.real(true) : this.environments(Boolean(this.values.bench)),
+      {selected: this.values.agent, summary: [muted('OpenRUA will launch the agent’s own terminal.')]});
+    }
     if (this.environmentOnly) return this.menu();
     this.agentStep = step;
     const names = [...(this.spec.choices.agent || [])];
@@ -273,7 +285,10 @@ export class Setup extends Screen {
     }
     this.body.clear(); this.body.addChild(new Text(bold(label), 0, 1));
     if (key === 'api_key_file') this.body.addChild(new Text('Enter the path to the key file. Do not paste the key here.', 0, 1));
-    const input = new Input({prompt: '› '}); input.setValue(custom ? '' : this.values[key] || '');
+    const input = new Input({prompt: '› '});
+    if (!custom || (this.nativeAgent && this.environmentKind === 'real' && key === 'robot')) {
+      input.setValue(this.values[key] || '');
+    }
     input.onEscape = back; input.onSubmit = value => this.update(key, value);
     this.body.addChild(input); this.hints.setText(muted('Enter Confirm · Esc Back'));
     this.ui.setFocus(input); this.ui.requestRender();

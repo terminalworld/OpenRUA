@@ -434,6 +434,25 @@ so their environment can be rebuilt; an installation made only inside a
 container does not survive its shutdown. Acquire current observations when
 continuing: saved images and measurements describe the time they were taken.
 
+## Read a previous shared conversation
+
+To look up an earlier measurement without restarting the robot, run
+`openrua history` in the project. Search by title or ID. Tab includes other
+projects and records from before OpenRUA saved project locations.
+`openrua history ID` opens a specific conversation. Add `--all` if the
+record belongs to another project or has no saved project location.
+
+This view reads the saved conversation locally. It cannot send instructions,
+start a driver or stop a running session. The files you browse with `/files`
+are the current files in the recorded workspace. They may have changed
+since the conversation. Use `/resume` inside this view to **read** another
+conversation. Exit the viewer before continuing work.
+
+For a new native terminal, keep the files you need in the project, release
+any old session that still controls the robot, then run `openrua agent`.
+Your earlier shared conversations stay in OpenRUA. Each native agent keeps
+its own chat history. Use `openrua agent --resume` in a running native session.
+
 ## Resume a conversation
 
 ```sh
@@ -481,17 +500,21 @@ session records after shutdown. It retains the external project directory.
 From an empty folder, run
 
 ```bash
-openrua agent codex
+openrua agent
 ```
 
 Trust the directory, then choose **Simulation**, **Simulation scene** and
-**panda / robosuite**. Choose **Save environment and start** to prepare
-the project and open Codex. Sign in if prompted. Ask the agent to read
+**panda / robosuite**. Pick **Codex** or another native terminal and choose
+**Save project and start**. Sign in if prompted. Ask the agent to read
 `/joint_states`. Exit the agent and choose whether to release the simulation.
+Run `openrua agent` again to reuse the saved project choices.
 
-Run the same command next time to reuse the saved environment. The agent
-you name applies to that launch. Use `openrua agents` to find other native
-terminals. To prepare the files without starting anything, use `openrua init`.
+Already know which agent to open? Use `openrua agent codex` to skip the
+agent picker. **Save environment and start** saves the environment.
+An agent named on the command line or a personal plugin selected from
+the menu applies to that launch. Use `openrua agents` to find
+other native terminals. To prepare the files without starting anything,
+use `openrua init`.
 
 For **Real robot**, choose a configuration already in this project.
 Review its drivers before starting. If you still need to set up the hardware,
@@ -504,6 +527,13 @@ any simulator before opening the terminal. If a simulator stops unexpectedly,
 release the remaining resources with `openrua down --name NAME`. You can
 then start a new environment in the same project. A new simulation starts
 with a fresh scene.
+
+If a shared session in this project may still be using the robot,
+automatic startup pauses. Check `openrua session --name NAME status`.
+If the session is live and you are ready to release its resources, run
+`openrua session --name NAME end`. A saved status alone cannot confirm
+that the drivers have stopped. This check uses existing project records.
+It cannot prevent simultaneous starts from independent terminals.
 
 The native terminal has its own conversation history. The OpenRUA
 resume picker lists shared conversations. Recorded `exec` and benchmark trials

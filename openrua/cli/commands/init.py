@@ -49,10 +49,10 @@ def run(args):
         raise UsageError(f'Cannot prepare the project: {exc}') from exc
 
 
-def choose_environment(root: Path, *, native_agent: str | None = None):
+def choose_environment(root: Path, *, native_agent: str | None = None, native_choices=()):
     """Review the project environment before saving files or starting resources."""
     result = launcher.run_screen({'mode': 'setup', 'init_only': not native_agent, 'project': str(root),
-                                  'native_agent': native_agent, 'values': {},
+                                  'native_agent': native_agent, 'native_choices': native_choices, 'values': {},
                                   'environments': startup.verified_environments()})
     if result['action'] != ('start' if native_agent else 'init'):
         return None
@@ -62,7 +62,12 @@ def choose_environment(root: Path, *, native_agent: str | None = None):
     kind = {"simulation": "sim", "real": "real"}.get(result.get("environment"))
     if native_agent and not kind:
         raise UsageError("Choose a robot or simulation configuration.")
-    return kind, {key: answers.get(key) or None for key in startup.FIELDS}
+    chosen = {key: answers.get(key) or None for key in startup.FIELDS}
+    if native_choices:
+        if answers.get("agent") not in {row["value"] for row in native_choices}:
+            raise UsageError("Choose an agent with a native terminal.")
+        chosen["agent"] = answers["agent"]
+    return kind, chosen
 
 
 def check_paths(root, values):

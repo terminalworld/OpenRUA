@@ -20,6 +20,13 @@ this coordinator. Terminal, browser and session commands use the same HTTP API.
 For a chat-first terminal with streamed replies, collapsible tools and an
 editable queue, see [Terminal chat](terminal.md). It uses this same service.
 
+## View a saved conversation
+
+Run [`openrua history`](projects.md#read-a-previous-shared-conversation)
+to read a previous chat without restarting the agent or robot. Use
+`openrua --resume` when you want to continue a shared conversation.
+Resuming a stopped project can start its simulator or drivers again.
+
 ## Start and connect
 
 For ordinary use, `openrua` creates a new session with an automatic ID;

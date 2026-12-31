@@ -42,10 +42,13 @@ export class Workspace extends Screen {
 export class History extends Screen {
   constructor(spec, terminal, host) {
     super(terminal, host);
-    this.ui.setHeading('OpenRUA · Resume', spec.scope ?? 'All projects');
-    this.ui.addChild(new Text('Choose a conversation to open.\n'
+    this.ui.setHeading(spec.offline ? 'OpenRUA · History' : 'OpenRUA · Resume', spec.scope ?? 'All projects');
+    const instructions = spec.offline
+      ? 'Read saved conversations without starting an agent or connecting to a robot.'
+      : 'Choose a conversation to open.\n'
       + 'Stopped project conversations can restart the agent and robot connection so you can continue chatting.\n'
-      + 'Records that cannot be resumed open for viewing only; you cannot send messages from those records.'
+      + 'Records that cannot be resumed open for viewing only; you cannot send messages from those records.';
+    this.ui.addChild(new Text(instructions
       + (spec.can_all ? spec.scope === 'All projects' ? '\nTab: Show this project' : '\nTab: Show all projects' : ''), 0, 1));
     if (spec.can_all) this.ui.addInputListener(data => {
       if (matchesKey(data, 'tab')) { this.finish({action: 'scope'}); return {consume: true}; }
