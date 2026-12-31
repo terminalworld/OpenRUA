@@ -34,6 +34,11 @@ on Jazzy and Humble, opening the CLI and reading joint states from the
 same sandbox in Panda simulation with a synthetic key. Online model
 requests and actual chat recovery remain unverified.
 
+**Catch a mismatched native history before setup.** If a history name
+belongs to another project or agent, `openrua agent` now tells you
+before copying templates or preparing the sandbox. Tests cover the
+first launch, switching agents and invalid storage paths.
+
 ## 0.41.0
 
 **Switch coding agents without losing your robot scene.** Save a camera

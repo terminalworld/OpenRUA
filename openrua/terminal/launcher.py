@@ -38,11 +38,14 @@ def entrypoint() -> Path:
     return entry
 
 
-def check_terminal() -> None:
+def check_terminal(*, offline: bool = False) -> None:
     # Check installation before connecting to execution resources.
     runtime()
     entrypoint()
     if not sys.stdin.isatty() or not sys.stdout.isatty():
+        if offline:
+            raise RuntimeError('Run openrua history in an interactive terminal to read saved conversations. '
+                               'This opens a read-only view without starting an agent or connecting to a robot.')
         raise RuntimeError('Terminal chat needs an interactive terminal; use --gui for the browser or session commands for non-interactive operation.')
 
 

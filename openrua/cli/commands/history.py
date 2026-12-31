@@ -15,7 +15,7 @@ def run(args):
         raise UsageError("Use openrua history [ID] [--all] without startup or resume options.")
     try:
         root = projects.resolve(args.workspace or Path.cwd())
-        launcher.check_terminal()
+        launcher.check_terminal(offline=True)
         with Application(launcher.runtime, launcher.entrypoint) as app:
             return browse(args.home, root, args.id, args.all, app.screen)
     except (OSError, ValueError, RuntimeError) as exc:

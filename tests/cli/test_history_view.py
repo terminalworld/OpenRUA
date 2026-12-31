@@ -59,6 +59,18 @@ def test_broken_project_record_does_not_hide_a_readable_journal(tmp_path, monkey
     assert not client.artifacts.root
 
 
+def test_offline_history_in_a_pipe_does_not_suggest_starting_a_session(tmp_path, monkeypatch):
+    from openrua.errors import UnavailableError
+
+    monkeypatch.setattr(command.launcher.sys.stdout, "isatty", lambda: False)
+    monkeypatch.setattr(command.launcher, "runtime", lambda: None)
+    monkeypatch.setattr(command.launcher, "entrypoint", lambda: None)
+    args = build_parser().parse_args(["--home", str(tmp_path), "history"])
+    with pytest.raises(UnavailableError, match="openrua history in an interactive terminal") as error:
+        command.run(args)
+    assert "--gui" not in str(error.value) and "read-only" in str(error.value)
+
+
 def test_history_cannot_launch_another_mode(tmp_path):
     args = build_parser().parse_args(["--home", str(tmp_path), "--setup", "history"])
     with pytest.raises(UsageError, match="startup"):

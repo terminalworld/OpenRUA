@@ -180,9 +180,12 @@ def _first_environment(root, home, values, *, history=None):
         raise UsageError("Choose a project robot or simulation before starting.")
     saved = projects.options(root, chosen, relative_to=root)
     init.check_paths(root, saved)
+    selected = chosen.get("agent") or values["agent"]
+    if history is not None and selected:
+        adapter, _ = agent_settings.resolve(home, selected)
+        native_history.verify(home, history, root, selected, adapter, allow_new=True)
     local = projects.materialize(root, {key: value or "" for key, value in saved.items()})
     # A personal plugin may live outside the project. Never publish its path as a team default.
-    selected = chosen.get("agent") or values["agent"]
     if chosen.get("agent") and paths.is_path(paths.split_pin(selected)[0]):
         local["agent"] = ""
     return expected, local, selected
@@ -227,8 +230,8 @@ def _launch(args, selected: Path, name: str, agent: str | None, prompt: str | No
         raise UsageError("The selected task suite changes the requested agent.",
                          hint="Check agent.name in the benchmark's suite_overrides before starting.")
     adapter = agents.get(cfg["name"], args.home, version=cfg.get("version"))
-    if args.history is not None:
-        native_history.directory(args.home, args.history, adapter)
+    if args.history is not None and not (first and values["agent"]):
+        native_history.verify(args.home, args.history, selected, cfg["name"], adapter, allow_new=True)
     limits = limit_overrides(args)
     # Validate the opening message before preparing images or starting drivers.
     _terminal_command(adapter, "sandbox", values["model"] or cfg.get("model") or adapter.default_model,
@@ -356,7 +359,8 @@ def _switch(args, name, agent, prompt):
     except ValueError as exc:
         raise UsageError(str(exc)) from exc
     if args.history is not None:
-        native_history.directory(args.home, args.history, adapter)
+        native_history.verify(args.home, args.history, Path(facts["project"]), settings["name"], adapter,
+                              allow_new=True)
     model = settings["model"]
     _terminal_command(adapter, "sandbox", model, "", settings["options"], facts["limits"], prompt)
     mode = "api" if key else "native"

@@ -719,6 +719,10 @@ def test_switch_requires_consent_and_rechecks_target(tmp_path, monkeypatch):
     with pytest.raises(UsageError, match="uses codex") as error:
         agent.run(build_parser().parse_args(cmd))
     assert "--switch claude-code" in error.value.hint
+    with agent.native_history.use(tmp_path, "original", project, "codex", agent.agents.get("codex")):
+        pass
+    with pytest.raises(UsageError, match="another project or agent"):
+        agent.run(build_parser().parse_args([*cmd, "--switch", "--history", "original"]))
     args = build_parser().parse_args([*cmd, "--switch", "--history", "other"])
     monkeypatch.setattr("builtins.input", lambda question: "")
     assert agent.run(args) == 0 and not calls
@@ -831,3 +835,21 @@ def test_released_and_unrelated_shared_sessions_do_not_block_a_new_project(first
     live_state.save("elsewhere", args.home, project=str(root.parent), interactive=True, status="running")
     monkeypatch.setattr(agent, "_launch", lambda *a, **kw: "requested")
     assert agent._start_robot(args, "codex", None) == "requested"
+
+
+@pytest.mark.parametrize("explicit", [True, False])
+def test_history_from_another_project_fails_before_saving_or_installing(first_launch, monkeypatch, explicit):
+    root, args = first_launch
+    original = root.parent / "original"
+    original.mkdir()
+    args.history = "desk"
+    with agent.native_history.use(args.home, args.history, original, "codex", agent.agents.get("codex")):
+        pass
+    monkeypatch.setattr(agent.init.launcher, "run_screen", lambda spec: {
+        "action": "start", "environment": "simulation",
+        "values": {"robot": "panda", "sim": "robosuite", **({} if explicit else {"agent": "codex"})}})
+    with pytest.raises(agent.UsageError, match="another project"):
+        agent._start_robot(args, "codex" if explicit else None, None)
+    assert not agent.projects.settings_path(root).exists()
+    assert not (root / ".openrua/history-id").exists()
+    assert not (root / ".openrua/configs").exists()

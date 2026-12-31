@@ -176,3 +176,20 @@ def test_history_stays_separate_after_copy_back_to_original_path(tmp_path, proje
     shutil.copytree(original, project)
     with pytest.raises(UsageError, match='another project'):
         native_history.verify(home, 'desk', project, 'codex', adapter)
+
+
+@pytest.mark.parametrize("collision", ["desk", "desk/data", "desk/project.json"])
+def test_new_history_checks_storage_without_creating_it(tmp_path, project, collision):
+    home = tmp_path / "home"
+    adapter = agents.get("codex")
+    native_history.verify(home, "desk", project, "codex", adapter, allow_new=True)
+    assert not home.exists()
+    path = home / "native-history" / collision
+    path.parent.mkdir(parents=True)
+    if collision.endswith("project.json"):
+        path.mkdir()
+    else:
+        path.write_text("keep me")
+    with pytest.raises(UsageError, match="Expected"):
+        native_history.verify(home, "desk", project, "codex", adapter, allow_new=True)
+    assert not any(project.iterdir())
