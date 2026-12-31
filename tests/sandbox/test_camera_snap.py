@@ -70,3 +70,15 @@ def test_explicit_machine_selects_current_topic(camera, tmp_path, monkeypatch):
     monkeypatch.setattr(sys, 'argv', ['cam_snap', 'wrist', str(out), '--machine', str(manifest)])
     tool.main()
     assert out.is_file()
+
+
+def test_depth_output_after_camera_options(camera, tmp_path, monkeypatch):
+    tool, message = camera
+    message.encoding = "32FC1"
+    manifest = tmp_path / "camera.yaml"
+    manifest.write_text("sensors: [{kind: camera, name: wrist, depth: /wrist/depth}]")
+    out = tmp_path / "new frame.png"
+    monkeypatch.setattr(sys, "argv", ["cam_snap", "wrist", "--machine", str(manifest), "--depth", str(out)])
+    tool.main()
+    assert out.is_file()
+    assert np.load(out.with_suffix(".npy")).shape == (2, 3)

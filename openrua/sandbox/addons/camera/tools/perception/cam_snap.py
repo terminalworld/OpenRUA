@@ -40,7 +40,7 @@ def main() -> None:
     ap.add_argument("--machine", type=Path, help="path to the machine manifest")
     ap.add_argument("--depth", action="store_true", help="the camera's depth stream")
     ap.add_argument("--timeout", type=float, default=15.0, help="seconds to wait for a frame")
-    args = ap.parse_args()
+    args = ap.parse_intermixed_args()
     import rclpy
     from cv_bridge import CvBridge
     from rclpy.qos import qos_profile_sensor_data

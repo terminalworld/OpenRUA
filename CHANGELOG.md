@@ -9,6 +9,13 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+* The camera addon now accepts the output path after options on Python
+  3.10 and 3.12, as in `cam_snap.py wrist --depth frame.png`. In existing
+  project copies, put the output path before the options or check the
+  addon update with `openrua addons check`. Your files stay in place.
+  New benchmark trials include the updated camera script and record a
+  new workspace template hash.
+
 * Project simulator images now track files reached through directory links
   in `{here}`. Changes to those files invalidate the cached image. Projects
   using `{here}`, including LIBERO-PRO, may need to build once after upgrading.
