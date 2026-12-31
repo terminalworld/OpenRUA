@@ -43,7 +43,7 @@ def stop():
     assert handle.proc.poll() is not None
     (workspace / 'driver-stopped').write_text(str(handle.proc.returncode))
     state.stopped('owned', root)
-up.open_session = lambda args: SimpleNamespace(power_off=stop,
+up.open_session = lambda args, *, owner: SimpleNamespace(power_off=stop,
     banner=lambda: 'resource owner ready', header=lambda *args: 'resource owner ready')
 args = build_parser().parse_args(['--home', str(root), mode, 'fake', '--name', 'owned',
                                   '--workspace', str(root / 'project'), '--trust-workspace'])

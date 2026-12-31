@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from contextlib import ExitStack
 import signal
 from pathlib import Path
 
@@ -72,20 +73,24 @@ def robot_request(args) -> RobotRequest:
         init_state=args.init_state,
         project=Path(args.workspace) if args.workspace else None,
         ros_domain=args.ros_domain, limits=limit_overrides(args),
-        permissions=getattr(args, "permissions", None))
+        permissions=getattr(args, "permissions", None), history=getattr(args, "history", None))
 
 
 
-def open_session(args) -> Session:
+def open_session(args, *, owner=None) -> Session:
     if args.name is None:
         args.name = DEFAULT_NAME
     notice_update(args)
-    live = open_robot(robot_request(args))
+    live = open_robot(robot_request(args), owner=owner)
     return Session(**vars(live))
 
 
 async def _run(args) -> int:
-    session = open_session(args)
+    with ExitStack() as owner:
+        return await _serve(args, open_session(args, owner=owner))
+
+
+async def _serve(args, session) -> int:
     directory = paths.sandbox_dir(args.name, args.home)
     async with serve_control(session.power_off, directory, stopped=getattr(session, 'stopped', None)) as (control, server):
         print(session.banner(), flush=True)
@@ -170,6 +175,12 @@ def add_permissions_option(p) -> None:
                    "/permissions lists supported choices")
 
 
+def add_history_option(p) -> None:
+    p.add_argument("--history", metavar="NAME",
+                   help="let the current login use this project's named native history across sessions "
+                        "(new sessions default to separate histories)")
+
+
 def add_parser(sub) -> None:
     p = sub.add_parser("up", help="bring a robot up with a sandbox terminal on it",
                        description="Bring a robot up (simulated: boot its container; "
@@ -179,5 +190,6 @@ def add_parser(sub) -> None:
                    help="robot: a type or your robot's file (openrua robots), by name "
                    "or path; default: this project's selection, else --bench's robot")
     add_options(p, default_name=argparse.SUPPRESS)
+    add_history_option(p)
     p.add_argument('--model', default=None, help="model (default: the project's or configured agent's)")
     p.set_defaults(fn=run)

@@ -512,7 +512,7 @@ usage: openrua up [-h] [--sim SIM] [--bench BENCH] [--task-suite TASK_SUITE]
                   [--internet {open,model-only}]
                   [--web-search | --no-web-search]
                   [--account-connectors | --no-account-connectors]
-                  [--model MODEL]
+                  [--history NAME] [--model MODEL]
                   [robot]
 
 Bring a robot up (simulated: boot its container; real: join its graph) and
@@ -560,6 +560,9 @@ options:
                         what your account brings beyond the CLI: its
                         connectors or apps, synced skills and plugins
                         (default: not limited)
+  --history NAME        let the current login use this project's named native
+                        history across sessions (new sessions default to
+                        separate histories)
   --model MODEL         model (default: the project's or configured agent's)
 ```
 
@@ -873,8 +876,8 @@ options:
 ## openrua agent
 
 ```
-usage: openrua agent [-h] [--name NAME] [--agent AGENT] [--resume]
-                     [--model MODEL] [--robot ROBOT] [--sim SIM]
+usage: openrua agent [-h] [--name NAME] [--history NAME] [--agent AGENT]
+                     [--resume] [--model MODEL] [--robot ROBOT] [--sim SIM]
                      [--bench BENCH] [--ros-domain ROS_DOMAIN] [--task TASK]
                      [--workspace WORKSPACE] [--trust-workspace]
                      [[agent] [message] ...]
@@ -903,6 +906,9 @@ options:
   -h, --help            show this help message and exit
   --name NAME           session to open or create (default: the newest native
                         session in this project, else a new one)
+  --history NAME        let the current login use this project's named native
+                        history across sessions (new sessions default to
+                        separate histories)
   --agent AGENT         agent, as the first word does
   --resume              open the running agent's conversation picker (default:
                         start a new chat)
@@ -1408,7 +1414,8 @@ shutdown. This command deletes those materials under ``<home>/sandboxes/``: by
 default all stopped sessions, or just ``--name``. ``--all`` can also stop
 verified simulation containers before deletion. User-supplied workspace
 directories outside the session directory, ``config.yaml`` and
-``credentials/`` are never deleted.
+``credentials/`` are never deleted. Named native histories are stored
+separately and kept.
 
 options:
   -h, --help   show this help message and exit

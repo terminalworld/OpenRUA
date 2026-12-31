@@ -9,6 +9,13 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+**Keep native history across sandbox rebuilds.** Use `--history NAME`
+with `openrua agent` or `openrua up` to keep Codex sessions or Claude
+Code project records beyond one environment. The current login can
+read the selected history. Use different names for different accounts.
+Existing commands keep their defaults. Tests cover isolation, concurrent
+use and cleanup. See [named history](docs/projects.md#keep-native-history-across-sandbox-rebuilds).
+
 **Return to a native chat.** Use `openrua agent --resume` to open the
 Codex or Claude Code conversation picker in a running native session.
 Choose `--name` when several are running. OpenRUA starts no drivers and

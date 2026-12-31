@@ -184,7 +184,8 @@ def initialize(root: Path, *, instructions_hook=None) -> None:
         if ignore.is_symlink():
             raise SandboxError(f'project ignore file must not be a symlink: {ignore}')
         lines = ignore.read_text().splitlines() if ignore.exists() else []
-        missing = [pattern for pattern in ('.openrua/runs/', '.openrua/runtime/', '.openrua/connect/', '.openrua/*.lock')
+        missing = [pattern for pattern in ('.openrua/runs/', '.openrua/runtime/', '.openrua/connect/', '.openrua/*.lock',
+                                             '.openrua/history-id')
                    if pattern not in lines]
         if missing:
             ignore.write_text('\n'.join([*lines, *missing]) + '\n')

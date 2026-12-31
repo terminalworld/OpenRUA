@@ -345,6 +345,9 @@ you trust the directory. `--resume` lists the current project's conversations;
 `--resume --all` includes every project and older records. Confirmed ended
 project conversations can reconnect to fresh resources without replaying work.
 
+[Named native histories](projects.md#keep-native-history-across-sandbox-rebuilds)
+live under `native-history/` in the OpenRUA home and survive session cleanup.
+
 Deletion is explicit: `openrua clean --name <name>` deletes one stopped
 session; `openrua clean` deletes all stopped sessions. Adding `--all` also
 stops eligible running containers before deleting their files. Sessions with a

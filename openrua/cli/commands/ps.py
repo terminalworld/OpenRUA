@@ -56,10 +56,14 @@ def run(args) -> int:
         facts = inspect_session(args.name, args.home)
         row = {key: facts.get(key) for key in ('status', 'project', 'backend', 'robot', 'service_owner')}
         row['name'] = args.name
+        if facts.get('native_history'):
+            row['native_history'] = facts['native_history']
         if args.json:
             print(json.dumps(row))
         else:
             print(f"{args.name}: {row['status']} ({row['backend']}) in {row['project']}")
+            if 'native_history' in row:
+                print(f"Native history: {row['native_history']}")
         return 0
     if args.run is not None:
         return show_run(args)
