@@ -19,7 +19,7 @@ ones when there is evidence, and briefly report changes. There is no quota of
 skills to create and no separate model task on every message or session exit.
 
 To start with an existing method, try the [camera check](projects.md#add-a-camera-check-your-agent-can-reuse).
-Run `openrua init --addons camera-check` in your project to add the skill,
+Run `openrua addons add camera-check` in your project to add the skill,
 its reference guide and the programs it uses. Customize them together.
 
 ## Find and use a method

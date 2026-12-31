@@ -65,7 +65,7 @@ def _check_skill(root, method, entries):
     name = method.parent.name
     folders = dict.fromkeys((skills.PROJECT_DIRECTORY, *project_directories()))
     roots = [('project', root / folder) for folder in folders]
-    hint = 'Choose --addons camera for the tools alone.' if name == 'camera-check' else 'Choose a different addon.'
+    hint = 'Use openrua addons add camera for the tools alone.' if name == 'camera-check' else 'Choose a different addon.'
     for _, folder in roots:
         path = folder / name
         if (path.exists() or path.is_symlink()) and (

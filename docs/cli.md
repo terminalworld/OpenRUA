@@ -92,6 +92,7 @@ start or reconnect (without a subcommand):
 | `benchmarks` | list the bundled benchmarks (or one benchmark's suites and tasks) |
 | `agents` | list the bundled agents |
 | `init` | prepare project files without starting a session |
+| `addons` | browse and add workspace tools, skills and guides |
 | `build` | build simulator, sandbox, agent and proxy images |
 | `update` | update one coding agent in an existing tool image |
 | `exec` | the agent does one task on its own; the run is recorded |
@@ -208,6 +209,72 @@ Optional workspace files
   arm           Solve IK and send joint trajectories
   gripper       Send gripper goals and check feedback
   base          Try a mobile base in simulation
+```
+
+## openrua addons
+
+```
+usage: openrua addons [-h] [-C WORKSPACE] [--trust-workspace] COMMAND ...
+
+positional arguments:
+  COMMAND
+
+options:
+  -h, --help            show this help message and exit
+  -C WORKSPACE, --workspace WORKSPACE
+                        project directory (default: current directory)
+  --trust-workspace     explicitly trust this project
+
+Optional workspace files
+  camera        Check camera streams and capture images
+  camera-check  Camera tools, a project skill and a troubleshooting guide
+  depth         Project a pixel into the world frame
+  arm           Solve IK and send joint trajectories
+  gripper       Send gripper goals and check feedback
+  base          Try a mobile base in simulation
+```
+
+| command | does |
+|---|---|
+| `list` | show available addons |
+| `add` | copy missing files without replacing local edits |
+| `check` | compare tracked files with updates in this installation |
+
+### openrua addons list
+
+```
+usage: openrua addons list [-h]
+
+options:
+  -h, --help  show this help message and exit
+```
+
+### openrua addons add
+
+```
+usage: openrua addons add [-h] [-C WORKSPACE] [--trust-workspace]
+                          NAME [NAME ...]
+
+positional arguments:
+  NAME                  one or more names from openrua addons list
+
+options:
+  -h, --help            show this help message and exit
+  -C WORKSPACE, --workspace WORKSPACE
+                        project directory (default: current directory)
+  --trust-workspace     explicitly trust this project
+```
+
+### openrua addons check
+
+```
+usage: openrua addons check [-h] [-C WORKSPACE] [--trust-workspace]
+
+options:
+  -h, --help            show this help message and exit
+  -C WORKSPACE, --workspace WORKSPACE
+                        project directory (default: current directory)
+  --trust-workspace     explicitly trust this project
 ```
 
 ## openrua build

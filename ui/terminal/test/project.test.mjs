@@ -284,3 +284,41 @@ test('connection failure keeps chat ready and held work distinct from new queued
   const pending = new PendingMessages(); pending.messages = state.messages;
   assert.match(pending.render(100).join('\n'), /Needs your review \(\/queue\): move to bowl/);
 });
+
+test('addons preview, back and explicit add leave the conversation alone', {timeout: 5000}, async t => {
+  const {chat, calls, client, terminal} = await setup(t);
+  const files = ['tools/perception/check_cameras.py', '.agents/skills/camera-check/SKILL.md'];
+  client.addons = async (operation, params) => {
+    calls.push({operation, params});
+    if (operation === 'list') return [{name: 'camera-check', description: 'Camera tools', files, warning: ''}];
+    return {added: files, kept: []};
+  };
+  await chat.submit('/addons');
+  await choose(chat, 0);
+  assert.match(chat.panel.component.render(80).join('\n'), /camera-check\/SKILL.md/);
+  terminal.rows = 18;
+  const dialog = chat.panel.component;
+  const compact = dialog.render(40);
+  assert.match(compact.join('\n'), /PgUp\/PgDn/);
+  assert.ok(compact.findIndex(line => line.includes('Add to project')) >= 0);
+  assert.ok(compact.length <= 12);
+  dialog.handleInput('\x1b[6~');
+  assert.match(dialog.render(40).join('\n'), /SKILL.md/);
+  await choose(chat, 0);
+  await choose(chat, 0);
+  chat.panel.component.handleInput('\x1b');
+  await tick();
+  assert.match(chat.panel.component.render(80).join('\n'), /Workspace addons/);
+  assert.deepEqual(calls.map(call => call.operation), ['list']);
+  await choose(chat, 0);
+  await choose(chat, 1);
+  assert.deepEqual(calls.slice(1), [{operation: 'add', params: {name: 'camera-check'}}]);
+  assert.match(chat.notice.render(100).join('\n'), /Added camera-check/);
+});
+
+test('an older session gives a host command for addons', async () => {
+  const {Client, ResponseError} = await import('../src/client.mjs');
+  const client = new Client('http://127.0.0.1:12345', 'test');
+  client.request = async () => { throw new ResponseError(404, 'unknown endpoint'); };
+  await assert.rejects(client.addons('list'), /openrua addons list/);
+});

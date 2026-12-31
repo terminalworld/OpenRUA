@@ -4,6 +4,7 @@ from pathlib import Path
 
 from openrua import agents, skills
 from openrua.errors import UsageError
+from openrua.sandbox import project
 
 
 def project_directories() -> tuple[str, ...]:
@@ -29,10 +30,7 @@ def _prepare(root: Path, home: Path, adapter, materials: Path) -> tuple[str, ...
     materials.mkdir(parents=True, exist_ok=True)
     (materials / 'skills.md').write_text(skills.instructions(root, issues))
     instructions = root / 'AGENTS.md'
-    # project.prepare has already validated and serialized initial instructions.
-    import fcntl
-    with (root / '.openrua' / 'initialize.lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with project.setup_lock(root):
         if '## OpenRUA skills' not in instructions.read_text().splitlines():
             with instructions.open('a') as stream:
                 stream.write('\n' + skills.GUIDANCE)

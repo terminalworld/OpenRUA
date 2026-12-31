@@ -173,14 +173,17 @@ version in a separate environment and keep the original project files.
 An addon is a set of ordinary project files. Choose tools, skills and
 reference material when you create your project or add them later.
 You and your agent can edit them and share the result through Git.
-Run `openrua init --help` to see the available choices.
+Run `openrua addons list` to see the choices. You can start in any project
+directory, even if you have never run `openrua init`. In the terminal chat,
+type `/addons`, choose an addon to preview its files, then select
+**Add to project**. Press Esc to go back without adding it.
 
 ### Add a camera check your agent can reuse
 
 From the project directory on the host, run
 
 ```sh
-openrua init --addons camera-check
+openrua addons add camera-check
 openrua skills show camera-check
 ```
 
@@ -201,7 +204,7 @@ reading the skill work offline.
 
 Camera projects still start with just the camera tools by default.
 If you already have a project skill named `camera-check`, OpenRUA stops
-before mixing two methods. Use `openrua init --addons camera` to keep
+before mixing two methods. Use `openrua addons add camera` to keep
 your skill and fill in missing tools.
 
 ### Add programs to your project
@@ -210,7 +213,7 @@ Start with a picture, then measure a point on the table. Keep the Panda
 simulation running. From the project directory on the host, add the depth program.
 
 ```sh
-openrua init --addons depth
+openrua addons add depth
 ```
 
 In the connected sandbox, your agent can run the new program directly.
@@ -225,7 +228,9 @@ ask your agent to explain how it computed the result. You can now change
 it, test it on a second view and commit your version.
 
 Choose several addons with
-`openrua init --addons camera,depth`. To prepare an environment without
+`openrua addons add camera depth`. To choose addons during initial setup,
+use `openrua init --robot panda --sim robosuite --addons camera-check,depth`.
+To prepare an environment without
 starter programs, use `openrua init --robot panda --sim robosuite --addons none`.
 This selection applies to that setup. Portable camera exports always include
 their two camera programs.
@@ -239,7 +244,11 @@ their two camera programs.
 | `gripper` | `tools/action/gripper_cmd.py` | Gripper goals and feedback |
 | `base` | `tools/action/base_goto.py` | A simulation example using velocity commands and odometry |
 
-Adding files alone leaves the saved environment unchanged. OpenRUA skips
+Use `openrua addons add depth -C my-project` to target another directory.
+OpenRUA asks for trust before writing to a new project. Adding files
+leaves your project instructions and saved environment unchanged. It
+adds a license alongside the files and keeps a lock and update record
+under `.openrua/`. No session starts and no program runs. OpenRUA skips
 existing files and lists them so you can check how your code works with
 the new files. The arm example imports the trajectory sender beside it.
 Motion examples can move a robot. Review both the programs and the robot's
@@ -253,13 +262,13 @@ new version, the terminal offers a reminder. To compare your files with
 the bundled sources, run this on the host.
 
 ```sh
-openrua init --check-addons
+openrua addons check
 ```
 
 The comparison includes your own edits. Ask your agent to explain the
 differences and propose a patch for review. Only apply the changes you
 want. Upgrades leave your copies and deletions alone. An explicit
-`openrua init --addons NAME` fills missing files again. Files that predate
+`openrua addons add NAME` fills missing files again. Files that predate
 the record remain yours and are excluded from the comparison.
 
 ## Use the same camera programs inside and outside OpenRUA
@@ -414,7 +423,7 @@ start your coding agent in a prepared environment with `openrua agent`.
 Older paths such as `/robot/machine.yaml` still reach the same reference
 files. **Programs now live in your project only.** If a script used
 `/robot/tools/perception/cam_snap.py`, review `tools/perception/cam_snap.py`
-in your project. If missing, run `openrua init --addons camera` on the host.
+in your project. If missing, run `openrua addons add camera` on the host.
 Update the script to use the project path and check its arguments. See
 [available programs](#add-programs-to-your-project) for the other groups.
 Review local motion settings before reusing a motion program. OpenRUA

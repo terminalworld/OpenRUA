@@ -5,7 +5,7 @@ import {SettingChanges, agentCommands, commandsFor, messageText, notice, parseCo
 import {Composer, DialogHeading, PendingMessages, Transcript, Welcome, accent, bold, editorTheme, green, muted, plain, red, selectTheme, yellow} from './view.mjs';
 import {browseWorkspace} from './workspace.mjs';
 import {answerQuestion} from './questions.mjs';
-import {projectMenu, updateReview} from './project.mjs';
+import {addonMenu, projectMenu, updateReview} from './project.mjs';
 import {robotMenu} from './robot.mjs';
 import {modelPicker} from './model.mjs';
 import {surface} from './surface.mjs';
@@ -204,11 +204,9 @@ export class Chat {
 
   picker(title, items, select, options = {}) {
     const menu = selection(items, Math.max(2, Math.min(options.requestId ? 6 : 8, this.rows() - 12)),
-      {explicit: Boolean(options.requestId || options.explicit)});
-    const initial = items.findIndex(item => item.value === options.selected);
-    if (initial >= 0) menu.setSelectedIndex(initial);
+      {selected: options.selected, explicit: Boolean(options.requestId || options.explicit), showDetail: options.showDetail});
     const box = new Container();
-    const heading = new DialogHeading(title, options.requestId, () => this.rows(), () => this.ui.requestRender());
+    const heading = new DialogHeading(title, options.requestId, () => this.rows(), () => this.ui.requestRender(), options.paged);
     box.addChild(heading); box.addChild(items.length ? menu : new Text(options.empty || 'Nothing to show yet.', 0, 1));
     box.addChild(new Text(muted(`↑/↓ Select · Enter Confirm · Esc ${options.onCancel ? 'Back' : 'Close'}`), 0, 1));
     box.handleInput = data => { if (!heading.handleInput(data)) menu.handleInput(data); };
@@ -494,6 +492,7 @@ export class Chat {
     const state = this.controller.state;
     const writable = () => { if (this.client.readOnly) throw new Error('You can view this conversation, but you cannot send messages here.'); };
     return {
+      addons: async () => { writable(); await addonMenu(this); },
       project: async () => projectMenu(this),
       robot: async args => robotMenu(this, args),
       help: async () => {

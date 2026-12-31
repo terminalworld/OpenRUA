@@ -317,8 +317,9 @@ def check(dist: Path, version: str) -> None:
                      "simulation/Dockerfile", "environment/Dockerfile", "OpenRUA-LICENSE",
                      "tools/perception/check_cameras.py", "tools/perception/cam_snap.py"):
             assert (root / "panda" / name).is_file(), name
-        run("-m", "openrua", "--home", str(root / "preview-home"), "init", "tools-project",
-            "--addons", "camera-check,depth,arm,gripper,base")
+        run("-m", "openrua", "--home", str(root / "preview-home"), "addons", "add",
+            "-C", "tools-project", "--trust-workspace", "camera-check", "depth", "arm", "gripper", "base")
+        assert not (root / "tools-project/AGENTS.md").exists()
         method = root / "tools-project/.agents/skills/camera-check"
         assert (method / "references/cameras.md").is_file()
         run("-m", "openrua", "--home", str(root / "preview-home"), "skills", "-C",

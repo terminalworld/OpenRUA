@@ -178,3 +178,24 @@ export async function projectMenu(chat) {
       });
   });
 }
+
+export async function addonMenu(chat) {
+  const items = await chat.client.addons('list');
+  const browse = selected => chat.picker('Workspace addons',
+    items.map(item => ({value: item.name, label: plain(item.name), description: plain(item.description)})),
+    name => {
+      const item = items.find(entry => entry.name === name);
+      const title = [plain(item.name), 'Only missing files will be added. Nothing will run.',
+        plain(item.warning), ...item.files.map(plain)].join('\n').trim();
+      chat.picker(title, [{value: 'back', label: 'Back'}, {value: 'add', label: 'Add to project'}],
+        async key => {
+          if (key === 'back') return browse(name);
+          const {added, kept} = await chat.client.addons('add', {name});
+          const result = added.length ? [`Added ${plain(name)} to this project.`] : ['All files are already present.'];
+          if (added.length && kept.length) result.push(`Kept your existing files: ${kept.map(plain).join(', ')}`);
+          if (added.some(path => path.endsWith('/SKILL.md'))) result.push('Open a new session if the skill is missing from the agent menu.');
+          chat.say(result.join('\n'));
+        }, {explicit: true, paged: true, onCancel: () => browse(name)});
+    }, {selected, showDetail: true});
+  browse();
+}

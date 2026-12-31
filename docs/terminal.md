@@ -141,6 +141,7 @@ the robot.
 | Enter / Ctrl+J | Send / insert newline |
 | `/tools` | Expand or collapse a tool call, with its details and output |
 | `/files` | Browse saved workspace files |
+| `/addons` | Preview optional tools, skills and guides and add missing files to this project |
 | `/project` | Browse skills and reports, start or cancel a review, manage periodic plans, and inspect candidates |
 | `/watch` | See the robot's cameras live: the session's browser address and key to open it with (a terminal shows no video) |
 | `/robot` | Inspect connection status/logs, build images, or update the connection in this conversation |
