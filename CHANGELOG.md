@@ -7,43 +7,61 @@ removed, a default that changes what a run does, an incompatible plugin
 contract) raises b; any other release raises c. Changes collect under
 Unreleased until a release is cut, and the release decides its number.
 
-## Unreleased
+## 0.38.0
 
-* [Personalize your workspace](docs/projects.md#personalize-your-workspace)
-  with optional tools, skills and guides. Try `openrua addons add camera-check`
-  to give your agent a reusable camera check, or choose `camera depth`
-  for programs alone. Browse with `openrua addons list` or preview and add files
-  with `/addons` in terminal chat. The default camera setup stays the same.
-  Review updates with `openrua addons check`. Your edits stay in place.
-  Project sessions expose current machine facts at `.openrua/runtime/machine.yaml`.
-  Move any files you already store in `.openrua/runtime/` before starting
-  a session. Older `/robot/machine.yaml` references still work. If your
-  programs call `/robot/tools/`, [switch to project copies](docs/projects.md#run-your-project-programs).
-  Project startup no longer installs a second set of example programs.
-* Depth and motion starters accept `--machine`. Project motion tools use
-  the live manifest by default. The base example now parses tolerances
-  separately from its pose. The trial template hash changes with these
-  source revisions. Use the original release to reproduce earlier trials.
-* Check a session started with `openrua up` from another terminal with
-  `openrua ps --name NAME`. Use `openrua down --name NAME` to release it.
-* [Browse examples by task](examples/README.md). The new [camera walkthrough](examples/first-view.md)
+**Add a camera check to a project you already use.** Run
+`openrua addons add camera-check` in the project directory to get camera
+tools, a skill your agent can reuse and a troubleshooting guide.
+[Try the camera check](https://github.com/terminalworld/OpenRUA/blob/v0.38.0/docs/projects.md#add-a-camera-check-your-agent-can-reuse)
+without running `init` again.
+
+### Upgrade notes
+
+- Project sessions now use your own programs. If scripts or instructions
+  refer to `/robot/tools/`, [switch to the copies in your project](https://github.com/terminalworld/OpenRUA/blob/v0.38.0/docs/projects.md#run-your-project-programs).
+  Run `git grep -n -F /robot/tools/` to find tracked references.
+  Use `openrua addons add camera` for missing camera programs.
+- Move any files you keep in `.openrua/runtime/` before starting a session.
+  Each sandbox mounts its current machine description there as
+  `.openrua/runtime/machine.yaml`. The old `/robot/machine.yaml` path still works.
+- Codex now uses the sandbox CLI's default model for your account when
+  you have no model selected. Saved and explicit selections take precedence.
+  Clear a stale project choice with `openrua config set --model null`.
+  Pin a model with `--model` for repeatable comparisons.
+- Changes to the bundled programs change the trial template hash.
+  Use the original release to reproduce earlier trials.
+
+### Working in your project
+
+- [Personalize your workspace](https://github.com/terminalworld/OpenRUA/blob/v0.38.0/docs/projects.md#personalize-your-workspace)
+  with `openrua addons list` or preview the files with `/addons` in terminal
+  chat. For camera and depth programs alone, run `openrua addons add camera depth`.
+  The default camera setup stays the same. Review updates with
+  `openrua addons check`. Your edits stay in place.
+- [Browse examples by task](https://github.com/terminalworld/OpenRUA/blob/v0.38.0/examples/README.md).
+  The [camera walkthrough](https://github.com/terminalworld/OpenRUA/blob/v0.38.0/examples/first-view.md)
   shows how to capture table and wrist images in simulation without a model
   login, then reuse the same project to measure depth.
-* Codex runs without a selected model use the sandbox CLI's default model for your account.
-  Your saved model and explicit selections still take precedence. If Codex
-  rejects an unavailable model, `openrua exec` explains how to change it.
-  To clear an old project selection, run `openrua config set --model null`.
-  Pin a model with `--model` for repeatable comparisons.
-* Run summaries and the isolated trials example label the scene score when
-  you give the agent a different task. Codex summaries include the model
-  reported in the native turn context when available.
-* Setup shows the configured default separately from your project choice.
+- Depth and motion programs accept `--machine`. Project motion tools read
+  the current machine description by default. The base example now parses
+  tolerances separately from its pose.
+- Check a session started with `openrua up` from another terminal with
+  `openrua ps --name NAME`. Use `openrua down --name NAME` to release it.
+- Setup shows the configured default separately from your project choice.
   The chat status line shows one startup indicator while the robot connects.
+- If Codex rejects an unavailable model, `openrua exec` explains how to
+  change it. Run summaries and the isolated trials example label the scene
+  score when you give the agent a different task. Codex summaries include
+  the model reported in the native turn context when available.
+
+### Validation
 
 Checked both camera views in separate Panda simulation runs, direct ROS 2
 topic discovery, depth projection and resource cleanup after `exec` and `down`.
-Verified in Panda simulation with Codex and Claude Code reading each other's
-camera programs. Checked model selection and exit in an 80 by 24 terminal.
+Verified that Codex and Claude Code could read each other's camera programs
+in simulation. Checked model selection and exit in an 80 by 24 terminal.
+Tested adding files in a plain directory and a customized 0.37.0 project,
+and previewing and adding files in 40 and 92 column terminals.
 
 ## 0.37.0
 
