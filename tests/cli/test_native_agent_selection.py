@@ -538,3 +538,103 @@ def test_native_terminal_refuses_unsupported_access_controls(name, key):
     adapter = agents.get(name)
     with pytest.raises(UsageError, match="cannot disable"):
         agent._terminal_command(adapter, "box", adapter.default_model, "", {}, {key: False}, None)
+
+
+@pytest.fixture
+def first_launch(tmp_path, monkeypatch):
+    project = tmp_path / "project"
+    project.mkdir()
+    home = tmp_path / "personal"
+    home.mkdir()
+    monkeypatch.setattr(agent.docker_setup, "ensure", lambda: pytest.fail("unexpected startup"))
+    return project, build_parser().parse_args(["--home", str(home), "agent", "--trust-workspace",
+                                               "--workspace", str(project)])
+
+
+def test_native_setup_cancel_keeps_project_empty(first_launch, monkeypatch):
+    root, args = first_launch
+    monkeypatch.setattr(agent.init.launcher, "run_screen", lambda spec: {"action": "quit"})
+    assert agent._start_robot(args, "codex", None) is None
+    assert not list(root.iterdir())
+
+
+def test_native_first_start_uses_only_the_terminal_plugin(first_launch, monkeypatch):
+    root, args = first_launch
+    manifest = plugin(root)
+    prompts = []
+    def choose(spec):
+        prompts.append(spec["native_agent"])
+        return {"action": "start", "environment": "simulation", "values": {"robot": "panda", "sim": "robosuite"}}
+    class ReachedPreparation(Exception):
+        pass
+    def prepare():
+        raise ReachedPreparation
+    monkeypatch.setattr(agent.init.launcher, "run_screen", choose)
+    monkeypatch.setattr(agent.docker_setup, "ensure", prepare)
+    for _ in range(2):
+        with pytest.raises(ReachedPreparation):
+            agent._start_robot(args, str(manifest), None)
+    assert prompts == ["custom-display"]
+    saved = agent.projects.selection(root)
+    assert not saved["agent"]
+    assert saved["sim"].startswith(str(root))
+    assert (root / "tools/perception/check_cameras.py").is_file()
+
+
+def test_native_simulation_choice_rejects_a_real_benchmark_before_saving(first_launch, monkeypatch):
+    from openrua.errors import UsageError
+
+    root, args = first_launch
+    (root / "robot.yaml").write_text(
+        "type: panda\nmachine:\n  backend: {kind: real, discovery: {network: host}}\n"
+        "  cameras: {list: []}\n  gripper: {holds_partway: true, effort_honoured: true}\n")
+    (root / "custom.yaml").write_text(
+        "entry_point: capbench\ntask: {benchmark: custom, suites: [example]}\nrobot: ./robot.yaml\n")
+    monkeypatch.setattr(agent.init.launcher, "run_screen", lambda spec: {
+        "action": "start", "environment": "simulation", "values": {"bench": "./custom.yaml"}})
+    with pytest.raises(UsageError, match="does not match"):
+        agent._start_robot(args, "codex", None)
+    assert not agent.projects.settings_path(root).exists()
+
+
+def test_native_setup_does_not_save_when_terminal_cannot_start(first_launch, monkeypatch):
+    from openrua.errors import UsageError
+
+    root, args = first_launch
+    monkeypatch.setattr(agent.init.launcher, "run_screen", lambda spec: {
+        "action": "start", "environment": "simulation", "values": {"robot": "panda", "sim": "robosuite"}})
+    args.history = ".."
+    with pytest.raises(UsageError, match="history name"):
+        agent._start_robot(args, "codex", None)
+    assert not agent.projects.settings_path(root).exists()
+
+
+def test_native_review_does_not_allow_a_suite_to_switch_agents(first_launch, monkeypatch):
+    from openrua.errors import UsageError
+
+    root, args = first_launch
+    (root / "custom.yaml").write_text(
+        "entry_point: capbench\ntask: {benchmark: custom, suites: [first]}\n"
+        "robot: panda\nsimulator: robosuite\n"
+        "suite_overrides: {first: {agent: {name: claude-code}}}\n")
+    monkeypatch.setattr(agent.init.launcher, "run_screen", lambda spec: {
+        "action": "start", "environment": "simulation", "values": {"bench": "./custom.yaml"}})
+    with pytest.raises(UsageError, match="changes the requested agent"):
+        agent._start_robot(args, "codex", None)
+    assert not agent.projects.settings_path(root).exists()
+
+
+def test_native_simulation_cannot_save_a_real_default_suite(first_launch, monkeypatch):
+    from openrua.errors import UsageError
+
+    root, args = first_launch
+    args.task_suite = "other"
+    (root / "custom.yaml").write_text(
+        "entry_point: capbench\ntask: {benchmark: custom, suites: [first, other]}\n"
+        "robot: panda\nsimulator: robosuite\nsuite_overrides:\n  first:\n    machine:\n"
+        "      backend: {kind: real, discovery: {network: host}, simulator: null, image: null, gpus: null}\n")
+    monkeypatch.setattr(agent.init.launcher, "run_screen", lambda spec: {
+        "action": "start", "environment": "simulation", "values": {"bench": "./custom.yaml"}})
+    with pytest.raises(UsageError, match="does not match"):
+        agent._start_robot(args, "codex", None)
+    assert not agent.projects.settings_path(root).exists()

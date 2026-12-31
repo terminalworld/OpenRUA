@@ -476,6 +476,27 @@ Conversation journals, execution endpoints and native profiles remain under
 `~/.openrua/launches/<session>/`. `openrua clean` can delete those private
 session records after shutdown. It retains the external project directory.
 
+### Start directly in your coding agent's terminal
+
+From an empty folder, run
+
+```bash
+openrua agent codex
+```
+
+Trust the directory, then choose **Simulation**, **Simulation scene** and
+**panda / robosuite**. Choose **Save environment and start** to prepare
+the project and open Codex. Sign in if prompted. Ask the agent to read
+`/joint_states`. Exit the agent and choose whether to release the simulation.
+
+Run the same command next time to reuse the saved environment. The agent
+you name applies to that launch. Use `openrua agents` to find other native
+terminals. To prepare the files without starting anything, use `openrua init`.
+
+For **Real robot**, choose a configuration already in this project.
+Review its drivers before starting. If you still need to set up the hardware,
+start with [connecting a robot](connect.md).
+
 `openrua agent` and `openrua up` use the same project-directory convention.
 Without an explicit `--name`, `agent` looks for a robot running in the current
 project. OpenRUA checks the selected session's owner, agent sandbox and

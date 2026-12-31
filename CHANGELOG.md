@@ -9,6 +9,13 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+**Start a new project in your agent's own terminal.** Run
+`openrua agent codex` in an empty folder and choose an environment.
+Review it before saving and starting. The next launch uses the saved
+environment. Use `openrua init` to prepare files only. Tests cover
+cancellation, a native terminal plugin, reopening a Panda project and
+rejecting a real robot configuration selected as a simulation.
+
 **Keep access settings when starting a native terminal.** Earlier versions
 could accept network limits and scene options before `agent` and silently
 start with defaults. Pass them directly to `openrua agent` for a new session.

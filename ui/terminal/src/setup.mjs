@@ -8,7 +8,8 @@ export class Setup extends Screen {
     super(terminal, host);
     this.spec = spec; this.values = {...spec.values};
     this.authentication = {...spec.authentication}; this.positions = new Map();
-    this.initOnly = spec.init_only;
+    this.nativeAgent = spec.native_agent;
+    this.environmentOnly = spec.init_only || Boolean(this.nativeAgent);
     this.previousEnvironment = spec.previous_environment;
     this.intent = spec.intent || 'start';
     this.agentStep = spec.agent_step ?? spec.view === 'agent-step';
@@ -37,7 +38,7 @@ export class Setup extends Screen {
   }
   submit(action) {
     const view = this.view === 'Environment' && !this.previousEnvironment ? 'environment' : 'review';
-    this.finish({action, values: {...this.values}, intent: this.intent, view, agent_step: this.agentStep});
+    this.finish({action, ...(this.nativeAgent ? {environment: this.environmentKind} : {}), values: {...this.values}, intent: this.intent, view, agent_step: this.agentStep});
   }
   list(path, title, items, select, back, {selected, summary = [], close = false} = {}) {
     this.body.clear(); this.view = path;
@@ -62,11 +63,13 @@ export class Setup extends Screen {
       this.intent = 'start';
     }
     this.list('Environment', 'Choose your environment', [
-      {value: 'real', label: 'Real robot', description: this.initOnly ? 'Use a configuration in this project' : 'Use a project configuration or connect a robot'},
+      {value: 'real', label: 'Real robot', description: this.environmentOnly ? 'Use a configuration in this project' : 'Use a project configuration or connect a robot'},
       {value: 'simulation', label: 'Simulation', description: 'Explore a scene or work on a benchmark task'},
-      this.initOnly ? {value: 'empty', label: 'Empty project', description: 'Choose an environment later'}
-        : {value: 'history', label: 'Resume a conversation…'},
+      ...(this.nativeAgent ? [] : [this.environmentOnly
+        ? {value: 'empty', label: 'Empty project', description: 'Choose an environment later'}
+        : {value: 'history', label: 'Resume a conversation…'}]),
     ], value => {
+      this.environmentKind = value;
       if (value === 'real') this.real();
       else if (value === 'simulation') this.simulation();
       else if (value === 'empty') { this.values = {}; this.menu(); }
@@ -74,7 +77,7 @@ export class Setup extends Screen {
     }, () => this.previousEnvironment ? this.menu() : this.finish(), {close: !this.previousEnvironment});
   }
   real() {
-    if (this.initOnly) {
+    if (this.environmentOnly) {
       this.values = {};
       return this.edit('robot', 'Robot configuration path in this project', true, () => this.environment());
     }
@@ -113,13 +116,22 @@ export class Setup extends Screen {
   menu() {
     this.previousEnvironment = null;
     this.agentStep = false;
-    const empty = this.initOnly ? 'Empty project' : 'Not selected';
+    const empty = this.environmentOnly ? 'Empty project' : 'Not selected';
     const prefix = this.spec.project && this.spec.project + '/';
     const paths = (this.values.bench ? [this.values.bench] : [this.values.robot, this.values.sim])
       .filter(Boolean).map(value => prefix && value.startsWith(prefix) ? './' + value.slice(prefix.length) : value);
     const environment = this.intent === 'connect' ? 'Real robot / New connection'
       : paths.join(paths.some(value => value.includes('/')) ? '\n  ' : ' / ') || empty;
-    if (this.initOnly) {
+    if (this.nativeAgent) {
+      return this.list('Review', 'Start this robot session?', [
+        {value: 'start', label: 'Save environment and start'},
+        {value: 'environment', label: 'Change environment…'},
+      ], value => value === 'start' ? this.submit('start') : this.environment(), () => this.environment(),
+      {summary: [plain(environment), muted(`Open ${plain(this.nativeAgent)} in this project.`),
+        muted(this.environmentKind === 'simulation' ? 'OpenRUA will start the simulation.'
+          : 'OpenRUA may start the drivers in your robot configuration.')]});
+    }
+    if (this.environmentOnly) {
       return this.list('Review', 'Prepare project files?', [
         {value: 'init', label: 'Save project files'},
         {value: 'environment', label: 'Change environment…'},
@@ -149,7 +161,7 @@ export class Setup extends Screen {
       `  ${plain(this.authentication[this.values.agent]?.title || this.values.agent || 'Configured default agent')} · ${plain(this.modelLabel())}`]});
   }
   chooseAgent(step = true, close = false) {
-    if (this.initOnly) return this.menu();
+    if (this.environmentOnly) return this.menu();
     this.agentStep = step;
     const names = [...(this.spec.choices.agent || [])];
     const current = this.authentication[this.values.agent];
