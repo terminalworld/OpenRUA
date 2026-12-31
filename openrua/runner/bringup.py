@@ -27,19 +27,11 @@ from openrua.sandbox.down import down as sandbox_down
 from openrua.sandbox.up import up as sandbox_up
 from openrua.sandbox.up import write_peers as sandbox_peers
 
-# ROS_STATIC_PEERS exists only from Iron on; Humble's Fast DDS ignores
-# it. The portable equivalent is a Fast DDS initial-peers profile; DNS
-# names resolve inside it, so container names work as-is. Humble's Fast
-# DDS resolves them too, but only after printing an IP_LOCATOR format
-# error in every process that loads the profile (each ros2 command the
-# agent runs), so a simulated robot on a distro outside NAMES_RESOLVE
-# gets addresses instead (bring_up). Both sides of a multicast-less
-# network get a rendered copy (robot container and sandbox). Initial peers replace Fast DDS's default discovery peer, the
-# multicast group, so it is listed again: without it the processes inside
-# one container (bridge, robot_state_publisher, move_group; or two of the
-# agent's own nodes) never discover each other.
+# Humble needs a Fast DDS profile for unicast discovery. Both Humble and
+# Jazzy can log IP_LOCATOR errors for long Docker names in XML, so use the
+# container addresses once both ends exist. Keep the default multicast peer
+# so ROS processes inside each container can still discover one another.
 DDS_DEFAULT_MULTICAST = "239.255.0.1"
-NAMES_RESOLVE = ("jazzy",)   # distros whose Fast DDS takes a name in a locator quietly
 
 FASTDDS_PEERS_XML = """<?xml version="1.0" encoding="UTF-8" ?>
 <profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
@@ -119,7 +111,7 @@ def sandbox_reachability(backend: dict, network: str, robot_name: str,
     ``sandbox.up`` keyword arguments.
 
     A simulated robot shares the internal docker network with the sandbox;
-    the two find each other by container name through a static peer. An
+    the two find each other through static peers on that network. An
     open internet then means joining a routed network as well
     (INTERNET_NETWORK: OpenRUA's own, so no other container on this host
     shares the sandbox's ROS 2 traffic). A real robot is on the host's
@@ -132,8 +124,9 @@ def sandbox_reachability(backend: dict, network: str, robot_name: str,
     ``none`` (read-only graph probing), ``open`` or ``proxy:<url>``.
     """
     if backend.get("kind") != "real":
+        # The simulator address is available only after its container starts.
         return {"network": network, "static_peer": robot_name,
-                "peers_xml": peers_profile([robot_name]), "internet": internet,
+                "peers_xml": peers_profile([]), "internet": internet,
                 "networks": routed_networks(backend, internet), "env": ()}
     if internet.startswith("proxy:"):
         internet = "proxy:" + agent_proxy_url(backend, internet.split(":", 1)[1])
@@ -162,14 +155,21 @@ def start_episode(machine: robot.Handle, init_state_id: int, *, cancelled=None) 
     return machine.rpc({"cmd": "task_info"}, **options)
 
 
-def address_on(container: str, network: str, timeout_s: float = 30.0) -> str:
+def address_on(container: str, network: str, timeout_s: float = 30.0, *,
+               stopped: Callable[[], str | None] | None = None) -> str:
     """``container``'s IPv4 address on ``network``, once docker has given
     it one (a container started a moment ago may not have it yet)."""
     form = f'{{{{with index .NetworkSettings.Networks "{network}"}}}}{{{{.IPAddress}}}}{{{{end}}}}'
     deadline = time.monotonic() + timeout_s
     while True:
-        r = subprocess.run(["docker", "inspect", "--format", form, container],
-                           capture_output=True, text=True)
+        if stopped and (reason := stopped()):
+            raise UnavailableError(reason)
+        try:
+            r = subprocess.run(["docker", "inspect", "--format", form, container],
+                               capture_output=True, text=True, timeout=max(0, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired as exc:
+            raise UnavailableError(f"Docker did not report the address of {container} on {network}.",
+                                   hint=f"docker inspect {container}") from exc
         if r.returncode == 0:
             # Docker can print "invalid IP" between create and network attachment.
             try:
@@ -314,8 +314,7 @@ def bring_up(cfg: dict, dest: Path, sim_name: str, sandbox_name: str,
              recovery=None) -> tuple[Path, robot.Handle, int, str]:
     """Write the config, start the sandbox, then the robot.
 
-    Sandbox first: the robot's ROS_STATIC_PEERS must resolve the
-    sandbox's name at participant creation (mutual unicast discovery).
+    Start the sandbox first so the simulator can discover it by address.
     The resolved config is written once as ``dest/config.yaml`` and every
     party reads that same file; files the robot opens by path are copied
     next to it first (resolve_robot_files).
@@ -384,6 +383,12 @@ def prepare_sandbox(cfg: dict, dest: Path, sim_name: str, sandbox_name: str,
     return config_path, ros_domain, cid
 
 
+def set_sim_peer(sandbox_id: str, machine: robot.Handle, network: str) -> None:
+    """Write the simulator address before the sandbox starts its ROS processes."""
+    address = address_on(machine.container_id, network, stopped=machine.stopped)
+    sandbox_peers(sandbox_id, peers_profile([address]))
+
+
 def start_robot(cfg: dict, config_path: Path, sim_name: str, sandbox_name: str,
                 task_suite: str | None, task_id: int | None, network: str,
                 ros_domain: int, robot_log: Path,
@@ -393,15 +398,10 @@ def start_robot(cfg: dict, config_path: Path, sim_name: str, sandbox_name: str,
     """Start a robot against an existing sandbox; leave that sandbox on failure."""
     backend = cfg.get("machine", {}).get("backend", {})
     dest = config_path.parent
-    # Addresses instead of names where Fast DDS complains about names: the
-    # robot's profile gets the sandbox's (up already), the sandbox's is
-    # rewritten with the robot's once its container exists, before
-    # anything in the sandbox starts a ros2 process.
-    by_address = backend.get("kind") == "sim" and \
-        backend.get("ros_distro", "jazzy") not in NAMES_RESOLVE
+    simulated = backend.get("kind") == "sim"
     machine = None
     try:
-        sandbox_peer = address_on(sandbox_id, network) if by_address else sandbox_name
+        sandbox_peer = address_on(sandbox_id, network) if simulated else sandbox_name
         machine = robot.up(
             backend,
             name=sim_name,
@@ -423,8 +423,8 @@ def start_robot(cfg: dict, config_path: Path, sim_name: str, sandbox_name: str,
         )
         if recovery:
             recovery.started(machine.proc)
-        if by_address:
-            sandbox_peers(sandbox_id, peers_profile([address_on(machine.container_id, network)]))
+        if simulated:
+            set_sim_peer(sandbox_id, machine, network)
         if wait_ready:
             machine.wait_ready()
     except BaseException:

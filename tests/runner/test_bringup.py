@@ -16,7 +16,7 @@ def test_simulated_robot_shares_the_internal_network():
     r = bringup.sandbox_reachability({"kind": "sim"}, "openrua-internal", "rc-1-sim",
                                      "proxy:http://openrua-proxy-ab12cd34:8888")
     assert r["network"] == "openrua-internal" and r["static_peer"] == "rc-1-sim"
-    assert "<address>rc-1-sim</address>" in r["peers_xml"]
+    assert r["peers_xml"] == bringup.peers_profile([])
     assert r["internet"] == "proxy:http://openrua-proxy-ab12cd34:8888" and r["env"] == ()
     assert r["networks"] == ()       # the proxy is its only way out
 
@@ -279,7 +279,6 @@ def test_failed_driver_shutdown_still_cleans_sandbox_after_startup_error(tmp_pat
 
 
 def test_an_open_internet_creates_and_joins_the_routed_network(tmp_path, monkeypatch):
-    from types import SimpleNamespace
     created, joined = [], []
     monkeypatch.setattr(bringup, "resolve_robot_files", lambda *a: None)
     monkeypatch.setattr(bringup.record, "write_config", lambda *a: tmp_path / 'config.yaml')
@@ -290,8 +289,7 @@ def test_an_open_internet_creates_and_joins_the_routed_network(tmp_path, monkeyp
     monkeypatch.setattr(bringup, "claim_domain", claim)
     monkeypatch.setattr(bringup, "sandbox_up",
                         lambda cfg, ws, **kw: joined.append((kw["internet"], kw["networks"])))
-    monkeypatch.setattr(bringup.robot, "up", lambda *a, **k: SimpleNamespace(
-        wait_ready=lambda: None, shutdown=lambda: None))
+    monkeypatch.setattr(bringup, "start_robot", lambda *a, **kw: None)
     cfg = {'machine': {'backend': {'kind': 'sim', 'sandbox_image': 'img'}}}
     bringup.ensure_networks(cfg['machine']['backend'], 'open')
     bringup.bring_up(cfg, tmp_path, 'rc-sim', 'rc-sandbox', None, None,
@@ -301,7 +299,6 @@ def test_an_open_internet_creates_and_joins_the_routed_network(tmp_path, monkeyp
 
 
 def test_a_proxied_sandbox_joins_no_routed_network(tmp_path, monkeypatch):
-    from types import SimpleNamespace
     created, joined = [], []
     monkeypatch.setattr(bringup, "resolve_robot_files", lambda *a: None)
     monkeypatch.setattr(bringup.record, "write_config", lambda *a: tmp_path / 'config.yaml')
@@ -312,8 +309,7 @@ def test_a_proxied_sandbox_joins_no_routed_network(tmp_path, monkeypatch):
     monkeypatch.setattr(bringup, "claim_domain", claim)
     monkeypatch.setattr(bringup, "sandbox_up",
                         lambda cfg, ws, **kw: joined.append((kw["internet"], kw["networks"])))
-    monkeypatch.setattr(bringup.robot, "up", lambda *a, **k: SimpleNamespace(
-        wait_ready=lambda: None, shutdown=lambda: None))
+    monkeypatch.setattr(bringup, "start_robot", lambda *a, **kw: None)
     cfg = {'machine': {'backend': {'kind': 'sim', 'sandbox_image': 'img'}}}
     bringup.ensure_networks(cfg['machine']['backend'], 'model-only')
     bringup.bring_up(cfg, tmp_path, 'rc-sim', 'rc-sandbox', None, None, 'openrua-internal',
@@ -409,3 +405,54 @@ def test_unconfirmed_claim_releases_just_its_own_container(monkeypatch):
     with pytest.raises(bringup.UnavailableError, match='Could not confirm'):
         bringup.claim_domain('net', None, lambda domain: ('mine', 'my-id'), stopped.append)
     assert stopped == ['my-id']
+
+
+@pytest.mark.parametrize("distro", ["jazzy", "humble"])
+def test_simulation_uses_both_container_addresses_before_readiness(tmp_path, monkeypatch, distro):
+    from types import SimpleNamespace
+
+    events = []
+    def address(cid, network, **kwargs):
+        assert network == "internal"
+        return {"sandbox-id": "192.0.2.1", "sim-id": "192.0.2.2"}[cid]
+
+    def launch(backend, **options):
+        events.append(options["peers_xml"])
+        return SimpleNamespace(container_id="sim-id", stopped=lambda: None, wait_ready=lambda: events.append("ready"))
+
+    monkeypatch.setattr(bringup, "address_on", address)
+    monkeypatch.setattr(bringup.robot, "up", launch)
+    monkeypatch.setattr(bringup, "sandbox_peers", lambda cid, xml: events.append((cid, xml)))
+    cfg = {"machine": {"backend": {"kind": "sim", "ros_distro": distro}}}
+    bringup.start_robot(cfg, tmp_path / "config.yaml", "long-simulation-name", "long-sandbox-name",
+                        None, None, "internal", 7, tmp_path / "robot.log", sandbox_id="sandbox-id")
+    assert events == [bringup.peers_profile(["192.0.2.1"]),
+                      ("sandbox-id", bringup.peers_profile(["192.0.2.2"])), "ready"]
+
+
+def test_simulator_exit_during_address_lookup_releases_the_robot(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    stopped = iter([None, "simulator exited with 3"])
+    cleanup = []
+    machine = SimpleNamespace(container_id="sim", stopped=lambda: next(stopped),
+                              shutdown=lambda: cleanup.append("sim"))
+    monkeypatch.setattr(bringup.robot, "up", lambda *a, **kw: machine)
+    def inspect(cmd, **kw):
+        return SimpleNamespace(returncode=0, stdout="192.0.2.1" if cmd[-1] == "sandbox" else "")
+    monkeypatch.setattr(bringup.subprocess, "run", inspect)
+    monkeypatch.setattr(bringup.time, "sleep", lambda _: None)
+    with pytest.raises(bringup.UnavailableError, match="simulator exited with 3"):
+        bringup.start_robot({"machine": {"backend": {"kind": "sim"}}}, tmp_path / "config.yaml",
+                            "sim", "box", None, None, "internal", 7, tmp_path / "robot.log",
+                            sandbox_id="sandbox")
+    assert cleanup == ["sim"]
+
+
+def test_address_lookup_bounds_docker_inspect(monkeypatch):
+    def timeout(cmd, **kw):
+        assert 0 < kw["timeout"] <= 2
+        raise bringup.subprocess.TimeoutExpired(cmd, kw["timeout"])
+    monkeypatch.setattr(bringup.subprocess, "run", timeout)
+    with pytest.raises(bringup.UnavailableError, match="Docker did not report"):
+        bringup.address_on("sim", "internal", timeout_s=2)
