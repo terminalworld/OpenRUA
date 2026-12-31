@@ -255,6 +255,10 @@ def test_existing_session_reconnects_without_reading_changed_defaults(tmp_path, 
     assert opened == [(client, 'openrua')]
     with pytest.raises(UsageError, match='startup options'):
         start.run(args(tmp_path, '--gui', '--name', 'openrua', '--agent', 'codex'))
+    with pytest.raises(UsageError, match='startup options'):
+        start.run(args(tmp_path, '--gui', '--name', 'openrua', '--no-web-search'))
+    with pytest.raises(UsageError, match='new-session settings'):
+        start.run(args(tmp_path, '--gui', '--resume', 'openrua', '--internet', 'model-only'))
 
 
 def test_retained_directory_is_not_overwritten(tmp_path, monkeypatch):
@@ -667,3 +671,17 @@ def test_setup_allows_declining_required_update_before_preparation(action, tmp_p
                             check_version=offer, prepare=stop, sign_in=stop, connect=stop)
     assert result is None
     assert calls == [("claude-code", action == "connect")]
+
+
+def test_restricted_setup_cannot_save_connection_settings_or_reopen_history(tmp_path, monkeypatch):
+    from openrua.terminal import launcher
+
+    def setup(values, *pos, **callbacks):
+        with pytest.raises(UsageError, match="requires host access"):
+            callbacks["save_connect"](values)
+        with pytest.raises(UsageError, match="keeps its access settings"):
+            pos[7]("old")
+
+    monkeypatch.setattr(launcher, "setup", setup)
+    monkeypatch.setattr(start.connect, "save_values", lambda *a: pytest.fail("unexpected save"))
+    start.setup_project(args(tmp_path, "--internet", "model-only"), tmp_path)

@@ -170,7 +170,7 @@ def add_options(p, *, default_name=DEFAULT_NAME) -> None:
 def add_permissions_option(p) -> None:
     """How a shared conversation's agent starts (openrua, serve); the native
     terminal (``openrua agent``) keeps the CLI's own prompting."""
-    p.add_argument("--permissions", default=None, metavar='MODE',
+    p.add_argument("--permissions", default=argparse.SUPPRESS, metavar='MODE',
                    help="selected agent's native permission mode; the plugin supplies its default; "
                    "/permissions lists supported choices")
 

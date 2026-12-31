@@ -203,9 +203,26 @@ sandboxes are on, so no other container shares its ROS 2 traffic; a real
 robot's sandbox is on the host network). Turn one on for a session with
 `--internet model-only`, `--no-web-search` or `--no-account-connectors`.
 
+When starting a new native session, pass those flags to `agent` directly.
+For example, in a configured project you can run
+
+```bash
+openrua agent codex --internet model-only --no-web-search --no-account-connectors
+```
+
+On real robots the sandbox shares the host network. Only clients that
+honor the proxy settings use the allowlist. The agent plugin handles web
+tools and account features, so support for those controls depends on the
+plugin. Codex and Claude Code support both controls. Kimi and ZCode
+decline a native terminal that requests either restriction. Choose command
+permissions inside the native terminal. When joining
+an existing session, omit startup options and check its recorded settings
+with `openrua ps --name NAME`. Robot setup through `connect` requires host
+access and cannot apply these settings.
+
 A recorded run (`openrua exec`, or a benchmark trial under `openrua bench`)
-applies its config's `protocol.limits`, by default all three: the agent
-reaches its model service and nothing else. A benchmark config may change
+applies its config's `protocol.limits`. By default it requests the model
+proxy and disables search and connectors where supported. A benchmark config may change
 them, and the same flags on `openrua exec` or `openrua bench` override them
 for a run (`--internet open`, `--web-search`, `--account-connectors`). The run's `config.json` and each
 trial's record say which applied; a session's `provenance.json` records
