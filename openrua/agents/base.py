@@ -30,15 +30,21 @@ if TYPE_CHECKING:
     from openrua.agents.conversation import Conversation
 
 
+# Python and the sandbox's grep -E must identify the same release.
+_VERSION_CORE = r"[0-9]+([.][0-9]+)+"
+_VERSION = _VERSION_CORE + r"([A-Za-z0-9_+.-]*[A-Za-z0-9])?"
+
+
 def version_from_output(text: str | None) -> str | None:
     """Read a release number from a native CLI version response."""
-    found = re.search(r'[0-9]+(?:[.][0-9]+)+', text or '')
+    found = re.search(_VERSION, text or '')
     return found.group() if found else None
 
 
 def version_numbers(text: str | None) -> tuple[int, ...] | None:
-    found = version_from_output(text)
-    return tuple(int(x) for x in found.split('.')) if found else None
+    """Keep the numeric comparison used for update offers and minimum versions."""
+    found = re.search(_VERSION_CORE, text or '')
+    return tuple(int(x) for x in found.group().split('.')) if found else None
 
 
 def saved_permissions(agent, facts: dict, state: dict | None = None) -> str | None:
@@ -371,12 +377,12 @@ class Agent:
         if not (self.version or self.min_version):
             return ('sandbox_cli_version', self.version_probe() + ' >/dev/null')
         # No single quotes inside: the whole check is one bash -c '...'.
-        parts = [f'v="$({self.version_probe()} | grep -oE "[0-9]+([.][0-9]+)+" | head -1)"',
+        parts = [f'v="$({self.version_probe()} | grep -oE "{_VERSION}" | head -1)"',
                  '[ -n "$v" ]']
         if self.version:
             parts.append(f'[ "$v" = "{self.version}" ]')
         if self.min_version:
-            parts.append(f'printf "%s\\n%s\\n" {self.min_version} "$v" | sort -V -C')
+            parts.append(f'printf "%s\\n%s\\n" {self.min_version} "$v" | grep -oE "^{_VERSION_CORE}" | sort -V -C')
         return ("sandbox_cli_version", "bash -c '" + " && ".join(parts) + "'")
 
     def installation_check(self) -> tuple[str, str] | None:

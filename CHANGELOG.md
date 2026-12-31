@@ -9,6 +9,12 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+**Keep the full CLI version when checking an agent.** A release candidate
+such as `0.4.0-rc.2` now matches that exact pin and no longer passes
+a check for `0.4.0`. Kimi and ZCode use this same exact check.
+Tests compare the recorded version with the shell
+check used during installation and startup. Older records are unchanged.
+
 **Keep session profiles outside the project.** Starting a robot session
 now rejects a private sandbox directory inside the workspace, including
 when a symlink points there. If you used a project directory as `--home`,
