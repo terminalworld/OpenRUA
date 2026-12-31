@@ -188,9 +188,10 @@ gets it in `prepare_profile(..., limits=...)` and
 
 ### Preparing a native profile
 
-Since 0.8.0, both interactive startup and benchmark
-trials call `Agent.prepare_profile(source, dest, require_credentials=True,
-limits=None)`.
+Interactive sessions and trials that use an agent with a native login call
+`Agent.prepare_profile(source, dest, require_credentials=True, limits=None)`.
+A trial with a token file passes `require_credentials=False`. Benchmark
+checks and script replay skip profile preparation and collection.
 The default preserves the existing JSON-settings and shared-credential-file
 layout; existing plugins do not need to override it. The package-level
 `openrua.agents.prepare_profile` tuple helper remains available for compatibility.
