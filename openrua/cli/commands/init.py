@@ -10,13 +10,16 @@ from openrua.cli import portable, workspace
 from openrua.config import compose, paths, projects, startup
 from openrua.errors import OpenRUAError, UsageError
 from openrua.runner import addons, project_setup
-from openrua.sandbox import project, workspace as template
+from openrua.sandbox import project
 from openrua.terminal import launcher
 
 
 def add_parser(sub):
-    parser = sub.add_parser('init', help='prepare project files without starting a session',
-                            description='Prepare the current directory or a chosen folder. '
+    choices = '\n'.join(f'  {name:<14}{text}' for name, text in addons.DESCRIPTIONS.items())
+    parser = sub.add_parser('init', formatter_class=argparse.RawDescriptionHelpFormatter,
+                            epilog=f'Optional workspace files\n{choices}',
+                            help='prepare project files without starting a session',
+                            description='Prepare the current directory or a chosen folder.\n'
                             'Use openrua on its own to set up and start a session.')
     parser.add_argument('directory', nargs='?', type=Path, help='project directory (default: current directory)')
     parser.add_argument('--trust-workspace', action='store_true', default=argparse.SUPPRESS,
@@ -30,8 +33,8 @@ def add_parser(sub):
                         help='include private ROS discovery addresses for a real robot camera client')
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--addons', metavar='NAMES',
-                       help='copy missing project files from a comma-separated list of '
-                            + ', '.join(template.ADDON_NAMES) + ' or none (default: camera for camera projects)')
+                       help='copy missing files from one or more addons, such as camera,depth. '
+                            'Camera projects start with camera unless you choose another set or none.')
     group.add_argument('--check-addons', action='store_true',
                        help='show changes to installed starters without modifying the project')
     parser.set_defaults(fn=run)
@@ -84,7 +87,7 @@ def initialize(args):
     overrides = {key: getattr(args, key) for key in startup.FIELDS}
     explicit = any(overrides.values())
     if selected is not None and not explicit:
-        return report(root, selected, project_setup.add_tools(root, selected))
+        return report(root, selected, project_setup.add_files(root, selected))
     saved = projects.selection(root)
     interactive = sys.stdin.isatty() and sys.stdout.isatty()
     if interactive and not explicit and not (saved.get('robot') or saved.get('bench')):
@@ -112,7 +115,7 @@ def initialize(args):
         resolved = compose(values['robot'], values['sim'] or None, values['bench'], args.home)
         created = project_setup.save(root, {key: value or '' for key, value in values.items()},
                                      resolved.cfg, args.home, selected=selected)
-        if new and args.robot and args.sim and not args.bench and (selected is None or 'camera' in selected):
+        if new and args.robot and args.sim and not args.bench and 'tools/perception/cam_snap.py' in created:
             # Preserve the portable camera example created by the original command.
             sensors = project_setup.camera_sensors(resolved.cfg, keep_pattern=True)
             if sensors:
@@ -126,10 +129,13 @@ def initialize(args):
 def report(root, selected, created):
     if selected:
         if created:
-            print('Added ' + ', '.join(created))
+            print('Added to your project\n  ' + '\n  '.join(created))
         kept = [str(path) for path in addons.sources(selected) if str(path) not in created]
         if kept:
             print('Kept your existing files: ' + ', '.join(kept))
+        for path in created:
+            if path.endswith('/SKILL.md'):
+                print(f'In the project, run openrua skills show {Path(path).parent.name} to read the skill.')
         if set(selected) & {'arm', 'gripper', 'base'}:
             print('Review the programs together and verify the motion settings before use.')
     print(f'Project ready in {root}. Run openrua there to start a session.')

@@ -49,7 +49,7 @@ def camera_sensors(cfg, *, keep_pattern=False):
 HEADER = '# Generated from the saved project environment. Run openrua init to refresh.\n'
 
 
-def add_tools(root: Path, names) -> list[str]:
+def add_files(root: Path, names) -> list[str]:
     initialize(root)
     with (root / '.openrua/initialize.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)

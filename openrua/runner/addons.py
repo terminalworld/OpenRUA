@@ -8,16 +8,30 @@ import os
 from pathlib import Path
 import tempfile
 
+from openrua import skills
 from openrua.errors import UsageError
 from openrua.runner import check_cameras
+from openrua.runner.skills import project_directories
 from openrua.sandbox import workspace
 
 
+DESCRIPTIONS = {
+    'camera': 'Check camera streams and capture images',
+    'camera-check': 'Camera tools, a project skill and a troubleshooting guide',
+    'depth': 'Project a pixel into the world frame',
+    'arm': 'Solve IK and send joint trajectories',
+    'gripper': 'Send gripper goals and check feedback',
+    'base': 'Try a mobile base in simulation',
+}
+
+
 def sources(names):
+    if 'camera-check' in names and 'camera' not in names:
+        names = (*names, 'camera')
     files = {}
     for name in names:
-        if name not in workspace.ADDON_NAMES:
-            raise UsageError(f'Unknown addon {name!r}. Choose from {", ".join(workspace.ADDON_NAMES)}.')
+        if name not in DESCRIPTIONS:
+            raise UsageError(f'Unknown addon {name!r}. Choose from {", ".join(DESCRIPTIONS)}.')
         files.update(workspace.addon_files(name))
     if 'camera' in names:
         files[Path('tools/perception/check_cameras.py')] = Path(check_cameras.__file__)
@@ -45,15 +59,37 @@ def _baseline(root):
     return path, entries
 
 
+def _check_skill(root, method, entries):
+    """Keep a method and its references together, including native definitions."""
+    target = root / method
+    name = method.parent.name
+    folders = dict.fromkeys((skills.PROJECT_DIRECTORY, *project_directories()))
+    roots = [('project', root / folder) for folder in folders]
+    hint = 'Choose --addons camera for the tools alone.' if name == 'camera-check' else 'Choose a different addon.'
+    for _, folder in roots:
+        path = folder / name
+        if (path.exists() or path.is_symlink()) and (
+                str(method) not in entries or path.resolve() != target.parent.resolve()):
+            raise UsageError(f'Kept the existing project skill directory {path}.',
+                             hint=hint)
+    for skill in skills.catalog(roots, boundary=root):
+        if skill.name == name and Path(skill.path).resolve() != target.resolve():
+            raise UsageError(f'This project already defines {name} in {skill.path}.',
+                             hint=hint)
+
+
 def copy(root, names, *, portable=False):
     """Only claim files we actually created. The caller holds the setup lock."""
     files = sources(names)
+    if not portable:
+        record, entries = _baseline(root)
+        for rel in files:
+            if rel.match(f'{skills.PROJECT_DIRECTORY}/*/SKILL.md'):
+                _check_skill(root, rel, entries)
     targets = {_target(root, rel): src for rel, src in files.items()}
     license_text = distribution('openrua').read_text('licenses/LICENSE')
     if license_text:
         license_path = _target(root, Path('OpenRUA-LICENSE'))
-    if not portable:
-        record, entries = _baseline(root)
     created = {}
     for target, source in targets.items():
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -89,7 +125,7 @@ def updates(root):
     if not entries:
         return {}
     changes = {}
-    for rel, source in sources(workspace.ADDON_NAMES).items():
+    for rel, source in sources(DESCRIPTIONS).items():
         if str(rel) not in entries:
             continue
         digest = hashlib.sha256(source.read_bytes()).hexdigest()

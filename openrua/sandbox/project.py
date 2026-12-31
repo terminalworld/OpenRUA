@@ -37,7 +37,7 @@ describe earlier observations and machines.
 
 For project tools that support it, pass --machine .openrua/runtime/machine.yaml.
 Review the code and confirm motion settings with the operator before moving.
-Optional starters can be copied on the host with openrua init --addons NAME.
+Add optional tools, skills and guides on the host with openrua init --addons NAME.
 Run openrua init --help for the available names.
 
 For an upgrade, run openrua config check from this directory on the host

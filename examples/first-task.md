@@ -135,7 +135,7 @@ ignore.
 
 In a project, start with its README and programs in `tools/`. Read
 `.openrua/runtime/machine.yaml` for the current connection. See
-[robot projects](../docs/projects.md#add-programs-to-your-project).
+[workspace addons](../docs/projects.md#personalize-your-workspace).
 
 ## 3. What a session looks like
 

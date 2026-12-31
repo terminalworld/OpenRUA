@@ -168,7 +168,43 @@ the robot. Verify drivers, calibration and motion separately before a hardware
 run. If you need to reproduce an older run, install the project's recorded
 version in a separate environment and keep the original project files.
 
-## Add programs to your project
+## Personalize your workspace
+
+An addon is a set of ordinary project files. Choose tools, skills and
+reference material when you create your project or add them later.
+You and your agent can edit them and share the result through Git.
+Run `openrua init --help` to see the available choices.
+
+### Add a camera check your agent can reuse
+
+From the project directory on the host, run
+
+```sh
+openrua init --addons camera-check
+openrua skills show camera-check
+```
+
+This adds the camera tools, a [project skill](skills.md) and a guide
+to diagnosing missing streams. The skill lives in
+`.agents/skills/camera-check/SKILL.md`. Open the file to review it or
+add notes about your cameras. The guide travels with the skill in
+`references/cameras.md`.
+
+In your next connected OpenRUA session, ask your agent
+
+> Check all the cameras together. Which streams are sending data?
+> Leave the drivers running and don't save pictures.
+
+You can also select `$camera-check` in Codex or `/camera-check` in
+Claude Code. The check needs a ROS 2 connection. Adding the files and
+reading the skill work offline.
+
+Camera projects still start with just the camera tools by default.
+If you already have a project skill named `camera-check`, OpenRUA stops
+before mixing two methods. Use `openrua init --addons camera` to keep
+your skill and fill in missing tools.
+
+### Add programs to your project
 
 Start with a picture, then measure a point on the table. Keep the Panda
 simulation running. From the project directory on the host, add the depth program.
@@ -188,7 +224,7 @@ depth, camera intrinsics and TF. Open `tools/perception/px2world.py` and
 ask your agent to explain how it computed the result. You can now change
 it, test it on a second view and commit your version.
 
-An addon is a set of ordinary source files. Choose several with
+Choose several addons with
 `openrua init --addons camera,depth`. To prepare an environment without
 starter programs, use `openrua init --robot panda --sim robosuite --addons none`.
 This selection applies to that setup. Portable camera exports always include
@@ -197,6 +233,7 @@ their two camera programs.
 | Addon | Files in your project | What you can inspect or change |
 | :--- | :--- | :--- |
 | `camera` | `tools/perception/check_cameras.py`, `cam_snap.py` | Stream checks and image capture |
+| `camera-check` | Camera tools and `.agents/skills/camera-check/` | A reusable stream check and troubleshooting guide |
 | `depth` | `tools/perception/px2world.py` | Pixel projection into the world frame |
 | `arm` | `tools/action/ik_move.py`, `fjt_send.py` | IK and joint trajectories |
 | `gripper` | `tools/action/gripper_cmd.py` | Gripper goals and feedback |
