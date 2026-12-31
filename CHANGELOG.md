@@ -9,6 +9,11 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+**Reuse a matching project simulator after an upgrade.** Automatic session
+setup checks the project inputs, bridge and ROS base recipe before giving
+an existing local image the new version's tag. Explicit builds still use
+Docker. Tests cover matching builds, changed files and missing labels.
+
 **Read ROS output in simulation without spurious address errors.**
 OpenRUA writes the containers' network addresses to Fast DDS profiles
 on Jazzy and Humble, including after an agent switch. If the simulator

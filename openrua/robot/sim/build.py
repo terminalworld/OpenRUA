@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import subprocess
 import sys
 import tempfile
@@ -29,6 +30,7 @@ from openrua.robot.sim import install as installer
 _HERE = Path(__file__).resolve().parent
 
 LABEL_FINGERPRINT = "openrua.install_sha256"
+LABEL_BASE = "openrua.dockerfile_sha256"
 LABEL_VERSION = "openrua.version"
 LABEL_COMMIT = "openrua.commit"
 
@@ -57,6 +59,31 @@ def image_exists(tag: str) -> bool:
     return r.returncode == 0
 
 
+def matching_images(install: dict, name: str):
+    """Yield ID, version and tags of local builds with matching base and install recipes."""
+    dockerfile, files = installer.render(install, name)
+    # Docker stages linked directories recursively, while the digest skips them.
+    if "here" in files and any(p.is_symlink() and p.is_dir() for p in files["here"].rglob("*")):
+        return
+    distro = install.get("ros_distro", "jazzy")
+    base = hashlib.sha256((_HERE / f"Dockerfile.{distro}").read_bytes()).hexdigest()
+    recipe = installer.fingerprint(dockerfile, files)
+    found = subprocess.run(
+        ["docker", "image", "ls", "--quiet", "--no-trunc", "--filter", f"label={LABEL_FINGERPRINT}={recipe}"],
+        capture_output=True, text=True, timeout=30, check=True)
+    ids = list(dict.fromkeys(found.stdout.split()))
+    if not ids:
+        return
+    details = subprocess.run(["docker", "image", "inspect", *ids],
+                             capture_output=True, text=True, timeout=30, check=True)
+    for image in json.loads(details.stdout):
+        labels = image["Config"].get("Labels") or {}
+        version = labels.get(LABEL_VERSION)
+        if (version and version != __version__ and labels.get(LABEL_FINGERPRINT) == recipe
+                and labels.get(LABEL_BASE) == base):
+            yield image["Id"], version, image.get("RepoTags") or []
+
+
 def build_base(distro: str = "jazzy", tag: str | None = None) -> tuple[str, str]:
     """Build the ROS base image from Dockerfile.<distro>; returns (tag, digest)."""
     dockerfile = _HERE / f"Dockerfile.{distro}"
@@ -65,7 +92,7 @@ def build_base(distro: str = "jazzy", tag: str | None = None) -> tuple[str, str]
         raise RuntimeError(f"no Dockerfile for distro '{distro}' (have {have})")
     tag = tag or installer.base_image(distro)
     labels = {
-        "openrua.dockerfile_sha256": hashlib.sha256(dockerfile.read_bytes()).hexdigest(),
+        LABEL_BASE: hashlib.sha256(dockerfile.read_bytes()).hexdigest(),
         "openrua.built_utc": datetime.now(timezone.utc).isoformat(),
     }
     return tag, _docker_build(dockerfile, _HERE, tag, labels)

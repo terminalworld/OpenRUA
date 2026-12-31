@@ -22,7 +22,7 @@ def file_digest(path: Path) -> str:
     return digest.hexdigest()
 
 
-def install_digest(install: dict) -> str:
+def project_image_key(name: str, install: dict, *, version: str = __version__) -> str:
     def content(value, key=''):
         if isinstance(value, dict):
             return {name: content(item, name) for name, item in value.items()
@@ -32,7 +32,8 @@ def install_digest(install: dict) -> str:
         if key in {'requirements', 'patch', 'here'} and value:
             return file_digest(Path(value))
         return value
-    return hashlib.sha256(json.dumps([__version__, content(install)], sort_keys=True).encode()).hexdigest()
+    digest = hashlib.sha256(json.dumps([version, content(install)], sort_keys=True).encode())
+    return name + '-' + digest.hexdigest()[:16]
 
 
 def driver_images(backend: dict) -> None:

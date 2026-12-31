@@ -24,7 +24,7 @@ from pydantic import BaseModel, ValidationError
 
 from openrua import containers
 from openrua.config import paths
-from openrua.config.inputs import driver_images, install_digest
+from openrua.config.inputs import driver_images, project_image_key
 from openrua.config.schema import (SIM_CAMERA, Benchmark, CameraType, Machine,
                                    ResolvedConfig, RobotInstance, RobotInstanceOverType,
                                    RobotType, SimulatorProfile, UserConfig, sim_image)
@@ -256,7 +256,7 @@ def image_owner(sim: str, bench: str | None = None) -> str:
     source = image_source(sim, bench)
     if source.is_relative_to(paths.package_config_path().parent.resolve()):
         return source.stem
-    return source.stem + '-' + install_digest(install_for(sim, bench))[:16]
+    return project_image_key(source.stem, install_for(sim, bench))
 
 
 def join_notes(*layers: dict | None) -> dict:
