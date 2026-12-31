@@ -206,7 +206,7 @@ export class Chat {
     const menu = selection(items, Math.max(2, Math.min(options.requestId ? 6 : 8, this.rows() - 12)),
       {selected: options.selected, explicit: Boolean(options.requestId || options.explicit), showDetail: options.showDetail});
     const box = new Container();
-    const heading = new DialogHeading(title, options.requestId, () => this.rows(), () => this.ui.requestRender());
+    const heading = new DialogHeading(title, options.requestId, () => this.rows(), () => this.ui.requestRender(), options.paged);
     box.addChild(heading); box.addChild(items.length ? menu : new Text(options.empty || 'Nothing to show yet.', 0, 1));
     box.addChild(new Text(muted(`↑/↓ Select · Enter Confirm · Esc ${options.onCancel ? 'Back' : 'Close'}`), 0, 1));
     box.handleInput = data => { if (!heading.handleInput(data)) menu.handleInput(data); };

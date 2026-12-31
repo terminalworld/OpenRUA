@@ -9,7 +9,8 @@ export {accent, bold, green, muted, red, yellow} from './theme.mjs';
 export const plain = value => String(value ?? '').replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '');
 const configName = value => plain(value).split(/[\\/]/).at(-1).replace(/\.ya?ml$/i, '');
 export class DialogHeading {
-  constructor(title, requestId, rows, redraw) {
+  constructor(title, requestId, rows, redraw, paged = false) {
+    this.paged = paged || Boolean(requestId);
     this.body = new Text(plain(title), 0, requestId ? 0 : 1);
     this.requestId = requestId; this.rows = rows; this.redraw = redraw;
     this.offset = 0; this.lines = []; this.height = 4;
@@ -17,15 +18,18 @@ export class DialogHeading {
   invalidate() { this.body.invalidate(); }
   render(width) {
     this.lines = this.body.render(width);
-    if (!this.requestId) return this.lines;
-    this.height = Math.max(2, Math.floor(this.rows() / 5));
+    if (!this.paged) return this.lines;
+    // Keep the project header, status, two choices and key hints visible.
+    this.height = Math.max(2, this.requestId ? Math.floor(this.rows() / 5) : this.rows() - 13);
     this.offset = Math.max(0, Math.min(this.offset, this.lines.length - this.height));
     const shown = this.lines.slice(this.offset, this.offset + this.height);
+    if (!this.requestId) return this.lines.length <= this.height ? shown
+      : [...shown, muted(`PgUp/PgDn · ${this.offset + 1}-${this.offset + shown.length} of ${this.lines.length}`)];
     return ['', yellow(bold('Your response is needed')), '', ...shown,
       ...(this.lines.length > shown.length ? [muted(`PgUp/PgDn read details · lines ${this.offset + 1}-${this.offset + shown.length} of ${this.lines.length}`)] : []), ''];
   }
   handleInput(data) {
-    if (!this.requestId || this.lines.length <= this.height) return false;
+    if (!this.paged || this.lines.length <= this.height) return false;
     const delta = matchesKey(data, 'pageDown') ? this.height : matchesKey(data, 'pageUp') ? -this.height : 0;
     if (!delta) return false;
     this.offset = Math.max(0, Math.min(this.offset + delta, this.lines.length - this.height));

@@ -286,7 +286,7 @@ test('connection failure keeps chat ready and held work distinct from new queued
 });
 
 test('addons preview, back and explicit add leave the conversation alone', {timeout: 5000}, async t => {
-  const {chat, calls, client} = await setup(t);
+  const {chat, calls, client, terminal} = await setup(t);
   const files = ['tools/perception/check_cameras.py', '.agents/skills/camera-check/SKILL.md'];
   client.addons = async (operation, params) => {
     calls.push({operation, params});
@@ -296,6 +296,14 @@ test('addons preview, back and explicit add leave the conversation alone', {time
   await chat.submit('/addons');
   await choose(chat, 0);
   assert.match(chat.panel.component.render(80).join('\n'), /camera-check\/SKILL.md/);
+  terminal.rows = 18;
+  const dialog = chat.panel.component;
+  const compact = dialog.render(40);
+  assert.match(compact.join('\n'), /PgUp\/PgDn/);
+  assert.ok(compact.findIndex(line => line.includes('Add to project')) >= 0);
+  assert.ok(compact.length <= 12);
+  dialog.handleInput('\x1b[6~');
+  assert.match(dialog.render(40).join('\n'), /SKILL.md/);
   await choose(chat, 0);
   await choose(chat, 0);
   chat.panel.component.handleInput('\x1b');
