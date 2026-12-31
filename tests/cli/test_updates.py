@@ -163,6 +163,7 @@ def test_fullscreen_update_does_not_run_after_continue_and_retains_skip_policy(w
     state, home = world
     offer = updates.offer_for(selection(), home, NOW)
     class App:
+        progress = staticmethod(pytest.fail)
         def screen(self, spec):
             assert spec['mode'] == 'update' and spec['phase'] == 'offer'
             return {'action': 'skip'}
@@ -224,3 +225,97 @@ def test_setup_minimum_uses_only_local_version(world):
     assert offer.required and offer.target == "2.1.251"
     assert updates.required_update(dict(selected, version="2.1.300"), "image", home) is None
     assert state["fetches"] == 0
+
+
+def test_slow_registry_keeps_the_local_minimum_and_cannot_change_a_skip(world, monkeypatch):
+    import threading
+
+    state, home = world
+    state["installed"] = "2.1.197"
+    workers = []
+    release = threading.Event()
+    original = updates.urllib.request.urlopen
+
+    def stall(*args, **kwargs):
+        workers.append(threading.current_thread())
+        release.wait(4)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(updates, "REGISTRY_WAIT_S", 0.05)
+    monkeypatch.setattr(updates.urllib.request, "urlopen", stall)
+    monkeypatch.setattr(updates, "upgrade_command", lambda: None)
+    try:
+        offer, = updates.offers(selection(), home)
+        assert offer.required and offer.target == "2.1.251"
+        assert state["fetches"] == 0
+        updates.skip_version(home, "claude-code", state["latest"])
+    finally:
+        release.set()
+    worker, = workers
+    worker.join(2)
+    assert not worker.is_alive()
+    assert "latest" not in updates._read(home)["claude-code"]
+    assert updates._read(home)["claude-code"]["skipped"] == state["latest"]
+
+
+def test_broken_response_reuses_cached_release_and_retries_later(world, monkeypatch):
+    from http.client import IncompleteRead
+
+    state, home = world
+    assert updates.offer_for(selection(), home, NOW).latest == "2.1.320"
+    calls = []
+
+    def broken(*args, **kwargs):
+        calls.append(1)
+        raise IncompleteRead(b"")
+
+    monkeypatch.setattr(updates.urllib.request, "urlopen", broken)
+    later = NOW + timedelta(days=2)
+    for when in (later, later + timedelta(minutes=1), later + updates.RETRY_AFTER):
+        assert updates.offer_for(selection(), home, when).latest == "2.1.320"
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("cache", ['[]', '{"claude-code": 4}', '{"claude-code": {"checked": null, "latest": 42}}'])
+def test_cache_failures_do_not_hide_required_upgrades(world, monkeypatch, cache):
+    state, home = world
+    state["installed"] = "2.1.197"
+    updates._cache(home).write_text(cache)
+    monkeypatch.setattr(updates, "upgrade_command", lambda: None)
+
+    def cannot_write(*args):
+        raise OSError("read only")
+
+    monkeypatch.setattr(updates, "_write", cannot_write)
+    offer, = updates.offers(selection(), home)
+    assert offer.required and offer.target == "2.1.320"
+
+
+def test_skip_while_fetching_survives_refresh(world, monkeypatch):
+    state, home = world
+    original = updates.urllib.request.urlopen
+
+    def skip(*args, **kwargs):
+        updates.skip_version(home, "claude-code", state["latest"])
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(updates.urllib.request, "urlopen", skip)
+    assert updates.offer_for(selection(), home, NOW) is None
+    assert updates._read(home)["claude-code"]["skipped"] == state["latest"]
+
+
+def test_skip_for_this_start_when_preference_cannot_be_saved(world, monkeypatch):
+    _, home = world
+    offer = updates.offer_for(selection(), home, NOW)
+
+    def busy(*args):
+        raise BlockingIOError
+
+    monkeypatch.setattr(updates, "_write", busy)
+    lines = []
+    assert updates.ask(offer, home, read=lambda _: "3", show=lines.append)
+    assert "could not save" in lines[-1]
+    lines.clear()
+    app = NS(screen=lambda _: {"action": "skip"}, progress=lines.append)
+    assert updates.present(offer, home, app)
+    assert "could not save" in lines[-1]

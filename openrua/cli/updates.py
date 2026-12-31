@@ -1,7 +1,7 @@
 """Offer newer releases at start, as coding agents' own terminals do.
 
 Two things can be out of date: OpenRUA itself, and the agent CLI in the
-sandbox image. At most once a day each one's newest release is read
+sandbox image. A successful release check is cached for a day
 (OpenRUA's from PyPI, the agent's from its manifest's
 ``latest_release``); when what is installed is older, ``openrua`` asks:
 update now, skip, or skip until the next version. Updating OpenRUA runs
@@ -17,9 +17,11 @@ version (``agent.version``) is never offered one either.
 
 from __future__ import annotations
 
+import fcntl
 import json
 import subprocess
 import sys
+import threading
 import urllib.request
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -33,6 +35,8 @@ from openrua.sandbox import SandboxError
 from openrua.sandbox.check import cli_result
 
 CHECK_EVERY = timedelta(days=1)
+RETRY_AFTER = timedelta(minutes=15)
+REGISTRY_WAIT_S = 0.75
 PACKAGE = "openrua"
 PACKAGE_RELEASES = "https://pypi.org/pypi/openrua/json"   # newest as info.version
 
@@ -67,15 +71,25 @@ def _cache(home: Path | None) -> Path:
 
 def _read(home: Path | None) -> dict:
     try:
-        return json.loads(_cache(home).read_text())
+        data = json.loads(_cache(home).read_text())
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if isinstance(v, dict)}
+        return {}
     except (OSError, ValueError):
         return {}
 
 
-def _write(home: Path | None, data: dict) -> None:
+def _write(home: Path | None, name: str, changes: dict) -> None:
+    """Merge only the changed fields after a lookup. Never lock across a request."""
+    from openrua.runner.record import write_json
+
     path = _cache(home)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2) + "\n")
+    with path.with_suffix(".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        data = _read(home)
+        data.setdefault(name, {}).update(changes)
+        write_json(path, data)
 
 
 def addon_notice(root: Path, home: Path) -> str:
@@ -87,54 +101,76 @@ def addon_notice(root: Path, home: Path) -> str:
         if not changes:
             return ''
         offered = {str(rel): digest for rel, (_, digest) in changes.items()}
-        cache = _read(home)
-        if not isinstance(cache, dict) or not isinstance(cache.setdefault('addons', {}), dict):
+        if _read(home).get("addons", {}).get(str(root)) == offered:
             return ''
-        seen = cache['addons']
-        if seen.get(str(root)) == offered:
-            return ''
-        seen[str(root)] = offered
-        _write(home, cache)
+        _write(home, "addons", {str(root): offered})
     except (OSError, ValueError, UsageError):
         # An optional update check must not block opening the conversation.
         return ''
     return 'Updated starter files are available. Review with openrua addons check on the host.'
 
 
+def _fetch_release(url: str, field) -> str | None:
+    """Bound the full wait, including DNS and retries across addresses.
+
+    Only the caller touches the cache. A late response cannot undo a skip
+    or delay process exit.
+    """
+    result = None
+
+    def fetch():
+        nonlocal result
+        try:
+            with urllib.request.urlopen(url, timeout=REGISTRY_WAIT_S) as answer:
+                value = field(json.load(answer))
+            if isinstance(value, str) and paths.valid_agent_version(value) and version_numbers(value):
+                result = value
+        except Exception:  # An optional network check must stay quiet in the terminal.
+            return
+
+    worker = threading.Thread(target=fetch, daemon=True)
+    worker.start()
+    worker.join(REGISTRY_WAIT_S)
+    return result
+
+
 def _latest(name: str, url: str | None, home: Path | None, now: datetime | None,
             field=lambda body: body.get("version")) -> str | None:
-    """``name``'s newest release from ``url``, read at most once a day;
-    None when unknown (no URL, no network): then nothing is offered."""
+    """Reuse the last known version when a registry is slow or offline."""
     if not url:
         return None
     now = now or datetime.now(timezone.utc)
-    data = _read(home)
-    seen = data.get(name, {})
+    seen = _read(home).get(name, {})
+    cached = seen.get("latest")
+    if not isinstance(cached, str) or not paths.valid_agent_version(cached):
+        cached = None
     try:
-        fresh = now - datetime.fromisoformat(seen["checked"]) < CHECK_EVERY
-    except (KeyError, ValueError):
-        fresh = False
-    if fresh:
-        return seen.get("latest")
+        age = now - datetime.fromisoformat(seen["checked"])
+        if timedelta() <= age < (RETRY_AFTER if seen.get("failed") else CHECK_EVERY):
+            return cached
+    except (KeyError, TypeError, ValueError):
+        pass
+    latest = _fetch_release(url, field)
+    changes = {"checked": now.isoformat(), "failed": latest is None}
+    if latest:
+        changes["latest"] = latest
     try:
-        with urllib.request.urlopen(url, timeout=5) as answer:
-            latest = field(json.load(answer))
-    except (OSError, ValueError, KeyError, TypeError):
-        return seen.get("latest")
-    data[name] = {**seen, "checked": now.isoformat(), "latest": latest}
-    _write(home, data)
-    return latest
+        _write(home, name, changes)
+    except OSError:
+        pass
+    return latest or cached
 
 
 def latest_version(agent, home: Path | None, now: datetime | None = None) -> str | None:
     return _latest(agent.name, agent.latest_release, home, now)
 
 
-def skip_version(home: Path | None, name: str, version: str) -> None:
+def skip_version(home: Path | None, name: str, version: str, show=print) -> None:
     """Do not offer ``version`` of ``name`` again; a later one is offered."""
-    data = _read(home)
-    data[name] = {**data.get(name, {}), "skipped": version}
-    _write(home, data)
+    try:
+        _write(home, name, {"skipped": version})
+    except OSError:
+        show("Skipped this update. OpenRUA could not save your choice for next time.")
 
 
 def _offer(name: str, have: str | None, latest: str | None, minimum: str | None,
@@ -249,7 +285,7 @@ def ask(offer: Offer, home: Path | None, read=input, show=print) -> bool:
     if choice == "1":
         return update(offer, show)
     if choice == "3" and offer.latest:
-        skip_version(home, offer.name, offer.latest)
+        skip_version(home, offer.name, offer.latest, show)
     return True
 
 
@@ -343,7 +379,7 @@ def present(offer: Offer, home: Path | None, application) -> bool:
             if offer.required:
                 return False
             if action == 'skip' and offer.latest:
-                skip_version(home, offer.name, offer.latest)
+                skip_version(home, offer.name, offer.latest, application.progress)
             return True
         if phase == 'result' and action == 'continue':
             return not (code == 0 and offer.restart) and (code == 0 or not offer.required)

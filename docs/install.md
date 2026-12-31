@@ -388,7 +388,11 @@ the selected CLI locally if it requires a minimum version. You can choose
 whether to install a required update or exit.
 
 When you start a configured project, `openrua`
-checks PyPI for a newer release at most once a day. You can update now,
+checks PyPI and the selected agent's release service when available.
+OpenRUA keeps successful checks for a day. If a service takes more than
+0.75 seconds to respond, OpenRUA uses the last known version and waits
+15 minutes before trying again on a later start. Local minimum version
+checks still apply. You can update now,
 skip, or skip until the next version. Updating runs the upgrade your installer uses
 (`pip install -U openrua`, `uv tool upgrade openrua` or `pipx upgrade
 openrua`); run `openrua` again to start the new version. `openrua up`
