@@ -164,7 +164,8 @@ options:
 usage: openrua agents [-h] [--json]
 
 Every agent shipped in the package. A file of your own elsewhere is not
-listed; pass it as a path where a name is expected.
+listed; pass it as a path where a name is expected. Shows native terminal,
+batch task and shared chat support. Use --json for plugin hooks.
 
 options:
   -h, --help  show this help message and exit
@@ -881,14 +882,13 @@ usage: openrua agent [-h] [--name NAME] [--agent AGENT] [--model MODEL]
     openrua agent <name>                    a named one (openrua agents), or a manifest's path
     openrua agent <name> "open the drawer"  with an opening message
 
-With a robot already up (``openrua up``, or an earlier ``openrua agent``
-kept running) the agent opens on it: the newest, or the one ``--name``
-names. Otherwise OpenRUA starts one first, the way ``openrua`` does
-(Docker and the agent's sign-in set up with you, missing images built,
-the saved robot unless ``--robot``, ``--sim`` or ``--bench`` say
-otherwise), and when the agent exits asks whether to release its resources. This
-is the agent's own interface: its Esc stops the agent, not a motion it
-already sent.
+Use ``openrua agents`` to find agents with a native terminal. With no
+``--name``, this opens the newest available native session in the project.
+To start a new session, choose an unused name. OpenRUA checks the agent's
+terminal command before preparing the environment. When the terminal
+exits, you can stop the resources this command started or keep them running.
+Opening an existing session leaves its resources with their original owner.
+Interrupting the agent may leave an earlier robot action in progress.
 
 positional arguments:
   [agent] [message]     the agent to open (openrua agents lists them; default:
@@ -896,8 +896,8 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --name NAME           the robot's handle (default: the newest robot up, else
-                        a new one)
+  --name NAME           session to open or create (default: the newest native
+                        session in this project, else a new one)
   --agent AGENT         agent, as the first word does
   --model MODEL         model (default: the one the robot recorded)
   --robot ROBOT         robot to start when none is up (default: the saved

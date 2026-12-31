@@ -6,12 +6,9 @@ An ``Agent`` is composed by the registry from two halves:
   plain attributes: name, default model, the shell that installs the
   CLI into the sandbox image, the hosts it talks to, how it logs in;
 - the hooks module (``plugins/agents/<hooks>.py``, exposing ``HOOKS``,
-  a subclass of this class): the behaviour. One method is required,
-  ``launch_argv``, the docker-exec command that runs the agent headless
-  on a task. Every other hook has a documented default; a consumer that
-  finds the default does without (no interactive mode, no quota
-  bookkeeping, no replay). ``capabilities`` says which hooks a class
-  implements, so ``openrua agents`` and ``doctor`` can list them.
+  a subclass of this class): the behaviour. Implement the entry points the CLI
+  supports. The native terminal, batch tasks and shared conversation
+  can work independently. ``capabilities`` lists the implemented hooks.
 
 Hooks take ``**_`` so the harness can pass new keyword arguments without
 breaking older hooks modules. ``openrua.testing.check_agent`` is the
@@ -155,7 +152,7 @@ def read_api_key(path: Path) -> str:
 # The optional hooks, in the order they are documented below. An agent
 # "has" a capability when its hooks class overrides the hook.
 HOOK_NAMES = (
-    "initialize_instructions",
+    "launch_argv", "initialize_instructions",
     "inspect_login", "prepare_profile", "prepare_api_profile", "interactive_argv", "conversation", "sandbox_cli_check", "login_hint", "token_hint",
     "quota_probe_argv", "quota_window_open", "matches_quota_anomaly", "model_catalog",
     "read_rate_limits", "quota_since", "read_final", "scan_transcript",
@@ -165,7 +162,7 @@ HOOK_NAMES = (
 
 class Agent:
     """The contract. The manifest's fields arrive as keyword arguments;
-    a hooks module subclasses this and implements ``launch_argv``."""
+    a hooks module subclasses this and implements at least one entry point."""
 
     # ---- required ---------------------------------------------------
     name: str = ""                      # agent name (``agent.name`` in configs)
@@ -204,7 +201,7 @@ class Agent:
         if not self.name or not self.default_model:
             raise TypeError(f"{type(self).__name__}: name and default_model are required")
 
-    # ---- the one required method ------------------------------------
+    # ---- batch tasks ------------------------------------
     def launch_argv(self, sandbox: str, prompt: str, model: str, max_turns: int,
                     proxy: str, options: dict[str, Any] | None = None,
                     session_id: str | None = None, resume: bool = False,
@@ -218,7 +215,7 @@ class Agent:
         names the session so ``resume=True`` can continue it later.
         ``token_file`` is a host file holding ``<token_env>=<token>`` for
         docker's ``--env-file``."""
-        raise NotImplementedError(f"{self.name}: launch_argv is required")
+        raise NotImplementedError(f"{self.name}: batch tasks are unavailable")
 
     # ---- generic behaviour derived from the declarations ------------
     @staticmethod

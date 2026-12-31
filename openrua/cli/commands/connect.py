@@ -26,8 +26,7 @@ from openrua.runner import history, service
 def save_values(home: Path, values: dict) -> None:
     """Save only the connecting agent's choices; the robot is not known yet."""
     adapter, selected = agent_settings.resolve(home, values['agent'] or None)
-    if 'conversation' not in adapter.capabilities:
-        raise UsageError(f'{adapter.name} does not support shared chat')
+    agents.require_chat(adapter)
     auth = selected.get('auth') or {'mode': 'native'}
     if 'auth_mode' in values:
         auth = {'mode': values['auth_mode']}
@@ -53,8 +52,9 @@ def launch(home: Path, folder: Path | None = None, agent: str | None = None,
     if paths.sandbox_dir(name, home).exists():
         raise UsageError(f"session name {name!r} already has retained or running work",
                          hint="choose a new --name")
-    preparation.prepare_connect(home, agent, distro)
     adapter, _ = agent_settings.resolve(home, agent)
+    agents.require_chat(adapter)
+    preparation.prepare_connect(home, agent, distro)
     argv = [sys.executable, "-m", "openrua", "--home", str(home), "serve",
             "--connect", str(folder.resolve()), "--name", name, "--distro", distro]
     if adapter.default_permissions is not None:
@@ -77,8 +77,9 @@ def run(args) -> int:
         return 0
     chosen = projects.options(selected, dict(agent=args.agent, model=args.model), relative_to=Path.cwd())
     if sys.stdin.isatty() and sys.stdout.isatty():
+        adapter, selected_agent = agent_settings.resolve(args.home, chosen['agent'])
+        agents.require_chat(adapter)
         docker_setup.ensure()
-        _, selected_agent = agent_settings.resolve(args.home, chosen['agent'])
         login.ensure(args.home, chosen['agent'], (selected_agent.get('auth') or {}).get('mode', 'native'))
     client, name = launch(args.home, Path(args.dir) if args.dir else None,
                           chosen['agent'], chosen['model'], args.distro, args.name, project=selected)

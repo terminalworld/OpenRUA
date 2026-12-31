@@ -19,6 +19,10 @@ sandbox for your selected agent and, for `exec`, the proxy
 `openrua doctor panda --bench libero_pro`. Initial image builds take additional
 time and download the simulator dependencies and assets.
 
+Check `openrua agents` for the modes your agent offers. **Batch tasks**
+runs the recorded example below. **Native terminal** lets you work in
+the agent’s own interface. You can use either mode independently.
+
 ## 1. One command
 
 ```bash
@@ -82,8 +86,8 @@ The command stays in the foreground:
 ## 1b. What the agent gets
 
 `openrua agent` opens the agent inside the sandbox, as user `robot` in
-`/workspace`, with the sentence as its opening message. Nothing else is
-injected: no tool list, no API, no planner. The agent reaches the
+`/workspace`. Enter the task sentence in the terminal. If the CLI accepts
+an opening message, you can also pass one to `openrua agent`. The agent reaches the
 internet as it does on your machine; `openrua up --internet model-only`
 limits it to its model service, through the proxy image `openrua build proxy`
 makes ([what the agent can reach](../docs/install.md#what-the-agent-can-reach)).

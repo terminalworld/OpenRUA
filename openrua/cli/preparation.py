@@ -66,8 +66,13 @@ def prepare(home: Path, values: dict, progress=print, limits: dict | None = None
                               agent=values['agent'] or None, model=values['model'] or None)
     selected = composed.cfg['agent']
     adapter = agents.get(selected['name'], home, version=selected.get('version'))
+    prepare_resolved(home, composed, adapter, values['bench'], progress, limits, environment_only=environment_only)
+
+
+def prepare_resolved(home, composed, adapter, benchmark, progress, limits=None, *, environment_only=False):
+    """Prepare the images for the same selection that passed the launch checks."""
     image = composed.cfg['machine']['backend']['sandbox_image']
-    commands = image_commands(composed, values['bench'], limits)
+    commands = image_commands(composed, benchmark, limits)
     if environment_only:
         commands = [(name, argv) for name, argv in commands if name in {image, proxy.IMAGE}]
     _prepare_images(home, commands, progress,

@@ -176,6 +176,8 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
     cfg_agent = cfg["agent"]
     adapter = agents.get(cfg_agent["name"], request.home,
                          version=previous.get('agent_version') if previous else cfg_agent.get("version"))
+    if interactive:
+        agents.require_chat(adapter)
     permission_modes = getattr(adapter, 'permission_modes', agents.Agent.permission_modes)
     permissions = request.permissions or agents.saved_permissions(adapter, previous or {})
     if permissions is not None and permissions not in permission_modes:
@@ -311,7 +313,7 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
             task = start_episode(machine, request.init_state).get("language", "")
         else:
             task = request.task or ""
-        state.save(request.name, request.home, status="running", sim=sim_name, sandbox=cid,
+        state.save(request.name, request.home, status="running", owner_pid=os.getpid(), sim=sim_name, sandbox=cid,
                    backend=cfg["machine"]["backend"]["kind"], interactive=interactive,
                    service_owner=service_owner(cfg["machine"]["backend"]),
                    sim_id=getattr(machine, 'container_id', None),

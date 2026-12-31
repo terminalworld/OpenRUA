@@ -155,11 +155,12 @@ def open_connect(request: ConnectRequest, continuing: bool = False) -> LiveRobot
     root = request.project.expanduser().resolve()
     if not folder.is_relative_to(root):
         raise UsageError('robot adaptation files must be inside the project')
+    adapter, selected, model, user = _agent(request)
+    agents.require_chat(adapter)
     with phase('Preparing project files'):
         project_setup.initialize(root)
         scaffold(folder)
         check_directory(request)
-    adapter, selected, model, user = _agent(request)
     permissions = request.permissions or adapter.default_permissions
     if permissions is not None and permissions not in adapter.permission_modes:
         raise UsageError(f'{adapter.name} does not support permission mode {permissions!r}',

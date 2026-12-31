@@ -153,6 +153,24 @@ def get(spec: str, home: Path | None = None, version: str | None = None) -> Agen
     return compose(manifest(spec, version))
 
 
+def require_chat(agent: Agent) -> None:
+    """Check shared chat separately from the CLI's own terminal."""
+    if "conversation" not in agent.capabilities:
+        hint = "Run openrua --setup to choose a chat agent."
+        if "interactive_argv" in agent.capabilities:
+            hint += " For the agent's own terminal in a configured project, use openrua agent."
+        elif "launch_argv" in agent.capabilities:
+            hint += " For a scripted task, use openrua exec."
+        raise UsageError(f"{agent.name} does not support shared chat.", hint=hint)
+
+
+def require_batch(agent: Agent) -> None:
+    """Check the selected adapter before allocating resources for a batch task."""
+    if "launch_argv" not in agent.capabilities:
+        raise UsageError(f"{agent.name} cannot run unattended tasks.",
+                         hint="Run openrua agents and choose a batch agent with --agent.")
+
+
 @dataclass(frozen=True)
 class Listed:
     name: str

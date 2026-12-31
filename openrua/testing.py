@@ -28,7 +28,7 @@ def check_manifest(path: str | Path, home: Path | None = None) -> Agent:
     assert p.is_file(), f"manifest not found: {p}"
     del home
     m = registry._read(p)
-    assert m.fields.get("entry_point"), f"{p}: names no entry_point; launch_argv would be missing"
+    assert m.fields.get("entry_point"), f"{p}: names no entry_point"
     agent = registry.compose(m)
     check_agent(agent)
     return agent
@@ -53,20 +53,23 @@ def check_agent(agent: Agent) -> None:
     assert agent.token_env is None or isinstance(agent.token_env, str)
     assert agent.version_argv is None or (isinstance(agent.version_argv, tuple) and agent.version_argv)
     assert isinstance(agent.default_options, dict)
-    # the required method
-    assert cls.launch_argv is not Agent.launch_argv, "launch_argv must be implemented"
-    argv = agent.launch_argv("box", "task text", agent.default_model, 3,
-                             "http://proxy:8888", options=dict(agent.default_options),
-                             session_id="sid", resume=False, token_file=None)
-    assert isinstance(argv, list) and argv and all(isinstance(x, str) for x in argv), \
-        "launch_argv returns a non-empty list of strings"
-    assert argv[:2] == ["docker", "exec"], "launch_argv is a docker exec into the sandbox"
-    assert "box" in argv, "launch_argv names the sandbox container"
-    if agent.token_env:
-        with_token = agent.launch_argv("box", "t", agent.default_model, 1,
-                                       "http://w", options={}, token_file="/f")
-        assert "--env-file" in with_token and "/f" in with_token, \
-            "a token_env adapter hands the token file to docker --env-file"
+    hooks = agent.capabilities
+    assert hooks & {"launch_argv", "interactive_argv", "conversation"}, \
+        "implement interactive_argv, launch_argv or conversation"
+    if "interactive_argv" in hooks:
+        argv = agent.interactive_argv("box", agent.default_model, "http://proxy:8888",
+                                      options=dict(agent.default_options), prompt=None, limits={})
+        _check_command(argv, "interactive_argv")
+    if "launch_argv" in hooks:
+        argv = agent.launch_argv("box", "task text", agent.default_model, 3,
+                                 "http://proxy:8888", options=dict(agent.default_options),
+                                 session_id="sid", resume=False, token_file=None)
+        _check_command(argv, "launch_argv")
+        if agent.token_env:
+            with_token = agent.launch_argv("box", "t", agent.default_model, 1,
+                                           "http://w", options={}, token_file="/f")
+            assert "--env-file" in with_token and "/f" in with_token, \
+                "a token_env adapter hands the token file to docker --env-file"
     # generic behaviour derived from declarations
     mounts = agent.sandbox_mounts(Path("/cfg"), Path("/creds"))
     assert isinstance(mounts, tuple)
@@ -104,3 +107,10 @@ def check_agent(agent: Agent) -> None:
         assert check is None or (isinstance(check, tuple) and len(check) == 2
                                  and all(isinstance(x, str) for x in check)), \
             "preflight checks are (name, bash) pairs or None"
+
+
+def _check_command(argv: list[str], hook: str) -> None:
+    assert isinstance(argv, list) and argv and all(isinstance(x, str) for x in argv), \
+        f"{hook} returns a non-empty list of strings"
+    assert argv[:2] == ["docker", "exec"] and "box" in argv, \
+        f"{hook} runs docker exec in the selected sandbox"

@@ -20,7 +20,7 @@ def resources(monkeypatch, tmp_path):
     monkeypatch.setattr(live, "ensure_networks", lambda *args: "network")
     monkeypatch.setattr(live, "ensure_proxy", lambda network, whitelist:
                         calls.append(("proxy", whitelist)) or "http://openrua-proxy-ab12cd34:8888")
-    adapter = SimpleNamespace(name="fake", title="Fake", default_model="model", default_options={},
+    adapter = SimpleNamespace(name="fake", title="Fake", capabilities={"conversation"}, default_model="model", default_options={},
                               whitelist=("^api\\.fake\\.com$",), install="",
                               prepare_profile=lambda source, dest, limits=None:
                                   calls.append(("profile", limits)) or PreparedProfile(dest, ()))
