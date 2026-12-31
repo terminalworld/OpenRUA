@@ -434,6 +434,25 @@ so their environment can be rebuilt; an installation made only inside a
 container does not survive its shutdown. Acquire current observations when
 continuing: saved images and measurements describe the time they were taken.
 
+## Read a previous shared conversation
+
+To look up an earlier measurement without restarting the robot, run
+`openrua history` in the project. Search by title or ID. Tab includes other
+projects and records from before OpenRUA saved project locations.
+`openrua history ID` opens a specific conversation. Add `--all` if the
+record belongs to another project or has no saved project location.
+
+This view reads the saved conversation locally. It cannot send instructions,
+start a driver or stop a running session. The files you browse with `/files`
+are the current files in the recorded workspace. They may have changed
+since the conversation. Use `/resume` inside this view to **read** another
+conversation. Exit the viewer before continuing work.
+
+For a new native terminal, keep the files you need in the project, release
+any old session that still controls the robot, then run `openrua agent`.
+Your earlier shared conversations stay in OpenRUA. Each native agent keeps
+its own chat history. Use `openrua agent --resume` in a running native session.
+
 ## Resume a conversation
 
 ```sh

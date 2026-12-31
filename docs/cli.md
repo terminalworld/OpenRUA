@@ -101,6 +101,7 @@ start or reconnect (without a subcommand):
 | `serve` | own a robot and shared native conversation for local clients |
 | `session` | inspect, queue messages, pause/resume or end a shared session |
 | `agent` | your coding agent's own terminal, on a robot |
+| `history` | Read saved shared conversations without starting an agent or robot. |
 | `down` | stop owned resources and keep project files |
 | `bench` | run a benchmark: one trial per task and seed |
 | `ps` | find native sessions, inspect a session or list trial attempts |
@@ -949,6 +950,21 @@ options:
                         persistent project directory (default: the current
                         directory)
   --trust-workspace     explicitly trust this directory without a question
+```
+
+## openrua history
+
+```
+usage: openrua history [-h] [--all] [ID]
+
+Read saved shared conversations without starting an agent or robot.
+
+positional arguments:
+  ID          saved shared conversation to view
+
+options:
+  -h, --help  show this help message and exit
+  --all       include other projects and older records
 ```
 
 ## openrua down

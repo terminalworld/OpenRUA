@@ -39,14 +39,15 @@ async function createScreen(spec, host) {
 }
 
 async function finishScreen(screen, spec, result, host, showProgress) {
-  if (spec.manage_leave && screen instanceof Chat) {
+  if (!(screen instanceof Chat) || screen.client.readOnly) return;
+  if (spec.manage_leave) {
     if (screen.endConfirmed || screen.controller?.state?.closed) {
       result.ended = true;
       return [`Session ${spec.name} ended; its files are kept (openrua --resume shows it).`];
     }
     return;
   }
-  if (!(screen instanceof Chat) || screen.client.readOnly || result?.action === 'setup'
+  if (result?.action === 'setup'
       || result?.action?.startsWith('history')) return;
   const ended = screen.endConfirmed || Boolean(screen.controller?.state?.closed);
   let waiting = false, canceled = false, stage;

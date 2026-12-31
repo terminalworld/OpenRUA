@@ -1154,6 +1154,8 @@ test('what the session means is read the same way by every client', async () => 
   assert.deepEqual(notes.map(n => n.text), ['robot stopped · /robot', 'host ✓', 'Permissions: ask',
     '1 waiting', 'agent disconnected: exit 1', '1 question to answer. Type a reply or open /questions.']);
   assert.equal(status(state, {readOnly: true}).head.kind, 'readonly');
+  assert.deepEqual(status({...state, robot: {status: 'ready'},
+    requests: {question: {status: 'pending'}}}, {readOnly: true}).notes, []);
   assert.deepEqual(parseCommand('/model m2', state), {kind: 'ours', name: 'model', args: ['m2']});
   assert.equal(parseCommand('/compact', state).kind, 'agent');
   assert.equal(parseCommand('/nope', state).kind, 'unknown');

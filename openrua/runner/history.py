@@ -5,7 +5,6 @@ from __future__ import annotations
 import sqlite3
 import asyncio
 import secrets
-import yaml
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
@@ -13,7 +12,7 @@ from uuid import uuid4
 from openrua.config import paths
 from openrua.artifacts import WorkspaceFiles
 from openrua.runner import live_state
-from openrua.errors import NotFound
+from openrua.errors import NotFound, UnavailableError, UsageError
 from openrua.sessions.client import Client
 from openrua.sessions.http import LocalServer
 from openrua.sessions.store import SQLiteStore
@@ -40,44 +39,49 @@ def _answers(endpoint: Path) -> bool:
         return False
 
 
-def describe(directory: Path) -> dict:
+def describe(directory: Path, *, offline=False) -> dict:
     database = directory / 'conversation.sqlite'
     snapshot = _read(database, 'snapshot')
     state = snapshot['state']
     messages = state['messages']
-    title = ' '.join(messages[0]['text'].split())[:80] if messages else 'New robot conversation'
+    text = messages[0]['text'] if messages else 'New robot conversation'
+    if not isinstance(text, str):
+        raise ValueError("The saved opening message is not text.")
+    title = ' '.join(text.split())[:80]
     updated = database.stat().st_mtime
     wal = directory / 'conversation.sqlite-wal'
-    if wal.is_file():
+    if wal.is_file() and wal.stat().st_size:
         updated = max(updated, wal.stat().st_mtime)
+    if state['closed'] or offline:
+        status = 'Ended' if state['closed'] else 'Saved'
+    elif _answers(directory / 'endpoint.json'):
+        status = 'Running'
+    else:
+        status = 'Not answering' if (directory / 'endpoint.json').exists() else 'Execution status unknown'
     return dict(id=directory.name, title=title, updated=updated,
                 project=project_directory(directory.parent.parent, directory.name),
                 time=datetime.fromtimestamp(updated, timezone.utc).strftime('%Y-%m-%d %H:%M UTC'),
-                status='Ended' if state['closed'] else 'Running' if _answers(directory / 'endpoint.json')
-                else 'Not answering' if (directory / 'endpoint.json').exists() else 'Execution status unknown')
+                status=status)
 
 
 def project_directory(home: Path, name: str) -> str | None:
     """A recorded project identity, without inferring one from nearby files."""
-    try:
-        facts = live_state.load(name, home, require_running=False)
-    except (NotFound, OSError, ValueError, TypeError, yaml.YAMLError):
-        return None
-    return str(Path(facts['project']).resolve()) if facts.get('project') else None
+    return robot_facts(home, name).get('project')
 
 
-def entries(home: Path, workspace: Path | None = None) -> list[dict]:
+def entries(home: Path, workspace: Path | None = None, *, offline=False) -> list[dict]:
     root = paths.sandboxes_dir(home)
     if not root.exists():
         return []
     records = []
     for directory in root.iterdir():
-        if directory.is_symlink() or not directory.is_dir() or not (directory / 'conversation.sqlite').is_file():
+        database = directory / 'conversation.sqlite'
+        if directory.is_symlink() or not directory.is_dir() or database.is_symlink() or not database.is_file():
             continue
         if workspace is not None and project_directory(home, directory.name) != str(workspace.resolve()):
             continue
         try:
-            records.append(describe(directory))
+            records.append(describe(directory, offline=offline))
         except (OSError, sqlite3.Error, ValueError, KeyError, TypeError) as exc:
             records.append(dict(id=directory.name, title='Cannot read this conversation',
                                 updated=0, time='', status=f'Cannot read: {exc}'))
@@ -157,9 +161,17 @@ def robot_facts(home: Path, name: str) -> dict:
     state; empty when nothing was recorded (an older or external session)."""
     try:
         facts = live_state.load(name, home, require_running=False)
-    except (NotFound, OSError, ValueError):
+    except (NotFound, UnavailableError, UsageError, OSError, ValueError):
         return {}
-    return {key: facts[key] for key in ROBOT_FACTS if facts.get(key) is not None}
+    saved = {key: facts[key] for key in ROBOT_FACTS if isinstance(facts.get(key), (str, bool, int))}
+    for key in ('project', 'workspace'):
+        value = saved.pop(key, None)
+        if isinstance(value, str) and Path(value).is_absolute():
+            try:
+                saved[key] = str(Path(value).resolve())
+            except (OSError, RuntimeError, ValueError):
+                pass
+    return saved
 
 
 def open_session(home: Path, name: str):
@@ -177,9 +189,17 @@ def open_session(home: Path, name: str):
                 return client, name
         except (OSError, RuntimeError, ValueError, KeyError):
             reason = 'OpenRUA cannot connect to this conversation and cannot confirm whether it is still running. You can still read its saved messages and available files.'
+    return archive(home, name, reason)
+
+
+def archive(home: Path, name: str, reason="Viewing saved messages. No agent or robot connection will start."):
+    """Open a local journal without contacting its owner or restarting the robot."""
+    directory = paths.sandbox_dir(name, home)
+    database = directory / 'conversation.sqlite'
+    if directory.is_symlink() or database.is_symlink() or not database.is_file():
+        raise RuntimeError(f"No saved shared conversation named {name!r}. Run openrua history to find one.")
+    workspace = robot_facts(home, name).get('workspace')
     try:
-        workspace = live_state.load(name, home, require_running=False).get('workspace')
-    except NotFound:
-        workspace = None
-    return ArchiveClient(directory / 'conversation.sqlite', reason,
-                         Path(workspace) if workspace else None), name
+        return ArchiveClient(database, reason, Path(workspace) if workspace else None), name
+    except (sqlite3.Error, OSError, ValueError, KeyError, TypeError) as exc:
+        raise RuntimeError(f"Cannot read saved conversation {name!r}. {exc}") from exc

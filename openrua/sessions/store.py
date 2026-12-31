@@ -48,7 +48,11 @@ class SQLiteStore:
         """Read retained records without creating a database or modifying its schema."""
         instance = cls.__new__(cls)
         instance._lock = threading.RLock()
-        instance._db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True,
+        # A closed, checkpointed journal needs no shared memory or WAL sidecar.
+        # Live journals still need SQLite locking and their latest committed WAL.
+        database = path.resolve()
+        mode = "?mode=ro" if Path(str(database) + "-wal").exists() else "?mode=ro&immutable=1"
+        instance._db = sqlite3.connect(database.as_uri() + mode, uri=True,
                                        isolation_level=None, timeout=30, check_same_thread=False)
         return instance
 
