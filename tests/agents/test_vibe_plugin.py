@@ -1,4 +1,6 @@
 """Vibe starts in its own terminal with an explicitly selected API profile."""
+from unittest.mock import Mock
+
 import pytest
 
 from openrua import agents
@@ -39,7 +41,7 @@ def test_vibe_cannot_silently_pick_up_a_native_login(tmp_path, monkeypatch):
     args = build_parser().parse_args(["--home", str(tmp_path), "agent", "vibe", "--robot", "panda",
                                       "--sim", "robosuite", "--bench", ""])
     with pytest.raises(UsageError, match="--auth api"):
-        agent._launch(args, tmp_path / "project", "desk", "vibe", None)
+        agent._prepare(args, tmp_path / "project", "desk", "vibe", None, app=Mock())
 
 
 def test_vibe_key_is_private_and_never_interpreted_as_configuration(tmp_path):

@@ -18,10 +18,11 @@ usage: openrua [-h] [--version] [--home HOME] [--robot ROBOT] [--sim SIM]
                ROS_DOMAIN] [--internet {open,model-only}] [--web-search |
                --no-web-search] [--account-connectors |
                --no-account-connectors] [--permissions MODE] [--model MODEL]
-               [--gui | --tui UI] [--port PORT] [--setup] [--resume [ID]]
-               [--all] <verb> ...
+               [--shared] [--gui | --tui UI] [--port PORT] [--setup] [--resume
+               [ID]] [--all] <verb> ...
 
-Open a robot conversation, or use ``openrua <verb> ...``.
+Open your coding agent's terminal in this robot project, or use ``openrua
+<verb> ...``.
 
 positional arguments:
   <verb>
@@ -47,8 +48,8 @@ start or reconnect (without a subcommand):
                         episode seed / init state (simulated robots)
   --task TASK           task sentence to show the agent (real robots; a
                         simulated robot's comes from the scene)
-  --name NAME           optional session name or ID; omitted for a new
-                        automatic ID
+  --name NAME           open or start a named shared chat (use agent --name
+                        for a native terminal)
   --agent AGENT         agent to open (default: the config's)
   -C WORKSPACE, --cd WORKSPACE, --workspace WORKSPACE
                         persistent robot project directory (default: the
@@ -69,18 +70,17 @@ start or reconnect (without a subcommand):
                         what your account brings beyond the CLI: its
                         connectors or apps, synced skills and plugins
                         (default: not limited)
-  --permissions MODE    selected agent's native permission mode; the plugin
-                        supplies its default; /permissions lists supported
-                        choices
+  --permissions MODE    permission mode for shared chat (use /permissions to
+                        see choices)
   --model MODEL         model for a new session (default: the agent's
                         configuration)
+  --shared              open OpenRUA shared chat instead of the native agent
   --gui                 open the browser instead of terminal chat
-  --tui UI              keyboard terminal frontend (default: pi, included)
-  --port PORT           local service port for a new session (default: a free
-                        port)
-  --setup               edit this project in the keyboard setup menu
-  --resume [ID]         resume a conversation in this workspace, optionally by
-                        ID/name
+  --tui UI              open the shared terminal (pi)
+  --port PORT           local port for shared chat (default: a free port)
+  --setup               review project settings and start shared chat
+  --resume [ID]         resume shared chat by ID or choose a conversation
+                        (native history: openrua agent --resume)
   --all                 with --resume, show conversations from all project
                         directories
 ```
@@ -113,7 +113,7 @@ start or reconnect (without a subcommand):
 | `clean` | explicitly delete retained session files |
 | `doctor` | check the install: docker, images, simulator, login |
 
-Without a subcommand, an unnamed launch opens setup with a new session ID. An explicit name reconnects to the named shared session. `--gui` selects the browser, `--resume [ID]` selects history, and `--setup` edits the project settings. With no interface selected, non-interactive invocations print help.
+Run `openrua` to open the native coding agent in this project, just like `openrua agent`. Choose `--shared` for OpenRUA chat. The existing `--name`, `--resume [ID]`, `--setup`, `--tui pi`, `--gui`, `--port` and `--permissions` options still select shared chat. Use `openrua agent --name NAME` or `openrua agent --resume` for a native session. With no arguments, noninteractive invocations print help.
 
 ## openrua robots
 
@@ -653,9 +653,8 @@ options:
                         what your account brings beyond the CLI: its
                         connectors or apps, synced skills and plugins
                         (default: not limited)
-  --permissions MODE    selected agent's native permission mode; the plugin
-                        supplies its default; /permissions lists supported
-                        choices
+  --permissions MODE    permission mode for shared chat (use /permissions to
+                        see choices)
   --model MODEL         model (default: the configured agent's)
   --port PORT           local port (default: choose a free port)
   --resume-conversation

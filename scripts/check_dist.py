@@ -46,7 +46,7 @@ def invalid_config_smoke(executable: Path, home: Path, environment: dict) -> Non
 
 
 def terminal_smoke(executable: Path, home: Path, environment: dict, manifest: Path | None = None,
-                   *, agent: str = 'codex') -> None:
+                   *, agent: str | None = None) -> None:
     """Exercise real TTY startup and detachment without starting robot resources."""
     import pty
     import fcntl
@@ -55,7 +55,8 @@ def terminal_smoke(executable: Path, home: Path, environment: dict, manifest: Pa
     master, slave = pty.openpty()
     # Check the full external manifest path in a known viewport.
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 30, 180, 0, 0))
-    child = subprocess.Popen([str(executable), '--home', str(home), '--workspace', str(home / 'project')],
+    entry = ['--shared'] if agent or manifest else []
+    child = subprocess.Popen([str(executable), *entry, '--home', str(home), '--workspace', str(home / 'project')],
                              stdin=slave, stdout=slave, stderr=slave, env=environment)
     os.close(slave)
     output, frame = bytearray(), bytearray()
@@ -81,17 +82,23 @@ def terminal_smoke(executable: Path, home: Path, environment: dict, manifest: Pa
         wait(b'Choose a simulation'); key(b'1')
         wait(b'Choose an environment'); key(b'1')
         wait(b'Choose your coding agent')
-        for title in (b'Claude Code', b'Codex', b'Kimi Code (preview)', b'ZCode (preview)', b'Other agent'):
-            assert title in frame, output.decode(errors='replace')
-        if manifest:
-            key(b'5')
-            wait(b'Agent name or configuration file'); key(str(manifest).encode() + b'\r')
+        if not entry:
+            for title in (b'Claude Code', b'Codex', b'Google Antigravity', b'Mistral Vibe'):
+                wait(title)
+            key(b'1')
+            wait(b'Save project and start'); key(b'\x04')
         else:
-            key({'claude-code': b'1', 'codex': b'2', 'kimi': b'3', 'zcode': b'4'}[agent])
-        wait(b'Agent settings'); key(b'4')
-        wait(b'API key (billed separately)'); key(b'2')
-        wait(b'Agent settings'); key(b'5')
-        wait(b'Do not paste the key here'); key(b'\x04')
+            for title in (b'Claude Code', b'Codex', b'Kimi Code (preview)', b'ZCode (preview)', b'Other agent'):
+                assert title in frame, output.decode(errors='replace')
+            if manifest:
+                key(b'5')
+                wait(b'Agent name or configuration file'); key(str(manifest).encode() + b'\r')
+            else:
+                key({'claude-code': b'1', 'codex': b'2', 'kimi': b'3', 'zcode': b'4'}[agent])
+            wait(b'Agent settings'); key(b'4')
+            wait(b'API key (billed separately)'); key(b'2')
+            wait(b'Agent settings'); key(b'5')
+            wait(b'Do not paste the key here'); key(b'\x04')
         child.wait(timeout=5)
         while select.select([master], [], [], 0)[0]:
             try: output.extend(os.read(master, 65536))
@@ -100,6 +107,7 @@ def terminal_smoke(executable: Path, home: Path, environment: dict, manifest: Pa
         assert output.count(b'\x1b[?1049h') == output.count(b'\x1b[?1049l') == 1
         assert not (home / 'sandboxes').exists(), 'Setup cancellation started resources'
         assert not (home / 'config.yaml').exists(), 'Setup cancellation saved an API choice'
+        assert not (home / 'project/.openrua/settings.json').exists(), 'Setup cancellation saved the project'
     finally:
         if child.poll() is None: child.kill()
         child.wait()
@@ -346,6 +354,7 @@ for path in ('main.py', 'ros/launch/panda.srdf', 'ros/launch/moveit.launch.py'):
     assert (inputs['bridge'] / path).read_bytes() == (Path('panda/simulation/bridge') / path).read_bytes()
 for path in ('sandbox/workspace/README.md', 'configs/agents/codex.yaml',
              'configs/agents/kimi.yaml', 'configs/agents/zcode.yaml',
+             'configs/agents/agy.yaml', 'configs/agents/vibe.yaml',
              'plugins/agents/kimi_server.py', 'terminal/assets/src/update.mjs',
              'configs/agents/claude-code.yaml', 'terminal/assets/src/workspace.mjs',
              'terminal/assets/src/exit.mjs', 'terminal/assets/src/project.mjs',
@@ -367,7 +376,7 @@ assert runtime()([str(entrypoint()), '--help'], env=env, return_completed_proces
                              dict(os.environ, PATH=str(environment / 'bin')))
         terminal_smoke(environment / 'bin' / 'openrua', root / 'empty-home',
                        dict(os.environ, PATH=str(environment / 'bin')))
-        for agent in ('claude-code', 'kimi', 'zcode'):
+        for agent in ('claude-code', 'codex', 'kimi', 'zcode'):
             terminal_smoke(environment / 'bin' / 'openrua', root / f'{agent}-home',
                            dict(os.environ, PATH=str(environment / 'bin')), agent=agent)
         manifest = root / 'external-agent.yaml'

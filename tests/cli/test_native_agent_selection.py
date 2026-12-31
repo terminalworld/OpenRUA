@@ -10,6 +10,16 @@ from openrua.cli.commands import agent
 from openrua.runner import live_state
 
 
+@pytest.fixture(autouse=True)
+def local_startup(monkeypatch):
+    from openrua.terminal.application import Application
+
+    monkeypatch.setattr(Application, "perform", lambda self, title, operation: operation())
+    monkeypatch.setattr(Application, "screen", lambda self, spec: agent.init.launcher.run_screen(spec))
+    monkeypatch.setattr(agent.updates, "offers", lambda *a: [])
+    monkeypatch.setattr(agent.updates, "required_update", lambda *a: None)
+
+
 @pytest.fixture
 def verified(monkeypatch):
     monkeypatch.setattr(agent, "inspect_session", live_state.load)
@@ -236,7 +246,7 @@ def test_terminal_only_plugin_cannot_start_batch_work(tmp_path, monkeypatch, com
 def test_unsupported_opening_message_rejected_before_setup(tmp_path, monkeypatch, name):
     from openrua.errors import UsageError
 
-    monkeypatch.setattr(agent.docker_setup, "ensure", lambda: pytest.fail("no Docker setup"))
+    monkeypatch.setattr(agent.docker_setup, "ensure", lambda **kw: pytest.fail("no Docker setup"))
     args = build_parser().parse_args(["--home", str(tmp_path / "home"), "agent", "--trust-workspace",
                                       "--workspace", str(tmp_path), "--robot", "panda", "--sim", "robosuite"])
     with pytest.raises(UsageError, match="start without a prompt"):
@@ -280,7 +290,7 @@ def test_competing_owner_cannot_be_mistaken_for_our_child(tmp_path, monkeypatch)
         directory = tmp_path / "sandboxes" / "racing"
         (directory / "control.json").write_text("{}")
         return SimpleNamespace(pid=111, poll=lambda: None, send_signal=stopped.append)
-    monkeypatch.setattr(agent.docker_setup, "ensure", lambda: None)
+    monkeypatch.setattr(agent.docker_setup, "ensure", lambda **kw: None)
     monkeypatch.setattr(agent.preparation, "prepare_resolved", lambda *a: None)
     monkeypatch.setattr(agent.subprocess, "Popen", launch)
     args = build_parser().parse_args(["--home", str(tmp_path), "agent", "--trust-workspace",
@@ -297,7 +307,7 @@ def test_native_only_plugin_refuses_shared_chat_before_setup(tmp_path, monkeypat
     from openrua.errors import UsageError
     from openrua.runner import live
 
-    monkeypatch.setattr(agent.docker_setup, "ensure", lambda: pytest.fail("no Docker setup"))
+    monkeypatch.setattr(agent.docker_setup, "ensure", lambda **kw: pytest.fail("no Docker setup"))
     monkeypatch.setattr(live, "ensure_networks", lambda *args: pytest.fail("no robot network"))
     args = build_parser().parse_args(["--home", str(tmp_path / "home"), *command, "--agent", str(plugin(tmp_path)),
                                       "--workspace", str(tmp_path), "--trust-workspace"])
@@ -482,7 +492,7 @@ def test_automatic_start_rechecks_selected_project_and_excludes_concurrent_start
                                       "--workspace", str(project)])
     calls = []
 
-    def launch(args, selected, name, plugin, prompt, *, pass_fds):
+    def launch(args, selected, name, values, cfg, limits, pass_fds):
         import subprocess
         import sys
 
@@ -492,7 +502,8 @@ def test_automatic_start_rechecks_selected_project_and_excludes_concurrent_start
                                  stdin=subprocess.PIPE, pass_fds=pass_fds)
         return name, owner
 
-    monkeypatch.setattr(agent, "_launch", launch)
+    monkeypatch.setattr(agent, "_prepare", lambda *a: ({}, {}, {}))
+    monkeypatch.setattr(agent, "_spawn", launch)
     name, owner = agent._start_robot(args, "codex", None)
     try:
         # Even if the caller drops its handle, the detached owner is still starting.
@@ -515,7 +526,7 @@ def test_new_native_session_carries_access_and_scene_options_to_its_owner(tmp_pa
     commands = []
     suites = []
     monkeypatch.setattr(agent.config, "apply_suite_overrides", lambda cfg, suite: suites.append(suite))
-    monkeypatch.setattr(agent.docker_setup, "ensure", lambda: None)
+    monkeypatch.setattr(agent.docker_setup, "ensure", lambda **kw: None)
     monkeypatch.setattr(agent.preparation, "prepare_resolved", lambda *args: prepared.append(args[-1]))
 
     def start(argv, **kwargs):
@@ -588,9 +599,54 @@ def first_launch(tmp_path, monkeypatch):
     project.mkdir()
     home = tmp_path / "personal"
     home.mkdir()
-    monkeypatch.setattr(agent.docker_setup, "ensure", lambda: pytest.fail("unexpected startup"))
+    monkeypatch.setattr(agent.docker_setup, "ensure", lambda **kw: pytest.fail("unexpected startup"))
     return project, build_parser().parse_args(["--home", str(home), "agent", "--trust-workspace",
                                                "--workspace", str(project)])
+
+
+def test_closing_setup_must_succeed_before_launching_an_owner(first_launch, monkeypatch):
+    from openrua.terminal.application import Application
+
+    root, args = first_launch
+    monkeypatch.setattr(agent, "_prepare", lambda *a: ({}, {}, {}))
+    monkeypatch.setattr(agent, "_spawn", lambda *a: pytest.fail("started a detached owner"))
+
+    def interrupt(*args):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(Application, "__exit__", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        agent._start_robot(args, None, None)
+    with agent.project_start(args.home, root):
+        assert not agent.native_sessions(args.home, root)
+
+
+def test_incomplete_saved_simulation_opens_repair_without_starting(first_launch, monkeypatch):
+    root, args = first_launch
+    settings = agent.projects.settings_path(root)
+    settings.parent.mkdir(exist_ok=True)
+    settings.write_text('{"robot":"panda"}')
+    seen = []
+    monkeypatch.setattr(agent.init.launcher, "run_screen", lambda spec: seen.append(spec) or {"action": "quit"})
+    from openrua.errors import ConfigError
+    with pytest.raises(ConfigError, match="name the simulator"):
+        agent._start_robot(args, None, None)
+    assert [spec["mode"] for spec in seen] == ["repair"]
+    assert settings.read_text() == '{"robot":"panda"}'
+
+
+def test_native_setup_checks_local_minimum_and_allows_exit(first_launch, monkeypatch):
+    root, args = first_launch
+    calls = []
+    monkeypatch.setattr(agent.init.launcher, "run_screen", lambda spec: dict(
+        action="start", environment="simulation", values=dict(robot="panda", sim="robosuite", agent="claude-code")))
+    monkeypatch.setattr(agent.docker_setup, "ensure", lambda **kw: calls.append("docker"))
+    monkeypatch.setattr(agent.updates, "offers", lambda *a: pytest.fail("unexpected online check"))
+    monkeypatch.setattr(agent.updates, "required_update", lambda cfg, image, home: (cfg["name"], image))
+    monkeypatch.setattr(agent.updates, "present", lambda offer, *a: calls.append(offer) or False)
+    monkeypatch.setattr(agent.preparation, "prepare_resolved", lambda *a: pytest.fail("ignored exit"))
+    assert agent._start_robot(args, None, None) is None
+    assert calls == ["docker", ("claude-code", "openrua-sandbox-humble")]
 
 
 def test_native_setup_cancel_keeps_project_empty(first_launch, monkeypatch):
@@ -609,7 +665,7 @@ def test_native_first_start_uses_only_the_terminal_plugin(first_launch, monkeypa
         return {"action": "start", "environment": "simulation", "values": {"robot": "panda", "sim": "robosuite"}}
     class ReachedPreparation(Exception):
         pass
-    def prepare():
+    def prepare(**kw):
         raise ReachedPreparation
     monkeypatch.setattr(agent.init.launcher, "run_screen", choose)
     monkeypatch.setattr(agent.docker_setup, "ensure", prepare)
@@ -747,7 +803,7 @@ def test_native_first_launch_saves_the_terminal_selected_in_setup(first_launch, 
     class Prepared(Exception):
         pass
 
-    def prepared():
+    def prepared(**kw):
         raise Prepared
 
     monkeypatch.setattr(agent.init.launcher, 'run_screen', choose)
@@ -802,7 +858,7 @@ def test_personal_plugin_wins_over_benchmark_without_saving_its_path(first_launc
     class Prepared(Exception):
         pass
 
-    def prepared():
+    def prepared(**kw):
         raise Prepared
 
     monkeypatch.setattr(agent.init.launcher, "run_screen", choose)
@@ -823,10 +879,11 @@ def test_shared_session_prevents_automatic_native_start(first_launch, monkeypatc
     live_state.save("shared", args.home, project=str(root), backend=backend, interactive=True, status=status)
     if endpoint:
         (live_state.path("shared", args.home).parent / "endpoint.json").touch()
-    monkeypatch.setattr(agent, "_launch", lambda *a, **k: pytest.fail("started another robot"))
+    monkeypatch.setattr(agent, "_prepare", lambda *a, **k: pytest.fail("started another robot"))
     assert agent.native_sessions(args.home, root) == []
     with pytest.raises(UnavailableError, match="Shared session shared") as error:
         agent._start_robot(args, "codex", None)
+    assert f"-C {root} --resume shared" in error.value.hint
     assert "session --name shared status" in error.value.hint and "session --name shared end" in error.value.hint
     assert not list(root.iterdir())
 
@@ -835,7 +892,8 @@ def test_released_and_unrelated_shared_sessions_do_not_block_a_new_project(first
     root, args = first_launch
     live_state.save("released", args.home, project=str(root), interactive=True, status="stopped")
     live_state.save("elsewhere", args.home, project=str(root.parent), interactive=True, status="running")
-    monkeypatch.setattr(agent, "_launch", lambda *a, **kw: "requested")
+    monkeypatch.setattr(agent, "_prepare", lambda *a: ({}, {}, {}))
+    monkeypatch.setattr(agent, "_spawn", lambda *a: "requested")
     assert agent._start_robot(args, "codex", None) == "requested"
 
 

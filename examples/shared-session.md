@@ -18,7 +18,7 @@ task below. See [validation scope](../docs/sessions.md#validation-scope).
 
 ## Guided setup
 
-Run `openrua` for a new session with an automatic ID. First it asks
+Run `openrua --shared` for a new session with an automatic ID. First it asks
 whether you trust the current directory as your project; you can choose or
 create another one. Your files remain there across conversations; see
 [robot projects](../docs/projects.md). The TUI links robot,
@@ -73,7 +73,7 @@ its dependencies; allow it to finish before starting the session.
 ## 2. Start the terminal session
 
 ```sh
-openrua --robot panda-omron --sim robosuite --bench robocasa365 \
+openrua --shared --robot panda-omron --sim robosuite --bench robocasa365 \
   --task-suite CloseBlenderLid --task-id 0 --agent codex \
   --name chat-demo --port 8765
 ```
@@ -209,7 +209,7 @@ replayed. `--resume --all` also shows other projects and older unassigned
 records, which remain available read-only.
 
 Starting with the old name does not resume the ended robot.
-Running `openrua` again creates a new conversation with the same project files.
+Running `openrua --shared` again creates a new conversation with the same project files.
 When you intentionally want to delete a
 stopped session and its retained materials, run `openrua clean --name chat-demo`.
 

@@ -41,10 +41,16 @@ pip install -U openrua
 openrua --version
 ```
 
-The default install includes the terminal UI. Run `openrua` to configure and
-start a new shared session with an automatic ID. Use `openrua --resume` to find
-a previous conversation, or `/resume` inside the TUI. Use
-`openrua --gui` for the browser.
+Run `openrua` in a new or existing project to open the selected coding
+agent's terminal. Choose a simulation or an existing robot configuration
+on first use. To connect new hardware, start with `openrua connect`.
+
+**Upgrading an existing project?** Your files and earlier chats stay in
+place. Use `openrua --shared` for the previous interface, `openrua --resume`
+to continue a shared chat, or `openrua history` to read it without starting
+the robot. Use `openrua --gui` for the browser. For native conversations,
+see [continuing your work](projects.md#continue-your-work).
+
 Guided setup saves the environment selection in the project's
 `.openrua/settings.json`. See [robot projects](projects.md) for settings and file locations.
 See [Your first shared robot session](../examples/shared-session.md) for a full
@@ -351,7 +357,7 @@ in a shared project, check for exposed credentials before sharing it again.
 stops the session's resources but retains its workspace, native agent
 profile (including any conversation records written by the agent), logs
 and state. Project files remain in your chosen directory. A shared service
-started by `openrua` runs independently of the client: end it with `/end` in
+started by `openrua --shared` runs independently of the client: end it with `/end` in
 the terminal, **End session** in the browser, the end choice when you leave
 the terminal, or `openrua session --name NAME end`.
 
@@ -360,7 +366,7 @@ before a session becomes ready. These startup diagnostics are separate from
 native agent logs under `sandboxes/<name>/`. The current project has its own
 environment choices and per-run robot logs; see [robot projects](projects.md).
 
-Run `openrua` for a new automatically named session while retaining the earlier
+Run `openrua --shared` for a new automatically named shared chat while retaining the earlier
 one. Explicit `--name` values must not overwrite retained work. An
 existing session directory is never overwritten. The default workspace is
 the current directory itself; `--workspace <directory>` selects another
@@ -406,12 +412,12 @@ does not stop existing sessions.
 
 ## Update or remove
 
-An unconfigured project and `openrua --setup` open setup without waiting
+In a new project, both interfaces open setup without waiting
 for an update check. Once you choose Start or Connect, OpenRUA checks
 the selected CLI locally if it requires a minimum version. You can choose
 whether to install a required update or exit.
 
-When you start a configured project, `openrua`
+When you start a configured project, `openrua` or `openrua --shared`
 checks PyPI and the selected agent's release service when available.
 OpenRUA keeps successful checks for a day. If a service takes more than
 0.75 seconds to respond, OpenRUA uses the last known version and waits
@@ -419,7 +425,7 @@ OpenRUA keeps successful checks for a day. If a service takes more than
 checks still apply. You can update now,
 skip, or skip until the next version. Updating runs the upgrade your installer uses
 (`pip install -U openrua`, `uv tool upgrade openrua` or `pipx upgrade
-openrua`); run `openrua` again to start the new version. `openrua up`
+openrua`). Repeat your original command to start the new version. `openrua up`
 and `openrua exec` print one line instead of asking. An install from a
 source checkout is never offered one: `git pull` updates it.
 

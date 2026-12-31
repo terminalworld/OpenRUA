@@ -181,9 +181,11 @@ def native_sessions(home: Path, project: Path | None = None, *, before_start=Fal
             if before_start and root and facts.get("project") == root:
                 location = [] if home == paths.home() else ["--home", str(home)]
                 command = shlex.join(["openrua", *location, "session", "--name", directory.name])
+                resume = shlex.join(["openrua", *location, "-C", root, "--resume", directory.name])
                 raise UnavailableError(
                     f"Shared session {directory.name} in this project may still be using the robot.",
-                    hint=f"Check it with {command} status. To release its resources, run {command} end. "
+                    hint=f"Check it with {command} status. To return to shared chat, use {resume}. "
+                         f"To release its resources, run {command} end. "
                          "If the service is unreachable, check the original session and drivers before starting again.")
             continue
         if root is not None and facts.get("project") != root:

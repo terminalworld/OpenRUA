@@ -43,7 +43,7 @@ On first setup, OpenRUA adds a small `CLAUDE.md` that imports `AGENTS.md`
 unless the project already has `CLAUDE.md` or `.claude/CLAUDE.md`. If you
 maintain your own instructions, link the shared guidance where it fits.
 The same files work with your own ROS 2 environment. For a prepared sandbox
-use `openrua` or [the agent's own terminal](../examples/first-task.md).
+use `openrua` to [open the agent's own terminal](../examples/first-task.md).
 
 Record what each program changes. Reading a camera, restarting a driver
 and calibrating a gripper require different conditions. Keep the verified
@@ -68,7 +68,7 @@ openrua init --bench libero_pro
 For a nonempty directory, confirm trust before OpenRUA reads project settings.
 In a script, use `--trust-workspace` only for a directory you trust.
 Running `openrua init` again uses the saved environment and refreshes its
-camera topics. To choose your agent when you start, use `openrua --setup`.
+camera topics. To pick another agent for one launch, use `openrua agent codex`.
 Plain `openrua` uses your configured default agent if you saved only an environment.
 
 ## Save a project environment
@@ -107,7 +107,7 @@ through later robot work. `--dir robot` selects a subdirectory inside the
 project. See [connect](connect.md).
 
 If you already have a complete `robot.yaml` and its driver files, choose
-**Real robot → Use a project configuration** and select that file. You can
+**Real robot** and select that file. You can
 also save the selection explicitly:
 
 ```sh
@@ -365,7 +365,11 @@ the containers and keeps images, observations and your code.
 ## Continue your work
 
 End the session, return to the same directory later, and run `openrua` again.
-This starts a **new conversation** with the same project files. The project's
+This opens the native agent with the same project files. If you kept the
+environment running, OpenRUA checks it before reconnecting. For a previous
+native chat, use `openrua agent --resume` in a running session that supports it.
+Use `openrua --shared` for OpenRUA chat or `openrua --resume` to continue an
+earlier shared conversation. The project's
 robot, simulator, benchmark and agent choices are remembered locally; explicit
 command arguments override them. Authentication stays in OpenRUA's private
 user directory.
@@ -455,6 +459,8 @@ its own chat history. Use `openrua agent --resume` in a running native session.
 
 ## Resume a conversation
 
+These commands open shared conversations. For a native agent, use `openrua agent --resume`.
+
 ```sh
 openrua --resume             # conversations in this directory
 openrua --resume ID          # a particular conversation in this directory
@@ -499,10 +505,11 @@ session records after shutdown. It retains the external project directory.
 
 ### Start directly in your coding agent's terminal
 
+In a new or existing project, `openrua` and `openrua agent` open the same terminal.
 From an empty folder, run
 
 ```bash
-openrua agent
+openrua
 ```
 
 Trust the directory, then choose **Simulation**, **Simulation scene** and

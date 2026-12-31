@@ -77,7 +77,7 @@ class Application:
         if not line:
             reason = str(self.failure or 'The terminal interface disconnected.')
             if self.pid:
-                reason += ' If you started a session, check openrua --resume before starting another.'
+                reason += ' If you started a session, check openrua ps --sessions before starting another.'
             raise RuntimeError(reason)
         return json.loads(line)
 

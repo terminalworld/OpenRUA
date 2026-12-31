@@ -1,5 +1,6 @@
-"""Open a robot conversation, or use ``openrua <verb> ...``.
+"""Open your coding agent's terminal in this robot project, or use ``openrua <verb> ...``.
 
+    openrua --shared                      open OpenRUA shared chat
     openrua robots | simulators | benchmarks | agents   what is available (bundled + yours)
     openrua build [robot|sandbox|proxy]    the three images (or one of them)
     openrua config set --robot panda --sim robosuite   your defaults
@@ -57,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = build_parser(default_home=os.environ.get("OPENRUA_HOME") or None)
     words = sys.argv[1:] if argv is None else argv
     if words and words[0] in ('--cli', 'chat'):
-        ap.error(f'{words[0]} was removed. Use openrua for terminal chat or openrua --name NAME '
+        ap.error(f'{words[0]} was removed. Use openrua --shared for terminal chat or openrua --name NAME '
                  'to reconnect. For scripts, use openrua session send.')
     args = ap.parse_args(words)
     if not args.verb and not (sys.stdin.isatty() and sys.stdout.isatty()) and not (args.gui or args.setup or args.resume is not None):
@@ -66,6 +67,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.home is None:
         args.home = paths.home()
     try:
+        if args.verb and args.shared:
+            raise UsageError("--shared opens a shared conversation. Run openrua --shared without a subcommand.")
+        if not args.verb and not start.wants_shared(args):
+            # Give the default route the same native options as an explicit agent launch.
+            args = ap.parse_args(["agent"], namespace=args)
         if args.permissions is not None and args.verb not in (None, "serve"):
             raise UsageError("--permissions is a shared chat setting.",
                              hint="For a native terminal, choose permissions inside the agent.")

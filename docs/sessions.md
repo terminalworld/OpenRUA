@@ -32,7 +32,9 @@ to find the native session before deciding whether to stop it.
 
 ## Start and connect
 
-For ordinary use, `openrua` creates a new session with an automatic ID;
+Run `openrua --shared` to create a shared chat with an automatic ID.
+Plain `openrua` opens [your agent's terminal](projects.md#start-directly-in-your-coding-agents-terminal).
+For a new shared chat,
 the current directory is its persistent project, confirmed with a workspace
 trust question on first use. `--workspace DIR` chooses another directory.
 See [robot projects](projects.md) for file organization and continuing work.

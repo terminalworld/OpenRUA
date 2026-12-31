@@ -49,9 +49,9 @@ def run(args):
         raise UsageError(f'Cannot prepare the project: {exc}') from exc
 
 
-def choose_environment(root: Path, *, native_agent: str | None = None, native_choices=()):
+def choose_environment(root: Path, *, native_agent: str | None = None, native_choices=(), screen=None):
     """Review the project environment before saving files or starting resources."""
-    result = launcher.run_screen({'mode': 'setup', 'init_only': not native_agent, 'project': str(root),
+    result = (screen or launcher.run_screen)({'mode': 'setup', 'init_only': not native_agent, 'project': str(root),
                                   'native_agent': native_agent, 'native_choices': native_choices, 'values': {},
                                   'environments': startup.verified_environments()})
     if result['action'] != ('start' if native_agent else 'init'):

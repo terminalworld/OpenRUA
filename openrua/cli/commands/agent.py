@@ -21,7 +21,7 @@ Interrupting the agent may leave an earlier robot action in progress.
 from __future__ import annotations
 
 import argparse
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 from copy import deepcopy
 import os
 import signal
@@ -31,10 +31,10 @@ import time
 from pathlib import Path
 
 from openrua import agents, config
-from openrua.cli import agent_settings, docker_setup, preparation, state, workspace
+from openrua.cli import agent_settings, docker_setup, preparation, state, updates, workspace
 from openrua.cli.commands import init, login, up as up_command
 from openrua.config import paths, projects
-from openrua.errors import OpenRUAError, UnavailableError, UsageError
+from openrua.errors import ConfigError, NotFound, OpenRUAError, UnavailableError, UsageError
 from openrua.runner import history, live_state, native_history, project_setup
 from openrua.runner.control import inspect_session, native_sessions, project_start, terminal_lock
 from openrua.runner.limits import add_limit_options, limit_flags, limit_overrides
@@ -130,22 +130,39 @@ def _terminal_command(adapter, sandbox, model, proxy, options, limits, prompt, *
 def _start_robot(args, agent: str | None, prompt: str | None) -> tuple[str, subprocess.Popen] | None:
     """Start a robot for the agent's terminal in the background, as
     ``openrua up`` would, and wait until it is up."""
-    selected = workspace.choose(getattr(args, 'workspace', None) or Path.cwd(), args.home,
-                                accept=getattr(args, 'trust_workspace', False))
-    if selected is None:
-        return None
-    args.workspace = str(selected)
-    if args.name:
-        return _launch(args, selected, args.name, agent, prompt)
-    with project_start(args.home, selected) as lock:
-        if existing := native_sessions(args.home, selected, before_start=True):
-            raise UnavailableError("This project already has a session.",
-                                   hint=f"Check it with openrua ps --name {existing[0]}.")
-        # The detached owner can outlive this terminal even during startup.
-        return _launch(args, selected, history.new_id(), agent, prompt, pass_fds=(lock.fileno(),))
+    from openrua.terminal.application import Application
+    from openrua.terminal.launcher import runtime, entrypoint
+
+    # Keep the project lock across setup and launch, but close the setup UI
+    # before starting an owner that could outlive the terminal.
+    with ExitStack() as locks:
+        try:
+            with Application(runtime, entrypoint) as app:
+                selected = workspace.choose(args.workspace or Path.cwd(), args.home,
+                                            accept=args.trust_workspace, screen=app.screen)
+                if selected is None:
+                    return None
+                args.workspace = str(selected)
+                pass_fds = ()
+                if not args.name:
+                    lock = locks.enter_context(project_start(args.home, selected))
+                    if existing := native_sessions(args.home, selected, before_start=True):
+                        raise UnavailableError("This project already has a session.",
+                                               hint=f"Check it with openrua ps --name {existing[0]}.")
+                    pass_fds = (lock.fileno(),)
+                name = args.name or history.new_id()
+                launch = _prepare(args, selected, name, agent, prompt, app)
+        except OpenRUAError:
+            raise
+        except (OSError, ValueError, RuntimeError) as exc:
+            raise UnavailableError(str(exc)) from exc
+        if launch is None:
+            return None
+        values, cfg, limits = launch
+        return _spawn(args, selected, name, values, cfg, limits, pass_fds)
 
 
-def _first_environment(root, home, values, *, history=None):
+def _first_environment(root, home, values, *, history=None, screen=None):
     """Review and resolve the actual project files before saving a launch choice."""
     choices = []
     if values["agent"]:
@@ -172,7 +189,7 @@ def _first_environment(root, home, values, *, history=None):
         if not choices:
             raise UsageError("No native terminals are available. Check openrua agents.")
         label = choices[0]["label"]
-    choice = init.choose_environment(root, native_agent=label, native_choices=choices)
+    choice = init.choose_environment(root, native_agent=label, native_choices=choices, screen=screen)
     if choice is None:
         return None
     expected, chosen = choice
@@ -191,27 +208,50 @@ def _first_environment(root, home, values, *, history=None):
     return expected, local, selected
 
 
-def _launch(args, selected: Path, name: str, agent: str | None, prompt: str | None, *, pass_fds=()):
-    if paths.sandbox_dir(name, args.home).exists():
-        raise UsageError(f"Session {name} already has local files.", hint="Choose a different --name.")
+def _configure(args, selected, agent, screen):
     values = projects.options(selected, dict(robot=args.robot, sim=args.sim, bench=args.bench,
-                                              agent=agent, model=args.model), relative_to=Path.cwd())
+                                             agent=agent, model=args.model), relative_to=Path.cwd())
     first = None
     if not values["robot"] and not values["bench"]:
         if args.sim or args.robot is not None or args.bench is not None:
             raise UsageError("Choose a robot for this project.", hint="Specify --robot or --bench.")
         try:
-            first = _first_environment(selected, args.home, values, history=args.history)
+            first = _first_environment(selected, args.home, values, history=args.history, screen=screen)
         except OpenRUAError:
             raise
         except (OSError, ValueError, RuntimeError) as exc:
             raise UsageError(f"Could not set up this project. {exc}") from exc
         if first is None:
             return None
-        expected, local, selected_agent = first
+        _, local, selected_agent = first
         values = {**local, "agent": selected_agent, "model": values["model"]}
-    composed = config.compose(values["robot"], values["sim"], values["bench"], args.home,
-                              agent=values["agent"], model=values["model"])
+    try:
+        composed = config.compose(values["robot"], values["sim"], values["bench"], args.home,
+                                  agent=values["agent"], model=values["model"])
+    except UsageError as exc:
+        if first or agent or any(getattr(args, key, None) is not None for key in projects.FIELDS):
+            raise
+        raise ConfigError(exc.message, hint=exc.hint) from exc
+    return values, composed, first
+
+
+def _prepare(args, selected, name, agent, prompt, app):
+    from openrua.cli.commands import start
+
+    if paths.sandbox_dir(name, args.home).exists():
+        raise UsageError(f"Session {name} already has local files.", hint="Choose a different --name.")
+    try:
+        setup = _configure(args, selected, agent, app.screen)
+    except (ConfigError, NotFound) as exc:
+        if agent or any(getattr(args, key, None) is not None for key in start.SELECTION):
+            raise
+        start.repair_settings(app, selected, args.home, exc)
+        return None
+    if setup is None:
+        return None
+    values, composed, first = setup
+    if first:
+        expected, local, _ = first
     suite = args.task_suite or composed.suite
     if first and suite != composed.suite:
         # A one-time suite must not change the environment saved for the next launch.
@@ -248,10 +288,27 @@ def _launch(args, selected: Path, name: str, agent: str | None, prompt: str | No
             raise
         except (OSError, ValueError, RuntimeError) as exc:
             raise UsageError(f"Could not save the project environment. {exc}") from exc
-    docker_setup.ensure()
-    preparation.prepare_resolved(args.home, composed, adapter, values["bench"],
-                                 lambda line: print(line, flush=True), limits)
-    login.ensure(args.home, cfg["name"], (cfg.get("auth") or {}).get("mode", "native"))
+
+    if not first:
+        for offer in app.perform("Checking updates", lambda: updates.offers(composed, args.home)):
+            if not updates.present(offer, args.home, app):
+                return None
+    app.perform("Docker setup", lambda: docker_setup.ensure(
+        interact=lambda operation: app.perform("Docker setup", operation, native=True)))
+    if first:
+        image = composed.cfg["machine"]["backend"]["sandbox_image"]
+        required = updates.required_update(cfg, image, args.home)
+        if required and not updates.present(required, args.home, app):
+            return None
+    app.perform("Preparing environment", lambda: preparation.prepare_resolved(
+        args.home, composed, adapter, values["bench"], app.progress, limits))
+    app.perform("Agent sign-in", lambda: login.ensure(
+        args.home, cfg["name"], (cfg.get("auth") or {}).get("mode", "native"),
+        interact=lambda operation: app.perform("Agent sign-in", operation, native=True)))
+    return values, cfg, limits
+
+
+def _spawn(args, selected, name, values, cfg, limits, pass_fds):
     argv = [sys.executable, "-m", "openrua", "--home", str(args.home), "up"]
     if values["robot"]:
         argv.append(values["robot"])
@@ -424,7 +481,7 @@ def run(args) -> int:
             if args.native_resume:
                 raise UsageError(f"Choose a session to check in this project: {', '.join(up)}.",
                                  hint="Run openrua agent --name NAME --resume.")
-            print(f"Checking the newest session, {name}. Use --name to choose another: {', '.join(up[1:])}.", flush=True)
+            print(f"Checking the newest session, {name}. Use openrua agent --name NAME to choose another: {', '.join(up[1:])}.", flush=True)
     else:
         if args.switch:
             raise UsageError("No running session was found to switch. Run openrua ps --sessions in your project.")
