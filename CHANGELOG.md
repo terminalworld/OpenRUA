@@ -9,46 +9,50 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
-**Reuse a matching project simulator after an upgrade.** Automatic session
-setup checks the project inputs, bridge and ROS base recipe before giving
-an existing local image the new version's tag. Explicit builds still use
-Docker. Tests cover matching builds, changed files and missing labels.
+## 0.42.0
 
-**Read ROS output in simulation without spurious address errors.**
-OpenRUA writes the containers' network addresses to Fast DDS profiles
-on Jazzy and Humble, including after an agent switch. If the simulator
-exits while its address is pending, startup reports that exit. Tests
-cover both ROS distributions, startup failure and sandbox replacement.
+**Open a robot project in Mistral Vibe (preview).** Configure a Mistral
+API key, then run `openrua agent vibe`. Pick a simulation, choose a model
+inside Vibe and ask it to read the joint states.
+[Try the native terminal](https://github.com/terminalworld/OpenRUA/blob/v0.42.0/docs/agents/vibe.md).
+The preview covers the native terminal. It requires an API key and model
+calls can incur charges.
 
-**Keep the full CLI version when checking an agent.** A release candidate
-such as `0.4.0-rc.2` now matches that exact pin and no longer passes
-a check for `0.4.0`. Kimi and ZCode use this same exact check.
-Tests compare the recorded version with the shell
-check used during installation and startup. Older records are unchanged.
+**Check a benchmark or replay a script without a model login.**
+`openrua bench --operator none` and `--operator script` keep robot and
+CLI version checks while leaving agent profiles and credentials out
+of the sandbox. Use `--operator agent` for a trial that uses your login.
 
-**Keep session profiles outside the project.** Starting a robot session
-now rejects a private sandbox directory inside the workspace, including
-when a symlink points there. If you used a project directory as `--home`,
-select a private directory outside the project. Existing files stay in place.
-Tests cover nested directories and redirected sandbox storage.
+### Upgrade notes
 
-**Check a benchmark and replay commands without logging in.** Both
-`bench --operator none` and `bench --operator script` now leave agent
-profiles, API keys and token files out of the sandbox. Tests verify
-that robot checks and the CLI version check still run. Use
-`--operator agent` for a trial that uses your login.
+* Keep your OpenRUA home outside the project. If you set `--home` or
+  `OPENRUA_HOME` to a directory inside the project, choose a private
+  directory outside it before starting a session. A symlink that puts
+  sandbox profiles inside the project also needs to change. Existing
+  files stay in place. Check for private files before sharing old projects.
+* Pin the full agent version when using a prerelease. An installed
+  `0.4.0-rc.2` matches that exact pin and no longer passes a check for
+  `0.4.0`. Kimi and ZCode share the same check. Old records are unchanged.
+* When a native history belongs to another project or agent, choose
+  another name or omit `--history` for a fresh session. OpenRUA checks
+  the selection before copying templates or preparing the environment.
 
-**Open Mistral Vibe in a robot project (preview).** Select Vibe in
-`openrua agent` with an explicitly configured Mistral API key. Use
-the native terminal for model and permission choices. Verified installation
-on Jazzy and Humble, opening the CLI and reading joint states from the
-same sandbox in Panda simulation with a synthetic key. Online model
-requests and actual chat recovery remain unverified.
+### Fixes and verification
 
-**Catch a mismatched native history before setup.** If a history name
-belongs to another project or agent, `openrua agent` now tells you
-before copying templates or preparing the sandbox. Tests cover the
-first launch, switching agents and invalid storage paths.
+* Automatic setup can reuse a local simulator across upgrades when the
+  project inputs, bridge and ROS base recipe match. Explicit builds still
+  use Docker. Checked a fresh project and a second launch with a local
+  image built by an earlier release.
+* The simulation uses IP addresses in Fast DDS discovery profiles on
+  Jazzy and Humble. This avoids address errors in ROS output when Docker
+  names are long. Startup reports an early simulator exit while waiting
+  for an address.
+* Checked startup and command replay in LIBERO-PRO with an empty login
+  directory. After switching between Codex and Claude Code in Panda
+  simulation, each new sandbox read the same robot's nine joint names.
+* Verified Vibe installation on Jazzy and Humble. With a synthetic key,
+  opened the CLI and read the Panda joint states from its sandbox.
+  Online authentication, model calls and chat recovery remain unverified.
 
 ## 0.41.0
 
