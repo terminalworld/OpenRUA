@@ -459,6 +459,10 @@ branches; their boundaries and current validation scope are described in
 
 ## Additional bundled agents
 
+[Google Antigravity](agents/agy.md) and [Mistral Vibe](agents/vibe.md)
+offer native terminals with explicit API key authentication. Start them
+with `openrua agent agy` or `openrua agent vibe`.
+
 [Kimi Code](agents/kimi.md) and [ZCode](agents/zcode.md) are included as preview
 agents in the ordinary installation and setup chooser. Their plugin code,
 version pins, installation recipes and transport are packaged with OpenRUA;

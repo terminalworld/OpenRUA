@@ -315,7 +315,9 @@ def test_agent_modes_are_readable_and_plugins_can_still_inspect_hooks(capsys):
         args.fn(args)
         output = capsys.readouterr().out
         if flags:
-            assert {"interactive_argv", "conversation", "launch_argv"} <= set(json.loads(output)[0]["capabilities"])
+            modes = {entry["name"]: set(entry["capabilities"]) for entry in json.loads(output)}
+            assert {"interactive_argv", "conversation", "launch_argv"} <= modes["claude-code"]
+            assert "interactive_argv" in modes["agy"] and "launch_argv" not in modes["agy"]
         else:
             assert "Native terminal, Batch tasks, Shared chat" in output
             assert "Native resume" in output

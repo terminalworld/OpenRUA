@@ -32,6 +32,8 @@ TOKENS = (
     "bigmodel",
     "mistral",
     "vibe_home",
+    "antigravity",
+    "gemini_api_key",
     "codex_home",
     ".credentials.json",
     "rate_limit_event",

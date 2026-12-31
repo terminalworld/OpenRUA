@@ -1,0 +1,26 @@
+name: agy
+title: Google Antigravity (preview, Gemini API key required)
+default_model: Antigravity default
+binary: agy
+version: 1.6.7
+entry_point: agy
+prepare: >-
+  apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git
+  && rm -rf /var/lib/apt/lists/*
+prepare_check: curl --version && git --version
+install: >-
+  case $(uname -m) in
+  x86_64) file=linux-x64/cli_linux_x64.tar.gz;
+  digest=2de21550d8eebf98b21e7c5bbb430dadece3dc66a1ae021cab3feeab2fe42b76fc5729f446f4d7158f645225034b78465dcbdbcda4b7cab20500744de58fba6b ;;
+  aarch64) file=linux-arm/cli_linux_arm64.tar.gz;
+  digest=07912ba513449f8804faf28dccf258482a104121f1c661f517f61dba1518533abcccef3451ef7b0463648a7260745ef2f088964a1c2de82d9727aacbab57eddd ;;
+  *) echo 'Antigravity requires Linux amd64 or arm64' >&2; exit 1 ;;
+  esac
+  && curl -fsSL --connect-timeout 15 https://storage.googleapis.com/antigravity-public/antigravity-cli/{version}-6098544143237120/$file -o /tmp/agy.tar.gz
+  && echo $digest'  /tmp/agy.tar.gz' | sha512sum -c -
+  && tar xzf /tmp/agy.tar.gz -C /usr/local/bin antigravity
+  && mv /usr/local/bin/antigravity /usr/local/bin/agy
+  && rm /tmp/agy.tar.gz
+whitelist:
+  - '^generativelanguage\.googleapis\.com$'
+version_argv: [agy, --version]

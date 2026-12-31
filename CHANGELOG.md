@@ -9,6 +9,12 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+**Open the Google Antigravity terminal in your robot project (preview).**
+Use `openrua agent agy` with an explicitly configured Gemini API key.
+Model requests can incur charges. Tested offline startup on Linux x64
+in Jazzy and Humble with a synthetic key. Online login and model calls
+remain unverified.
+
 ## 0.42.0
 
 **Open a robot project in Mistral Vibe (preview).** Configure a Mistral

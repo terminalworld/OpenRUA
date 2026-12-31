@@ -213,7 +213,7 @@ openrua agent codex --internet model-only --no-web-search --no-account-connector
 On real robots the sandbox shares the host network. Only clients that
 honor the proxy settings use the allowlist. The agent plugin handles web
 tools and account features, so support for those controls depends on the
-plugin. Codex and Claude Code support both controls. Kimi, Vibe and ZCode
+plugin. Codex and Claude Code support both controls. Antigravity, Kimi, Vibe and ZCode
 decline a native terminal that requests either restriction. Choose command
 permissions inside the native terminal. When joining
 an existing session, omit startup options and check its recorded settings
@@ -285,7 +285,7 @@ direct provider API access, not a third-party gateway. Unsupported plugins rejec
 [Kimi Code](agents/kimi.md) and
 [ZCode](agents/zcode.md) document their own explicit API
 configuration and validation scope; both are available in setup.
-[Mistral Vibe](agents/vibe.md) is available in the native terminal picker
+[Google Antigravity](agents/agy.md) and [Mistral Vibe](agents/vibe.md) are available in the native terminal picker
 with explicit API authentication.
 
 `openrua doctor` prints the command for whichever agent it finds
