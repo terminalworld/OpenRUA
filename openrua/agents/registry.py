@@ -152,6 +152,18 @@ def get(spec: str, home: Path | None = None, version: str | None = None) -> Agen
     return compose(manifest(spec, version))
 
 
+def resolve(home: Path, spec: str | None):
+    package = config.load_user_config(paths.package_config_path())
+    user = config.load_user_config(paths.config_path(home))
+    requested = spec or config.default_agent_name(package, user) or ''
+    selected = config.layer_agent({}, package, user, agent=requested or None)
+    _, pin = paths.split_pin(selected['name'])
+    selected['name'] = paths.agent_key(selected['name'])
+    if pin:
+        selected['version'] = pin
+    return get(selected['name'], home, version=selected.get('version')), selected
+
+
 def require_chat(agent: Agent) -> None:
     """Check shared chat separately from the CLI's own terminal."""
     if "conversation" not in agent.capabilities:

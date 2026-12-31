@@ -82,8 +82,12 @@ def prepare_resolved(home, composed, adapter, benchmark, progress, limits=None, 
 def prepare_connect(home: Path, agent: str | None = None, distro: str = 'jazzy',
                     progress=print) -> None:
     """Prepare the connecting terminal before a robot configuration exists."""
+    prepare_terminal(home, agent, distro, sandbox_image(distro), progress)
+
+
+def prepare_terminal(home, agent, distro, image, progress=print):
+    """Install a native CLI using the selected environment's sandbox image."""
     adapter, selected = resolve(home, agent)
-    image = sandbox_image(distro)
     requested = paths.agent_spec(selected['name'], version=adapter.version)
     _prepare_images(home, [(image, ['build', 'sandbox', '--distro', distro,
                                   '--tag', image, '--agent', requested])], progress,

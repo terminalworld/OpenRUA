@@ -27,10 +27,12 @@ profile directory and options. It overrides the configured CLI version;
 it does not select a separate account or reset the agent's preferences.
 When opening a native terminal with `openrua agent`, OpenRUA reuses the
 plugin manifest and version `openrua up` recorded at robot startup.
-When attaching with a different plugin, the new plugin supplies its own
-version, model and options unless you specify a model. The existing sandbox
-still needs that CLI and its login. To prepare another environment, close
-the old one first and start a new session with the selected agent.
+To change to a different bundled agent, exit the terminal, keep the robot
+running and [switch agents](projects.md#switch-agents-without-restarting-the-robot)
+with `openrua agent --switch claude-code`. To use another custom plugin,
+start a new session with its manifest path. Only legacy sessions without
+named history or switching support accept a different unpinned plugin path
+on attachment. Those sessions reuse the existing sandbox and login.
 A test (`tests/agents/test_agent_boundary.py`) fails the build if agent-specific
 knowledge appears anywhere else.
 

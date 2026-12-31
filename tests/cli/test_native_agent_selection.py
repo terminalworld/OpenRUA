@@ -674,3 +674,51 @@ def test_native_simulation_cannot_save_a_real_default_suite(first_launch, monkey
     with pytest.raises(UsageError, match="does not match"):
         agent._start_robot(args, "codex", None)
     assert not agent.projects.settings_path(root).exists()
+
+
+@pytest.mark.parametrize("words", [[], ["codex", "--resume"], ["codex", "--sim", "robosuite"],
+                                   ["codex", "--no-web-search"], ["codex", "--name", "missing"]])
+def test_switch_never_starts_a_robot(tmp_path, monkeypatch, words):
+    from openrua.errors import UsageError
+
+    monkeypatch.setattr(agent, "_start_robot", lambda *a: pytest.fail("started a robot"))
+    args = build_parser().parse_args(["--home", str(tmp_path), "agent", "--switch", *words])
+    with pytest.raises(UsageError, match="switch"):
+        agent.run(args)
+
+
+@pytest.mark.usefixtures("verified")
+def test_switch_requires_consent_and_rechecks_target(tmp_path, monkeypatch):
+    from openrua.errors import UsageError, UnavailableError
+    from openrua.sessions.client import Client
+
+    project = tmp_path / "robot"
+    project.mkdir()
+    monkeypatch.chdir(project)
+    monkeypatch.setattr(agent.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(agent.sys.stdout, "isatty", lambda: True)
+    live_state.save("desk", tmp_path, sandbox="original", agent="codex", agent_spec="codex",
+                    project=str(project), backend="sim", limits={}, switch_image="tools", ros_distro="jazzy")
+    calls = []
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "account"))
+    monkeypatch.setattr(agent.preparation, "image_exists", lambda image: image == "tools")
+    monkeypatch.setattr(agent.preparation, "prepare_terminal", lambda *a: calls.append(a[1:4]))
+    monkeypatch.setattr(agent.login, "ensure", lambda *a, **kw: calls.append(kw["image"]))
+
+    def switch(path, data):
+        assert path == "/api/actions/switch-agent" and data["sandbox"] == "original"
+        assert data["source"] == str(tmp_path / "account") and data["history"] == "other"
+        return {"result": "replacement"}
+
+    monkeypatch.setattr(Client, "from_file", lambda path: SimpleNamespace(request=switch))
+    cmd = ["--home", str(tmp_path), "agent", "claude-code", "--name", "desk"]
+    with pytest.raises(UsageError, match="uses codex") as error:
+        agent.run(build_parser().parse_args(cmd))
+    assert "--switch claude-code" in error.value.hint
+    args = build_parser().parse_args([*cmd, "--switch", "--history", "other"])
+    monkeypatch.setattr("builtins.input", lambda question: "")
+    assert agent.run(args) == 0 and not calls
+    monkeypatch.setattr("builtins.input", lambda question: "y")
+    with pytest.raises(UnavailableError, match="changed again"):
+        agent.run(args)
+    assert calls == [("claude-code", "jazzy", "tools"), "tools"]

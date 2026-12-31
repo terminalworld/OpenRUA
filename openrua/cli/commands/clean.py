@@ -54,7 +54,7 @@ def run(args) -> int:
                 f"real session {directory.name!r} has no confirmed shutdown; files kept",
                 hint="inspect and stop its original resource owner and driver before deleting the session")
         identifiers = set(state.container_names(directory.name))
-        identifiers.update(facts[key] for key in ("sandbox", "sim_id") if facts.get(key))
+        identifiers.update(facts[key] for key in ("sandbox", "pending_sandbox", "sim_id") if facts.get(key))
         if running(identifiers):
             if not args.all:
                 print(f"[clean] {directory.name}: containers running, files kept. Use openrua down first.")

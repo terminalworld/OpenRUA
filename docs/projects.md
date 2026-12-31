@@ -529,6 +529,46 @@ cannot be identified, OpenRUA prints a warning to stderr, returns the
 names it could read and exits with status 1. An empty list alone cannot
 confirm that all drivers have stopped.
 
+### Switch agents without restarting the robot
+
+Suppose you wrote a camera check in Codex and want Claude Code to review it
+in the same scene. Save the program and any measurements in the project.
+Exit the agent and keep the session running. If you started it with
+`openrua up`, leave that terminal open. Close other agent terminals and
+finish any background work in the sandbox.
+
+From the same project, run:
+
+```bash
+openrua agent --switch claude-code
+```
+
+Check the session and login shown before you confirm. If several sessions
+are listed, add `--name desk` with the name you found in `openrua ps --sessions`.
+OpenRUA prepares a fresh sandbox, checks the CLI and ROS connection, and
+releases the previous sandbox. The simulator or drivers stay up. On a real
+robot, confirm that motion has stopped before switching. A program may
+have already sent a command to a controller.
+
+The incoming agent sees your project files. It gets its own login, settings
+and chat history. Files stored only inside the old container disappear.
+Your project's default agent stays the same. If you started Codex with
+`--history calibration`, you can switch back using that history:
+
+```bash
+openrua agent --switch codex --history calibration
+```
+
+To pick a previous chat, exit the new terminal and run `openrua agent --resume`.
+If a switch is interrupted, check `openrua ps --name desk` before trying again.
+If cleanup failed, use `openrua down --name desk` to release both sandboxes
+and the resources that session started.
+
+Switching requires a running native session started with support for
+`--switch`. Run `openrua agents` to check which bundled agents have native
+terminals. For a custom plugin or an older session, stop the old session
+and start a new one with the desired agent.
+
 ### Return to a chat in the native terminal
 
 If you kept the robot session running when you left Codex or Claude Code,

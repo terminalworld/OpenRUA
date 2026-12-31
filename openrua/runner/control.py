@@ -7,10 +7,11 @@ The existing local HTTP transport handles authentication and request lifetime.
 from __future__ import annotations
 
 import asyncio
+import fcntl
 import re
 import secrets
 import subprocess
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 from typing import Callable
 
@@ -21,8 +22,29 @@ from openrua.sessions.client import write_endpoint
 from openrua.sessions.http import LocalServer
 
 
+@contextmanager
+def terminal_lock(directory: Path, *, switch=False):
+    """Keep a switch exclusive until publication, including the terminal's exit prompt."""
+    hint = f"Check the session with openrua ps --name {directory.name}. To stop it, run openrua down --name {directory.name}."
+    try:
+        lock = (directory / "terminal.lock").open("a")
+    except OSError as exc:
+        raise UnavailableError(f"Cannot open the session lock. {exc}", hint=hint) from exc
+    with lock:
+        try:
+            fcntl.flock(lock, (fcntl.LOCK_EX if switch else fcntl.LOCK_SH) | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise UnavailableError("Close the open terminals before switching agents." if switch else
+                                   "An agent switch is in progress. Wait for it to finish.", hint=hint) from exc
+        except OSError as exc:
+            raise UnavailableError(f"Cannot lock the session. {exc}", hint=hint) from exc
+        yield
+
+
 class ResourceControl:
-    def __init__(self, stop: Callable[[], None], stopped=None):
+    def __init__(self, stop: Callable[[], None], stopped=None, handoff=None):
+        self.handoff = handoff
+        self.switching = False
         self._stopped = stopped
         self._stop = stop
         self._gate = asyncio.Lock()
@@ -30,11 +52,30 @@ class ResourceControl:
 
     def snapshot(self) -> dict:
         reason = None
-        if self._gate.locked():
+        if self.switching:
+            reason = "Changing the agent sandbox. Wait for the switch to finish."
+        elif self._gate.locked():
             reason = "Session shutdown is in progress. Wait for it to finish."
+        elif self.handoff and self.handoff.pending:
+            reason = f"Sandbox cleanup is incomplete. Run openrua down --name {self.handoff.name}."
         elif self._stopped and not self.closed:
             reason = self._stopped()
         return {"state": {"closed": self.closed, "mode": "native-terminal", "failure": reason}}
+
+    async def switch(self, body):
+        async with self._gate:
+            if self.closed:
+                raise RuntimeError("The session has ended.")
+            if self._stopped and (reason := self._stopped()):
+                raise RuntimeError(reason)
+            self.switching = True
+            try:
+                return await asyncio.to_thread(self.handoff, **body)
+            except Exception as exc:
+                hint = getattr(exc, "hint", "")
+                raise RuntimeError(f"{exc} {hint}".strip()) from exc
+            finally:
+                self.switching = False
 
     async def end(self) -> None:
         async with self._gate:
@@ -44,18 +85,19 @@ class ResourceControl:
 
 
 @asynccontextmanager
-async def serve_control(stop: Callable[[], None], directory: Path, *, stopped=None):
+async def serve_control(stop: Callable[[], None], directory: Path, *, stopped=None, handoff=None):
     """Publish a resource-only endpoint and retain all other session files.
 
     The caller supplies an already owned stop operation. A failed stop leaves
     the endpoint record for inspection; it never implies a successful shutdown.
     """
-    control = ResourceControl(stop, stopped)
+    control = ResourceControl(stop, stopped, handoff)
     server = None
     endpoint = directory / "control.json"
     published = False
     try:
-        server = LocalServer(None, control.end, secrets.token_urlsafe(32), snapshot=control.snapshot)
+        server = LocalServer(None, control.end, secrets.token_urlsafe(32), snapshot=control.snapshot,
+                             actions={"switch-agent": control.switch} if handoff else None)
         write_endpoint(endpoint, server.url, server.token)
         published = True
         server.start()

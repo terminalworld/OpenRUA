@@ -23,9 +23,13 @@ def release(facts: dict) -> None:
             "the resource owner is unavailable. Shutdown cannot be confirmed.",
             hint="stop the original up/run process and inspect its driver before marking or deleting this session")
     sandbox, sim = facts.get("sandbox"), facts.get("sim_id")
-    if not all(re.fullmatch("[0-9a-f]{64}", cid or "") for cid in (sandbox, sim)):
+    pending = facts.get("pending_sandbox")
+    ids = [sandbox, sim] + ([pending] if pending else [])
+    if not all(re.fullmatch("[0-9a-f]{64}", cid or "") for cid in ids):
         raise UnavailableError("The session has no verified container IDs. Its containers were left alone.",
                                hint="Check docker ps -a and the original session before removing anything.")
+    if pending:
+        sandbox_down(pending)
     sandbox_down(sandbox)
     robot.down(sim)
 

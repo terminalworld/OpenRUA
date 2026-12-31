@@ -876,7 +876,7 @@ options:
 ## openrua agent
 
 ```
-usage: openrua agent [-h] [--name NAME] [--history NAME]
+usage: openrua agent [-h] [--name NAME] [--switch] [--history NAME]
                      [--internet {open,model-only}]
                      [--web-search | --no-web-search]
                      [--account-connectors | --no-account-connectors]
@@ -890,6 +890,7 @@ usage: openrua agent [-h] [--name NAME] [--history NAME]
 ``openrua agent``: your coding agent's own terminal, on a robot.
 
     openrua agent                           the configured agent
+    openrua agent --switch <name>           replace an idle agent sandbox and keep the robot
     openrua agent --resume                  choose a chat in the running agent's terminal
     openrua agent <name>                    a named one (openrua agents), or a manifest's path
     openrua agent <name> "open the drawer"  with an opening message
@@ -912,6 +913,8 @@ options:
   -h, --help            show this help message and exit
   --name NAME           session to open or create (default: the newest native
                         session in this project, else a new one)
+  --switch              replace an idle agent sandbox in a running session,
+                        keeping the robot connected
   --history NAME        let the current login use this project's named native
                         history across sessions (new sessions default to
                         separate histories)
