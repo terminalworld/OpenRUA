@@ -43,6 +43,10 @@ uses execution feedback to continue the task.
 
 ## <img src="docs/media/fluent/sparkles.svg" width="30" height="24" alt="">News
 
+- **2026-12-31:** **Your robot, in your agent’s own terminal.** Run `openrua`
+  to start in Claude Code or Codex. [Switch agents](docs/projects.md#switch-agents-without-restarting-the-robot)
+  and keep the same simulation running.
+  ([v0.43.0](https://github.com/terminalworld/OpenRUA/releases/tag/v0.43.0))
 - **2026-12-30:** **Your coding project is your robot workspace.** Set up a real
   or simulated robot, write programs and run experiments from the same project.
   Reuse the same programs in Claude Code and Codex.
@@ -97,10 +101,9 @@ cd my-robot-project
 openrua
 ```
 
-Choose a simulation and a coding agent. OpenRUA opens the agent's own
-terminal in your project.
-OpenRUA guides Docker setup and agent sign-in when needed; the first
-preparation can take a few minutes. Once the robot is ready, try:
+Choose a simulation and a coding agent. OpenRUA guides you through Docker
+setup and sign-in, then opens the agent's own terminal in your project.
+The first launch can take a few minutes. Once the robot is ready, try this request.
 
 > Look through the cameras and describe the scene, without moving the robot.
 
@@ -155,6 +158,8 @@ result. It works through the robot's native interfaces. See
 | [Codex](https://github.com/openai/codex) | Supported (`--agent codex`) |
 | [Kimi Code](docs/agents/kimi.md) | Preview (`--agent kimi`) |
 | [ZCode](docs/agents/zcode.md) | Preview (`--agent zcode`) |
+| [Mistral Vibe](docs/agents/vibe.md) | Native terminal preview (`--agent vibe`, Mistral API key) |
+| [Google Antigravity](docs/agents/agy.md) | Native terminal preview (`--agent agy`, Gemini API key) |
 
 Model and permission choices follow the selected agent. The preview guides
 explain authentication and feature limits. You can also
