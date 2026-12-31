@@ -12,7 +12,8 @@ import sys
 
 from openrua import agents, config, proxy
 from openrua.config import paths
-from openrua.config.schema import sandbox_image
+from openrua.config.inputs import project_image_key
+from openrua.config.schema import sandbox_image, sim_image
 from openrua.cli.agent_settings import resolve
 from openrua.errors import UnavailableError
 from openrua.sandbox.check import cli_ready
@@ -71,12 +72,36 @@ def prepare(home: Path, values: dict, progress=print, limits: dict | None = None
 
 def prepare_resolved(home, composed, adapter, benchmark, progress, limits=None, *, environment_only=False):
     """Prepare the images for the same selection that passed the launch checks."""
-    image = composed.cfg['machine']['backend']['sandbox_image']
+    backend = composed.cfg['machine']['backend']
+    image = backend['sandbox_image']
     commands = image_commands(composed, benchmark, limits)
     if environment_only:
         commands = [(name, argv) for name, argv in commands if name in {image, proxy.IMAGE}]
-    _prepare_images(home, commands, progress,
-                    {image: _agent_probe(adapter)})
+    simulator = composed if not environment_only and backend['kind'] == 'sim' else None
+    _prepare_images(home, commands, progress, {image: _agent_probe(adapter)}, simulator=simulator)
+
+
+def _reuse_simulator(composed, image: str) -> bool:
+    """Keep an earlier build only when the project and image labels agree."""
+    from openrua.robot.sim.build import matching_images
+
+    if not composed.install:
+        return False
+    source = config.image_source(composed.simulator, composed.source if composed.benchmark else None)
+    if image != sim_image(project_image_key(source.stem, composed.install)):
+        return False
+
+    try:
+        for previous, version, tags in matching_images(composed.install, source.stem):
+            key = project_image_key(source.stem, composed.install, version=version)
+            if sim_image(key) + ":latest" in tags:
+                subprocess.run(["docker", "image", "tag", previous, image],
+                               capture_output=True, text=True, timeout=30, check=True)
+                return True
+    except (subprocess.SubprocessError, OSError, ValueError) as exc:
+        raise UnavailableError(f"Cannot reuse the simulator image. {getattr(exc, 'stderr', '') or exc}",
+                               hint="Check docker image ls and retry startup.") from exc
+    return False
 
 
 def prepare_connect(home: Path, agent: str | None = None, distro: str = 'jazzy',
@@ -127,7 +152,8 @@ def _ready(image: str, probe: str | None) -> bool:
 
 
 def _prepare_images(home: Path, commands: list[tuple[str, list[str]]], progress,
-                    probes: dict[str, str | None] | None = None, *, retain_tools: bool = True) -> None:
+                    probes: dict[str, str | None] | None = None, *,
+                    retain_tools: bool = True, simulator=None) -> None:
     """Share image locks, build output and failure logs across startup paths."""
     progress('[prepare] Checking Docker')
     try:
@@ -150,6 +176,9 @@ def _prepare_images(home: Path, commands: list[tuple[str, list[str]]], progress,
             probe = (probes or {}).get(image)
             if _ready(image, probe):
                 progress(f'Reusing {image}')
+                continue
+            if simulator and image == simulator.cfg['machine']['backend']['image'] and _reuse_simulator(simulator, image):
+                progress(f'Reusing a matching local image for {image}')
                 continue
             log = directory / f'{key}.log'
             if retain_tools and probe is not None and image_exists(image):

@@ -1,5 +1,7 @@
 """Preparation builds the selected dependencies and never starts a failed setup."""
+import hashlib
 import io
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -74,3 +76,73 @@ def test_no_build_when_docker_cannot_be_reached(tmp_path, monkeypatch):
     monkeypatch.setattr(preparation.subprocess, 'Popen', lambda *a, **k: pytest.fail('must not build'))
     with pytest.raises(UnavailableError, match='permission denied'):
         preparation.prepare(tmp_path, values(), seen.append)
+
+
+@pytest.mark.parametrize('change', ['none', 'permissions', 'base', 'bridge', 'tag', 'unlabelled', 'benchmark', 'linked'])
+def test_project_simulator_reuse_requires_matching_inputs(tmp_path, monkeypatch, change):
+    from openrua.config import projects
+    from openrua.robot.sim import build as sim_build
+    from openrua.config.inputs import project_image_key
+    from openrua.config.schema import sim_image
+
+    root = tmp_path / 'project'
+    benchmark = change in ('benchmark', 'linked')
+    choice = dict(robot='', sim='', bench='libero_pro') if benchmark else dict(robot='panda', sim='robosuite', bench='')
+    projects.save_selection(root, dict(**choice, agent='codex', model=''))
+    selection = projects.selection(root)
+    cfg = compose(selection['robot'], selection['sim'], selection['bench'], home=tmp_path)
+    if change == 'linked':
+        from pathlib import Path
+        (Path(cfg.install['here']) / 'assets').symlink_to(tmp_path, target_is_directory=True)
+    name = 'libero_pro' if benchmark else 'robosuite'
+    old = sim_image(project_image_key(name, cfg.install, version='0.39.0'))
+    if change == 'permissions':
+        requirements = root / '.openrua/configs/simulators/robosuite/requirements.txt'
+        requirements.chmod(requirements.stat().st_mode ^ 0o100)
+    cfg = compose(selection['robot'], selection['sim'], selection['bench'], home=tmp_path)
+    target = cfg.cfg['machine']['backend']['image']
+    have = {cfg.cfg['machine']['backend']['sandbox_image']}
+    lookups, builds, tags = [], [], []
+
+    def docker(argv, **kwargs):
+        output = ''
+        if argv[:3] == ['docker', 'image', 'ls']:
+            lookups.append(argv)
+            output = 'sha256:abcd\n'
+        elif argv[:3] == ['docker', 'image', 'inspect']:
+            assert argv[3:] == ['sha256:abcd']
+            recipe = lookups[0][-1].split('=')[-1]
+            distro = cfg.install['ros_distro']
+            base = hashlib.sha256((sim_build._HERE / f'Dockerfile.{distro}').read_bytes()).hexdigest()
+            if change == 'base':
+                base = 'different'
+            if change == 'bridge':
+                recipe = 'different'
+            tag = 'custom' if change == 'tag' else old
+            labels = {sim_build.LABEL_VERSION: '0.39.0', sim_build.LABEL_FINGERPRINT: recipe,
+                      sim_build.LABEL_BASE: base}
+            output = json.dumps([dict(Id='sha256:abcd', RepoTags=[tag + ':latest'],
+                                      Config=dict(Labels=None if change == 'unlabelled' else labels))])
+        elif argv[:3] == ['docker', 'image', 'tag']:
+            tags.append(argv[3:])
+            have.add(argv[-1])
+        else:
+            assert argv[:2] == ['docker', 'info']
+        return SimpleNamespace(returncode=0, stdout=output, stderr='')
+
+    def build(argv, **kwargs):
+        builds.append(argv)
+        have.add(target)
+        return SimpleNamespace(stdout=io.StringIO(), wait=lambda: 0)
+
+    monkeypatch.setattr(preparation.subprocess, 'run', docker)
+    monkeypatch.setattr(preparation.subprocess, 'Popen', build)
+    monkeypatch.setattr(preparation, 'image_exists', have.__contains__)
+    monkeypatch.setattr(preparation, 'cli_ready', lambda *a: True)
+    for only in (True, False, False):
+        preparation.prepare_resolved(tmp_path, cfg, SimpleNamespace(sandbox_cli_check=lambda: ('', 'true')),
+                                     selection['bench'], lambda msg: None, environment_only=only)
+        assert len(lookups) == int(not only and change != 'linked')
+    matches = change in ('none', 'benchmark')
+    assert tags == ([['sha256:abcd', target]] if matches else [])
+    assert len(builds) == int(not matches)

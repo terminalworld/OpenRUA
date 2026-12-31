@@ -13,7 +13,10 @@ robosuite`, then `openrua build`. Project copies of the selected declarations
 and their build inputs live in `.openrua/configs/`. Edit those files for your own
 scene and environment; their paths are saved in project settings. A local
 simulator image name includes its build-input identity, so different project
-recipes do not replace one another. Identical inputs can reuse the same image.
+recipes do not replace one another. After an upgrade, automatic session
+setup can reuse a local build when the project inputs, bridge and ROS base
+recipe still match. The original tag stays available. To prepare the new
+version explicitly before running `up` or `exec`, use `openrua build`.
 
 
 Three kinds of file describe a simulated robot, and they depend in one
