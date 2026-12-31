@@ -79,6 +79,9 @@ def test_agent_passes_the_sessions_limits(tmp_path, monkeypatch):
 def test_the_first_word_names_an_agent_when_it_is_one(tmp_path):
     manifest = plugin(tmp_path)
     assert agent._split([]) == (None, None)
+    assert agent._split(['codex@1.0.0']) == ('codex@1.0.0', None)
+    assert agent._split(['codex@abc is a handle']) == (None, 'codex@abc is a handle')
+    assert agent._split([f'{manifest}@1.0']) == (f'{manifest}@1.0', None)
     assert agent._split(["claude-code"]) == ("claude-code", None)
     assert agent._split(["claude-code", "open the drawer"]) == ("claude-code", "open the drawer")
     assert agent._split([str(manifest), "hi"]) == (str(manifest), "hi")
@@ -99,7 +102,7 @@ def test_without_a_name_the_newest_robot_up_is_opened(tmp_path, monkeypatch):
         os.utime(control, (time.time() - age, time.time() - age))
     live_state.save("stopped", tmp_path, status="stopped", agent="x", sandbox="stopped-sandbox",
                     model="m", proxy="")
-    monkeypatch.setattr(agent.subprocess, "run", lambda argv, **kw: SimpleNamespace(stdout="true\n"))
+    monkeypatch.setattr(agent.subprocess, "run", lambda argv, **kw: SimpleNamespace(stdout="true\n", returncode=0))
     assert agent._running(tmp_path) == ["newer", "older"]
     launched = []
     monkeypatch.setattr(agent.os, "execvp", lambda binary, argv: launched.append(argv))
@@ -265,4 +268,93 @@ def test_agent_modes_are_readable_and_plugins_can_still_inspect_hooks(capsys):
             assert {"interactive_argv", "conversation", "launch_argv"} <= set(json.loads(output)[0]["capabilities"])
         else:
             assert "Native terminal, Batch tasks, Shared chat" in output
+            assert "Native resume" in output
             assert "launch_argv" not in output
+
+
+@pytest.mark.parametrize('spec, picker', [('codex', 'resume'), ('claude-code', '--resume')])
+def test_resume_uses_living_native_session_and_opens_picker(tmp_path, monkeypatch, spec, picker):
+    from openrua import agents
+
+    facts = dict(agent=spec, sandbox='running-box', model='saved', proxy='http://proxy',
+                 limits={'web_search': False, 'account_connectors': False},
+                 agent_version='2.2.2', project=str(tmp_path))
+    live_state.save('desk', tmp_path, **facts)
+    checked, launched = [], []
+    monkeypatch.setattr(agent, 'inspect_session', lambda name, home: checked.append(name) or facts)
+    monkeypatch.setattr(agent.os, 'execvp', lambda binary, argv: launched.append(argv))
+    monkeypatch.setattr(agent, '_running', lambda home, project: ['desk'])
+    monkeypatch.setattr(agent, '_start_robot', lambda *a: pytest.fail('no startup'))
+    parser = build_parser()
+    for words in (['--resume'], [spec, '--name', 'desk', '--resume']):
+        args = parser.parse_args(['--home', str(tmp_path), 'agent', *words])
+        assert agent.run(args) == 0
+    base = agents.get(spec).interactive_argv('running-box', 'saved', 'http://proxy', limits=facts['limits'])
+    assert checked == ['desk', 'desk']
+    assert launched == [[*base, picker]] * 2
+
+
+@pytest.mark.parametrize('names, reason', [([], 'No running'), (['one', 'two'], 'one, two')])
+def test_resume_never_guesses_or_starts_a_robot(tmp_path, monkeypatch, names, reason):
+    from openrua.errors import UsageError
+
+    monkeypatch.setattr(agent, '_running', lambda home, project: names)
+    monkeypatch.setattr(agent, '_start_robot', lambda *a: pytest.fail('no startup'))
+    args = build_parser().parse_args(['--home', str(tmp_path), 'agent', '--resume'])
+    with pytest.raises(UsageError, match=reason):
+        agent.run(args)
+
+
+@pytest.mark.parametrize('words, reason', [
+    (['Write a program'], 'before sending'),
+    (['--robot', 'panda'], 'running robot'),
+    (['claude-code'], 'uses codex'),
+    (['codex@1.0'], 'uses codex'),
+    (['--workspace', 'other'], 'another project'),
+])
+def test_resume_rejects_ambiguous_changes(tmp_path, monkeypatch, words, reason):
+    from openrua.errors import UsageError
+
+    facts = dict(agent='codex', agent_version='2.0', project=str(tmp_path))
+    live_state.save('desk', tmp_path, **facts)
+    monkeypatch.setattr(agent, 'inspect_session', lambda *a: facts)
+    args = build_parser().parse_args(['--home', str(tmp_path), 'agent', '--name', 'desk', '--resume', *words])
+    with pytest.raises(UsageError, match=reason):
+        agent.run(args)
+
+
+def test_resume_never_opens_a_new_chat_instead(tmp_path, monkeypatch):
+    from openrua.errors import UsageError
+
+    save(tmp_path, plugin(tmp_path))
+    args = build_parser().parse_args(['--home', str(tmp_path), 'agent', '--name', 'robot', '--resume'])
+    monkeypatch.setattr(agent, 'inspect_session', lambda *a: live_state.load('robot', tmp_path, require_running=False))
+    with pytest.raises(UsageError, match='picker'):
+        agent.run(args)
+    live_state.stopped('robot', tmp_path)
+    with pytest.raises(UsageError, match='stopped'):
+        agent.run(args)
+
+
+def test_native_picker_keeps_session_options_before_the_subcommand(tmp_path):
+    parser = build_parser()
+    flags = ["--name", "desk", "--agent", "codex", "--model", "m", "--workspace", str(tmp_path),
+             "--robot", "panda", "--sim", "robosuite", "--trust-workspace", "--ros-domain", "7"]
+    assert parser.parse_args([*flags, "agent", "--resume"]) == parser.parse_args(["agent", "--resume", *flags])
+
+
+def test_conflicting_agent_selection_is_rejected():
+    from openrua.errors import UsageError
+    with pytest.raises(UsageError, match="Choose one agent"):
+        agent.run(build_parser().parse_args(["agent", "codex", "--agent", "kimi", "--resume"]))
+
+
+def test_failed_docker_check_does_not_trigger_a_second_start(tmp_path, monkeypatch):
+    from openrua.errors import UnavailableError
+    live_state.save("desk", tmp_path, agent="codex", sandbox="box", project=str(tmp_path))
+    (tmp_path / "sandboxes/desk/control.json").touch()
+    monkeypatch.setattr(agent.subprocess, "run", lambda *a, **kw: SimpleNamespace(
+        returncode=1, stderr="Cannot connect to daemon", stdout=""))
+    args = build_parser().parse_args(["--home", str(tmp_path), "agent", "--workspace", str(tmp_path)])
+    with pytest.raises(UnavailableError, match="Cannot connect"):
+        agent.run(args)

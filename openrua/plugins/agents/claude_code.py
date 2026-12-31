@@ -178,6 +178,9 @@ class ClaudeCode(Agent):
             *([prompt] if prompt else []),
         ]
 
+    def resume_argv(self, sandbox: str, model: str, proxy: str, **kwargs: Any) -> list[str]:
+        return [*self.interactive_argv(sandbox, model, proxy, **kwargs), "--resume"]
+
     def conversation(self, sandbox: str, model: str, proxy: str,
                      options: dict[str, Any] | None = None,
                      session_id: str | None = None, limits: dict | None = None,

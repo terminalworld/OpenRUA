@@ -153,7 +153,7 @@ def read_api_key(path: Path) -> str:
 # "has" a capability when its hooks class overrides the hook.
 HOOK_NAMES = (
     "launch_argv", "initialize_instructions",
-    "inspect_login", "prepare_profile", "prepare_api_profile", "interactive_argv", "conversation", "sandbox_cli_check", "login_hint", "token_hint",
+    "inspect_login", "prepare_profile", "prepare_api_profile", "interactive_argv", "resume_argv", "conversation", "sandbox_cli_check", "login_hint", "token_hint",
     "quota_probe_argv", "quota_window_open", "matches_quota_anomaly", "model_catalog",
     "read_rate_limits", "quota_since", "read_final", "scan_transcript",
     "assistant_turns_before", "replay_ops", "collect",
@@ -324,6 +324,10 @@ class Agent:
         """docker-exec command that opens the agent interactively in the
         sandbox (a person at the keyboard). Default: None, meaning
         ``openrua agent`` refuses with "no interactive mode"."""
+        return None
+
+    def resume_argv(self, sandbox: str, model: str, proxy: str, **kwargs: Any) -> list[str] | None:
+        """Open the native conversation picker in this profile, without sending a message."""
         return None
 
     def conversation(self, sandbox: str, model: str, proxy: str,

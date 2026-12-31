@@ -34,6 +34,12 @@ the old one first and start a new session with the selected agent.
 A test (`tests/agents/test_agent_boundary.py`) fails the build if agent-specific
 knowledge appears anywhere else.
 
+To let people choose a conversation with `openrua agent --resume`, a
+plugin can implement `resume_argv(sandbox, model, proxy, **kwargs)`.
+Return the native picker command with the same terminal, options and
+limits as `interactive_argv`. Leave it unimplemented if the CLI has no
+picker. OpenRUA will explain that limitation without starting a new chat.
+
 ## The manifest
 
 `openrua/configs/agents/claude-code.yaml` is the reference. Keys:

@@ -164,8 +164,9 @@ options:
 usage: openrua agents [-h] [--json]
 
 Every agent shipped in the package. A file of your own elsewhere is not
-listed; pass it as a path where a name is expected. Shows native terminal,
-batch task and shared chat support. Use --json for plugin hooks.
+listed; pass it as a path where a name is expected. Shows support for native
+terminals, native resume, batch tasks and shared chat. Use --json for plugin
+hooks.
 
 options:
   -h, --help  show this help message and exit
@@ -872,20 +873,22 @@ options:
 ## openrua agent
 
 ```
-usage: openrua agent [-h] [--name NAME] [--agent AGENT] [--model MODEL]
-                     [--robot ROBOT] [--sim SIM] [--bench BENCH]
-                     [--ros-domain ROS_DOMAIN] [--task TASK]
+usage: openrua agent [-h] [--name NAME] [--agent AGENT] [--resume]
+                     [--model MODEL] [--robot ROBOT] [--sim SIM]
+                     [--bench BENCH] [--ros-domain ROS_DOMAIN] [--task TASK]
                      [--workspace WORKSPACE] [--trust-workspace]
                      [[agent] [message] ...]
 
 ``openrua agent``: your coding agent's own terminal, on a robot.
 
     openrua agent                           the configured agent
+    openrua agent --resume                  choose a chat in the running agent's terminal
     openrua agent <name>                    a named one (openrua agents), or a manifest's path
     openrua agent <name> "open the drawer"  with an opening message
 
-Use ``openrua agents`` to find agents with a native terminal. With no
-``--name``, this opens the newest available native session in the project.
+Use ``openrua agents`` to find agents with a native terminal. Normally the
+newest running session in this project opens. With --resume, choose --name
+if several are running. Resuming never starts a robot or sends a message.
 To start a new session, choose an unused name. OpenRUA checks the agent's
 terminal command before preparing the environment. When the terminal
 exits, you can stop the resources this command started or keep them running.
@@ -901,6 +904,8 @@ options:
   --name NAME           session to open or create (default: the newest native
                         session in this project, else a new one)
   --agent AGENT         agent, as the first word does
+  --resume              open the running agent's conversation picker (default:
+                        start a new chat)
   --model MODEL         model (default: the one the robot recorded)
   --robot ROBOT         robot to start when none is up (default: the saved
                         one)

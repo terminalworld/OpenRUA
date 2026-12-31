@@ -30,6 +30,10 @@ from pathlib import Path
 from openrua.errors import NotFound, UsageError
 
 
+def valid_agent_version(version: str) -> bool:
+    return re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._+-]*', version) is not None
+
+
 def split_pin(spec: str) -> tuple[str, str | None]:
     """Only the final path component can carry the CLI version."""
     directory, slash, leaf = spec.rpartition('/')

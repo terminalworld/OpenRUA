@@ -1,11 +1,13 @@
 """``openrua agent``: your coding agent's own terminal, on a robot.
 
     openrua agent                           the configured agent
+    openrua agent --resume                  choose a chat in the running agent's terminal
     openrua agent <name>                    a named one (openrua agents), or a manifest's path
     openrua agent <name> "open the drawer"  with an opening message
 
-Use ``openrua agents`` to find agents with a native terminal. With no
-``--name``, this opens the newest available native session in the project.
+Use ``openrua agents`` to find agents with a native terminal. Normally the
+newest running session in this project opens. With --resume, choose --name
+if several are running. Resuming never starts a robot or sends a message.
 To start a new session, choose an unused name. OpenRUA checks the agent's
 terminal command before preparing the environment. When the terminal
 exits, you can stop the resources this command started or keep them running.
@@ -29,11 +31,15 @@ from openrua.cli.commands import login
 from openrua.config import paths, projects
 from openrua.errors import UnavailableError, UsageError
 from openrua.runner import history
+from openrua.runner.control import inspect_session
 
 STARTUP_S = 900    # a first start may build images and boot a simulator
 
 
 def _is_agent(word: str) -> bool:
+    word, pin = paths.split_pin(word)
+    if pin and not paths.valid_agent_version(pin):
+        return False
     if paths.is_path(word):
         return Path(word).expanduser().is_file()
     return word in {e.name for e in paths.available("agents")}
@@ -66,31 +72,62 @@ def _running(home: Path, project: Path | None = None) -> list[str]:
             continue
         if project is not None and facts.get('project') != str(project.resolve()):
             continue
-        alive = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", facts.get("sandbox", "")],
-                               capture_output=True, text=True).stdout.strip() == "true"
-        if alive:
-            found.append((control.stat().st_mtime, directory.name))
+        try:
+            modified = control.stat().st_mtime
+        except FileNotFoundError:
+            continue
+        try:
+            check = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", facts.get("sandbox", "")],
+                                   capture_output=True, text=True, timeout=10)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise UnavailableError(f"Could not check session {directory.name}. {exc}",
+                                   hint="Check docker info before starting another session.") from exc
+        if check.returncode and "no such" not in check.stderr.lower():
+            raise UnavailableError(f"Could not check session {directory.name}. {check.stderr.strip()}",
+                                   hint="Check docker info before starting another session.")
+        if check.stdout.strip() == "true":
+            found.append((modified, directory.name))
     return [name for _, name in sorted(found, reverse=True)]
 
 
 def _argv(args, name: str, agent: str | None, prompt: str | None) -> tuple[list[str], dict]:
-    st = state.load(name, args.home)
+    st = inspect_session(name, args.home) if args.native_resume else state.load(name, args.home)
+    if args.native_resume:
+        if st.get("status") == "stopped":
+            raise UsageError(f"Session {name} has stopped. Its agent files remain on disk.",
+                             hint="Choose a running session with openrua agent --name NAME --resume.")
+        if args.workspace and st.get("project") != str(projects.resolve(args.workspace)):
+            raise UsageError(f"Session {name} belongs to another project.",
+                             hint="Choose a session in this workspace or check openrua ps --name " + name)
     if not st.get('agent'):
         raise UsageError(f"Session {name} has no agent profile. Release it with openrua down --name {name}.")
     spec = st.get("agent_spec") or st["agent"]
-    adapter = agents.get(agent or spec, args.home, version=None if agent else st.get("agent_version"))
     same = not agent or paths.agent_key(agent) == paths.agent_key(spec)
+    if args.native_resume and agent:
+        pin = paths.split_pin(agent)[1]
+        if not same or (pin and pin != st.get("agent_version")):
+            raise UsageError(f"Session {name} uses {st['agent']}.",
+                             hint=f"Run openrua agent --name {name} --resume to use its installed version.")
+        agent = None
+    adapter = agents.get(agent or spec, args.home, version=None if agent else st.get("agent_version"))
     model = st["model"] if same else adapter.default_model
     options = st.get("options") if same else adapter.default_options
     argv = _terminal_command(adapter, st["sandbox"], args.model or model, st["proxy"],
-                             options, st.get("limits"), prompt)
+                             options, st.get("limits"), prompt, resume=args.native_resume)
     return argv, st
 
 
-def _terminal_command(adapter, sandbox, model, proxy, options, limits, prompt):
+def _terminal_command(adapter, sandbox, model, proxy, options, limits, prompt, *, resume=False):
     try:
-        argv = adapter.interactive_argv(sandbox, model, proxy, options=options,
-                                        limits=limits, prompt=prompt)
+        if resume:
+            argv = adapter.resume_argv(sandbox, model, proxy, options=options, limits=limits)
+            if not argv:
+                hint = ("Open the agent without --resume and use its own history controls."
+                        if "interactive_argv" in adapter.capabilities else "Run openrua agents to see supported modes.")
+                raise UsageError(f"OpenRUA cannot open the conversation picker for {adapter.name}.", hint=hint)
+        else:
+            argv = adapter.interactive_argv(sandbox, model, proxy, options=options,
+                                            limits=limits, prompt=prompt)
     except ValueError as exc:
         raise UsageError(f"{adapter.name}: {exc}") from exc
     if not argv:
@@ -205,7 +242,20 @@ def _check_exit(args, name, code):
 
 def run(args) -> int:
     agent, prompt = _split(args.words)
+    if agent and args.agent and agent != args.agent:
+        raise UsageError("Choose one agent, either by name or with --agent.")
     agent = agent or args.agent
+    if args.resume is not None:
+        raise UsageError("Place --resume after agent to open its own history.",
+                         hint="Use openrua agent --resume for the native conversation picker.")
+    if args.native_resume and any(getattr(args, key) is not None for key in (
+            'robot', 'sim', 'bench', 'task', 'ros_domain', 'task_id', 'task_suite', 'init_state',
+            'internet', 'web_search', 'account_connectors', 'permissions')):
+        raise UsageError("Choosing a conversation cannot change the running robot.",
+                         hint="Omit robot startup options when using openrua agent --resume.")
+    if args.native_resume and prompt is not None:
+        raise UsageError("Choose a conversation before sending a message.",
+                         hint="Run openrua agent --resume without an opening message.")
     if args.name and (paths.sandbox_dir(args.name, args.home) / "endpoint.json").exists():
         raise UnavailableError(
             "this robot has a managed conversation; direct terminal input would bypass its queue",
@@ -215,9 +265,16 @@ def run(args) -> int:
     elif args.name is None and (up := _running(args.home, Path(getattr(args, 'workspace', None) or Path.cwd()))):
         name, owner = up[0], None
         if len(up) > 1:
+            if args.native_resume:
+                raise UsageError(f"Choose a running session in this project: {', '.join(up)}.",
+                                 hint="Run openrua agent --name NAME --resume.")
             print(f"Opening the agent on {name}, the newest of {len(up)} robots up "
                   f"(--name picks another).", flush=True)
     else:
+        if args.native_resume:
+            raise UsageError("No running native session was found.",
+                             hint="Use openrua agent --name NAME --resume for a running session. "
+                                  "Use openrua --resume for shared chats.")
         if not (sys.stdin.isatty() and sys.stdout.isatty()):
             raise UsageError("the agent's terminal needs an interactive terminal")
         started = _start_robot(args, agent, prompt)
@@ -262,16 +319,18 @@ def add_parser(sub) -> None:
     p.add_argument("words", nargs="*", metavar="[agent] [message]",
                    help="the agent to open (openrua agents lists them; default: the configured "
                    "one), then an opening message")
-    p.add_argument("--name", default=None,
+    p.add_argument("--name", default=argparse.SUPPRESS,
                    help="session to open or create (default: the newest native session in this project, else a new one)")
-    p.add_argument("--agent", default=None, help="agent, as the first word does")
-    p.add_argument("--model", default=None, help="model (default: the one the robot recorded)")
-    p.add_argument("--robot", default=None,
+    p.add_argument("--agent", default=argparse.SUPPRESS, help="agent, as the first word does")
+    p.add_argument("--resume", dest="native_resume", action="store_true",
+                   help="open the running agent's conversation picker (default: start a new chat)")
+    p.add_argument("--model", default=argparse.SUPPRESS, help="model (default: the one the robot recorded)")
+    p.add_argument("--robot", default=argparse.SUPPRESS,
                    help="robot to start when none is up (default: the saved one)")
-    p.add_argument("--sim", default=None, help="its simulator (default: the saved one)")
-    p.add_argument("--bench", default=None, help="its benchmark (default: the saved one)")
-    p.add_argument("--ros-domain", type=int, default=None, help="its ROS_DOMAIN_ID")
-    p.add_argument("--task", default=None, help="a real robot's task sentence, for its workspace")
-    p.add_argument('--workspace', default=None, help='persistent project directory (default: the current directory)')
-    p.add_argument('--trust-workspace', action='store_true', help='explicitly trust this directory without a question')
+    p.add_argument("--sim", default=argparse.SUPPRESS, help="its simulator (default: the saved one)")
+    p.add_argument("--bench", default=argparse.SUPPRESS, help="its benchmark (default: the saved one)")
+    p.add_argument("--ros-domain", type=int, default=argparse.SUPPRESS, help="its ROS_DOMAIN_ID")
+    p.add_argument("--task", default=argparse.SUPPRESS, help="a real robot's task sentence, for its workspace")
+    p.add_argument('--workspace', default=argparse.SUPPRESS, help='persistent project directory (default: the current directory)')
+    p.add_argument('--trust-workspace', default=argparse.SUPPRESS, action='store_true', help='explicitly trust this directory without a question')
     p.set_defaults(fn=run)
