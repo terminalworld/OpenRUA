@@ -7,6 +7,14 @@ removed, a default that changes what a run does, an incompatible plugin
 contract) raises b; any other release raises c. Changes collect under
 Unreleased until a release is cut, and the release decides its number.
 
+## Unreleased
+
+**Start a configured project when update services are slow.** OpenRUA
+waits up to 0.75 seconds per release service. If a check fails, subsequent
+starts use the last known release for 15 minutes. Required CLI upgrades
+still appear when the network or cache fails. Tests cover delayed and
+truncated responses, damaged caches and skipping a release during a check.
+
 ## 0.39.0
 
 **Pick up a robot project in your agent's own terminal.** Open a
