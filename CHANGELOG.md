@@ -21,6 +21,12 @@ when a symlink points there. If you used a project directory as `--home`,
 select a private directory outside the project. Existing files stay in place.
 Tests cover nested directories and redirected sandbox storage.
 
+**Check a benchmark and replay commands without logging in.** Both
+`bench --operator none` and `bench --operator script` now leave agent
+profiles, API keys and token files out of the sandbox. Tests verify
+that robot checks and the CLI version check still run. Use
+`--operator agent` for a trial that uses your login.
+
 **Open Mistral Vibe in a robot project (preview).** Select Vibe in
 `openrua agent` with an explicitly configured Mistral API key. Use
 the native terminal for model and permission choices. Verified installation
