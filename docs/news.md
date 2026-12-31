@@ -10,6 +10,7 @@ These announcements describe their releases. For current behavior, use the
 [terminal guide](terminal.md) and [shared-session guide](sessions.md).
 [CHANGELOG.md](../CHANGELOG.md) records all release changes and upgrade notes.
 
+- **[2026-12-31]** 🧑‍💻 **Open your robot project in Mistral Vibe.** [Set up a Mistral API key](agents/vibe.md) and run `openrua agent vibe` to try its native terminal in simulation. Preview in [v0.42.0](https://github.com/terminalworld/OpenRUA/releases/tag/v0.42.0).
 - **[2026-12-31]** 🤝 **Keep the scene when you switch agents.** Save a camera check in Codex, then [open the same project in Claude Code](projects.md#switch-agents-without-restarting-the-robot). Each agent has its own sandbox and login. ([v0.41.0](https://github.com/terminalworld/OpenRUA/releases/tag/v0.41.0))
 - **[2026-12-31]** 🎛️ **Start a robot project in your agent's own terminal.** Run `openrua agent codex` in an empty folder, [choose a Panda simulation](projects.md#start-directly-in-your-coding-agents-terminal) and ask Codex to read the joint states. ([v0.40.0](https://github.com/terminalworld/OpenRUA/releases/tag/v0.40.0))
 - **[2026-12-31]** 🗂️ **Pick up your robot project in Codex or Claude Code.** [Keep a native conversation across sandbox rebuilds](projects.md#keep-native-history-across-sandbox-rebuilds) with `openrua agent codex --history calibration`. Experiments use separate histories. ([v0.39.0](https://github.com/terminalworld/OpenRUA/releases/tag/v0.39.0))
