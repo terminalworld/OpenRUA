@@ -106,7 +106,7 @@ def test_two_exec_tasks_share_project_and_keep_separate_records(
         assert not (Path(old.split(':')[0]) / 'tools').exists()
         assert prov['prompt_sha256'] == hashlib.sha256(project.PROMPT.encode()).hexdigest()
         assert rec['anomaly'] is None
-    assert checks == [{'check_template_tools': False}] * 2
+    assert checks == [{'check_template_tools': False, 'check_credentials': True}] * 2
     assert prompts == [project.PROMPT] * 2
     assert (root.stat().st_mode & 0o777) == 0o750
     for name, content in historical.items():
@@ -132,7 +132,7 @@ def test_bench_keeps_original_prompt_and_does_not_read_the_current_project(
                                      '--operator', 'agent'])
     args.token_file, args.credentials_dir = str(token), str(tmp_path / 'credentials')
     assert main.run(args) == 0
-    assert prompts == [agents.PROMPT] and checks == [{'check_template_tools': True}]
+    assert prompts == [agents.PROMPT] and checks == [{'check_template_tools': True, 'check_credentials': True}]
     assert 'prompt_file' not in seen[0]
     assert not any(m.startswith(f"{tmp_path}/home/skills:") for m in calls[0][1])
     assert 'personal_skills_enabled' not in json.loads((calls[0][0] / 'provenance.json').read_text())
@@ -255,3 +255,39 @@ def test_missing_image_suggests_the_project_recipe(tmp_path, monkeypatch, proxy_
     monkeypatch.setattr(trial.recovery, '_containers', lambda label: {})
     run, = (root / '.openrua/runs').iterdir()
     assert trial.recovery.inspect_run(home, run)['state'] == 'released'
+
+
+@pytest.mark.parametrize('operator', ['none', 'script'])
+def test_bench_without_agent_skips_login_and_profile(monkeypatch, tmp_path, proxy_address, operator):
+    from openrua.runner import operators
+    _, _, calls, checks, _, _ = apparatus(monkeypatch, tmp_path)
+    monkeypatch.chdir(tmp_path)
+    def unexpected(*args, **kwargs):
+        pytest.fail("Script and startup checks must not access login files")
+    for name in ('api_key_file', 'resolve_profile'):
+        monkeypatch.setattr(agents, name, unexpected)
+    monkeypatch.setattr(trial.record, 'secret_strings_from_env_file', unexpected)
+    script = tmp_path / 'commands.sh'
+    script.write_text('echo ready\n')
+    class Shell:
+        def __init__(self, sandbox):
+            pass
+        def run(self, command, *args, **kwargs):
+            return 'ready', True
+        def close(self):
+            pass
+    monkeypatch.setattr(operators, 'Shell', Shell)
+    args = build_parser().parse_args(['--home', str(tmp_path / 'home'), 'bench', '--config', 'libero_pro',
+                                     '--run-id', 'fresh', '--task-suite', 'libero_goal_task',
+                                     '--agent', 'vibe', '--operator', operator, '--script', str(script)])
+    args.token_file = 'unused.env'
+    args.account_alias = 'unused'
+    assert main.run(args) == 0
+    assert args.token_file == 'unused.env'
+    dest, mounts, _ = calls[0]
+    assert not mounts
+    assert checks == [{'check_template_tools': True, 'check_credentials': False}]
+    rec = json.loads((dest / 'result.json').read_text())
+    assert rec['auth_mode'] == 'none' and not rec['anomaly']
+    assert 'account_alias' not in rec
+    assert rec['operator_meta']['operator'] == operator

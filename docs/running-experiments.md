@@ -202,7 +202,9 @@ benchmark's verdict and `provenance.json` the resolved configuration and
 software versions. The bundled CaP-Bench configuration selects Claude
 Opus 5 at high reasoning effort; `--agent` and `--model` select another.
 The same `bench` command with `--operator none` and no recording checks
-startup and the interfaces without a model call. One trial shows the
+startup and the interfaces without a model call. Both this check and
+script replay keep the sandbox CLI version check and the robot checks.
+Neither needs a model login or mounts your agent profile. One trial shows the
 method; the [paper](https://arxiv.org/abs/2610.02459)'s aggregate results
 come from its full task and seed sets, model settings and budgets.
 Recording adds rendering time to the run.

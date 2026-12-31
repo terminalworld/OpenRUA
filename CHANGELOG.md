@@ -9,6 +9,12 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+**Check a benchmark and replay commands without logging in.** Both
+`bench --operator none` and `bench --operator script` now leave agent
+profiles, API keys and token files out of the sandbox. Tests verify
+that robot checks and the CLI version check still run. Use
+`--operator agent` for a trial that uses your login.
+
 **Keep session profiles outside the project.** Starting a robot session
 now rejects a private sandbox directory inside the workspace, including
 when a symlink points there. If you used a project directory as `--home`,

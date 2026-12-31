@@ -75,6 +75,12 @@ def test_every_promised_port_mints_its_check():
     assert "/compute_ik" in checks["moveit_ik_answers"]
 
 
+def test_replay_skips_only_the_login_check():
+    trial = dict(build_checks(_ARM_CFG, _Agent()))
+    trial.pop('credentials_readable')
+    assert dict(build_checks(_ARM_CFG, _Agent(), check_credentials=False)) == trial
+
+
 def test_project_skips_only_the_import_of_packaged_programs():
     trial = dict(build_checks(_ARM_CFG, _Agent()))
     trial.pop('workspace_tools_importable')

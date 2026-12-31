@@ -37,6 +37,7 @@ from openrua.runner import record
 from openrua.runner.bringup import (agent_proxy_url, bring_up, ensure_networks,
                                     internet_access, start_episode)
 from openrua.runner.motion import request_cancellation, motion_actions
+from openrua.runner.operators import none_operator, script_operator
 from openrua.runner.preflight import failure_summary, run_preflight
 from openrua.runner.session import last_words
 from openrua.runner import project_setup
@@ -319,7 +320,9 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
     selected_agent["model"] = selected_agent.get("model") or agent.default_model
     selected_agent["options"] = {**agent.default_options, **selected_agent.get("options", {})}
     cfg["protocol"]["active_wall_clock_minutes"] = wall_cap_min
-    key_file = agents.api_key_file(agent, selected_agent.get("auth"))
+    # Replay and startup checks share the image, without the operator's login.
+    use_login = operator not in (none_operator, script_operator)
+    key_file = agents.api_key_file(agent, selected_agent.get("auth")) if use_login else None
     if key_file is not None and (token_file or credentials_dir or account_alias):
         raise ValueError("explicit API authentication cannot be combined with token-file or account/profile overrides")
     scored = cfg.get("machine", {}).get("backend", {}).get("kind") == "sim"
@@ -335,7 +338,8 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
         "task_id": task_id,
         "init_state_id": seed,
         "started_utc": datetime.now(timezone.utc).isoformat(),
-        "auth_mode": "api" if key_file is not None else "token_file" if token_file else "native",
+        "auth_mode": ("none" if not use_login else "api" if key_file is not None
+                      else "token_file" if token_file else "native"),
         # Which workspace the agent actually got. The run-level
         # config.json carries this too, but only a trial-level stamp can
         # tell trials apart after a mid-campaign template edit.
@@ -360,27 +364,32 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
     rec["limits"] = limits
     proxy_url = (ensure_proxy(network, "\n".join(agent.whitelist))
                  if limits["internet"] == "model-only" else "")
-    if account_alias:
+    if use_login and account_alias:
         rec["account_alias"] = account_alias
-    creds_home = None if key_file is not None else agents.resolve_profile(agent, credentials_dir or cfg.get('agent', {}).get('credentials_dir'),
-                                        paths.credentials_dir(home) / agent.name,
-                                        user_home=Path.home(), environment=os.environ,
-                                        link=token_file is None)
-    # A token file is the sandbox's whole auth story, so the login
-    # profile need not carry credentials then (see Agent.prepare_profile).
-    profile_dir = paths.sandbox_dir(stem, home) / "profile"
+    creds_home = None
+    if use_login and key_file is None:
+        creds_home = agents.resolve_profile(
+            agent, credentials_dir or selected_agent.get("credentials_dir"),
+            paths.credentials_dir(home) / agent.name,
+            user_home=Path.home(), environment=os.environ, link=token_file is None)
+    dest = paths.sandbox_dir(stem, home) / "profile"
     held = claim(trial_dir, stem)
     try:
-        profile = (agent.prepare_api_profile(key_file, profile_dir, limits=limits)
-                   if key_file is not None else
-                   agent.prepare_profile(creds_home, profile_dir, limits=limits,
-                                         require_credentials=token_file is None))
+        profile = None
+        if key_file is not None:
+            profile = agent.prepare_api_profile(key_file, dest, limits=limits)
+        elif use_login:
+            profile = agent.prepare_profile(creds_home, dest, limits=limits,
+                                            require_credentials=token_file is None)
     except BaseException:
         held.release()
         raise
+    profile_dir = profile.directory if profile else None
     secrets = []
 
     def read_secrets() -> None:
+        if profile is None:
+            return
         try:
             secrets.extend(record.secret_strings(creds_home, strict=True) if creds_home is not None else [])
             if profile.read_secrets is not None:
@@ -462,7 +471,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
             trial_provenance["record_wait"] = record_wait
         record.write_run_config(run_dir, record.scrub_value(trial_provenance, secrets))
         record.write_trial_provenance(trial_dir, record.scrub_value(trial_provenance, secrets))
-        mounts = profile.mounts
+        mounts = profile.mounts if profile else ()
         if project_root is not None:
             materials = project_setup.prepare(cfg, project_root, paths.sandbox_dir(stem, home))
             from openrua.runner.skills import prepare as prepare_skills
@@ -506,7 +515,8 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
         # asserted from the sandbox before the agent starts. Red refuses
         # the trial as an anomaly; the agent never pays for a wrong
         # description.
-        conf = run_preflight(cfg, sandbox_id, agent, check_template_tools=project_root is None)
+        conf = run_preflight(cfg, sandbox_id, agent, check_template_tools=project_root is None,
+                             check_credentials=use_login)
         rec["preflight"] = conf["checks"]
         if not conf["ok"]:
             if conf.get("details"):
@@ -527,7 +537,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
         op_meta = operate(cfg, machine, sandbox_id, operator, {
             "machine": machine,
             "trial_dir": trial_dir,
-            "profile_dir": profile.directory,
+            "profile_dir": profile_dir,
             "cfg": cfg,
             "sandbox": sandbox_id,
             "sim": getattr(machine, "container_id", None) if scored else None,
@@ -536,7 +546,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
             "proxy": resolved_proxy,
             "limits": limits,
             "script": script,
-            "token_file": token_file,
+            "token_file": token_file if use_login else None,
             "home": home,
             "progress": progress,
             "on_execution_end": (lambda: clean("camera stop request", tap.request_stop)) if tap else None,
@@ -621,7 +631,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
                         clean("agent sandbox", lambda: sandbox_down(sandbox_id))
                     if clean("credential redaction", read_secrets):
                         clean("trial artifacts", lambda: record.finalize_trial(
-                            trial_dir, agent, secrets, profile_dir=profile.directory))
+                            trial_dir, agent, secrets, profile_dir=profile_dir))
                     profile_removed = False
                     if not rec["cleanup"]["errors"] and paths.sandbox_dir(stem, home).exists():
                         profile_removed = clean("temporary profile", lambda: shutil.rmtree(

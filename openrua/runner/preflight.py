@@ -81,7 +81,7 @@ def _motion_check(machine: dict) -> tuple[tuple[str, ...], str] | None:
 
 
 def build_checks(
-    cfg: dict, agent, *, check_template_tools: bool = True,
+    cfg: dict, agent, *, check_template_tools: bool = True, check_credentials: bool = True,
 ) -> list[tuple[str | tuple[str, ...], str]]:
     """Pair each command with its check name or the names in its JSON report."""
     m = cfg.get("machine", {})
@@ -94,7 +94,8 @@ def build_checks(
         # CLI is the version the manifest pins. Both commands are the
         # agent's own knowledge; either is None for an agent without
         # that arrangement, and a None check is not minted.
-        *(c for c in (agent.credentials_check(), agent.sandbox_cli_check()) if c),
+        *(c for c in (agent.credentials_check() if check_credentials else None,
+                      agent.sandbox_cli_check()) if c),
     ]
     simulated = m.get("backend", {}).get("kind") == "sim"
     if simulated:
@@ -188,10 +189,12 @@ def build_checks(
 
 
 def run_preflight(cfg: dict, sandbox_name: str, agent,
-                 timeout_s: float | None = None, *, check_template_tools: bool = True) -> dict:
+                 timeout_s: float | None = None, *, check_template_tools: bool = True,
+                 check_credentials: bool = True) -> dict:
     """Return individual verdicts and failure reasons from the sandbox."""
     # Motion and named cameras each get one shared deadline per group.
-    checks = build_checks(cfg, agent, check_template_tools=check_template_tools)
+    checks = build_checks(cfg, agent, check_template_tools=check_template_tools,
+                          check_credentials=check_credentials)
     if timeout_s is None:
         timeout_s = len(checks) * _CHECK_TIMEOUT_S + 60.0
     lines = ["set -u"]

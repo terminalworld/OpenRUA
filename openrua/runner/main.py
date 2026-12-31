@@ -148,7 +148,7 @@ def add_arguments(ap: argparse.ArgumentParser, include_home: bool = True) -> Non
 
 def run(args: argparse.Namespace) -> int:
     """Run the task set described by parsed arguments; returns the exit status."""
-    if args.token_file:
+    if args.operator == "agent" and args.token_file:
         # See --token-file: the launcher runs with cwd=trial_dir, so a
         # relative path would resolve to nothing by the time docker reads it.
         args.token_file = str(Path(args.token_file).expanduser().resolve())
