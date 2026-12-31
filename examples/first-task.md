@@ -9,7 +9,7 @@ read_when:
 
 This walkthrough gives a simulated Franka Panda's coding agent a task in two
 ways: with `openrua exec`, where the agent works on its own and the run is
-recorded, and in the agent's original terminal (`openrua up`, then
+recorded, and in the agent's original terminal (`openrua` or
 `openrua agent`). For OpenRUA's own TUI or browser, follow
 [Your first shared robot session](shared-session.md) instead.
 

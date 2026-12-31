@@ -104,10 +104,11 @@ def render_cli() -> str:
     # The verb table is laid out here, not by argparse: its column
     # widths differ between Python versions and the page must not.
     out = [CLI_HEAD, _parser_reference(ap), "\n"]
-    out.append("Without a subcommand, an unnamed launch opens setup with a new session ID. An explicit name reconnects "
-               "to the named shared session. `--gui` selects the browser, "
-               "`--resume [ID]` selects history, and `--setup` edits the project settings. With no interface selected, "
-               "non-interactive invocations print help.\n")
+    out.append("Run `openrua` to open the native coding agent in this project, just like `openrua agent`. "
+               "Choose `--shared` for OpenRUA chat. The existing `--name`, `--resume [ID]`, `--setup`, "
+               "`--tui pi`, `--gui`, `--port` and `--permissions` options still select shared chat. "
+               "Use `openrua agent --name NAME` or `openrua agent --resume` for a native session. "
+               "With no arguments, noninteractive invocations print help.\n")
     for name, sub in verbs.choices.items():
         out.append(f"\n## openrua {name}\n\n" + _parser_reference(sub))
         nested = [a for a in sub._actions if isinstance(a, argparse._SubParsersAction)]

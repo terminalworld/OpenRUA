@@ -64,7 +64,7 @@ export class Setup extends Screen {
       this.intent = 'start';
     }
     this.list('Environment', 'Choose your environment', [
-      {value: 'real', label: 'Real robot', description: this.environmentOnly ? 'Use a configuration in this project' : 'Use a project configuration or connect a robot'},
+      {value: 'real', label: 'Real robot', description: this.nativeAgent ? 'Use a project configuration. For a new robot, run openrua connect.' : this.environmentOnly ? 'Use a configuration in this project' : 'Use a project configuration or connect a robot'},
       {value: 'simulation', label: 'Simulation', description: 'Explore a scene or work on a benchmark task'},
       ...(this.nativeAgent ? [] : [this.environmentOnly
         ? {value: 'empty', label: 'Empty project', description: 'Choose an environment later'}

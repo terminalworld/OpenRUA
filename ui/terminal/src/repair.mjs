@@ -8,7 +8,7 @@ export class Repair extends Screen {
     super(terminal, host);
     this.ui.setHeading(spec.personal ? 'OpenRUA · Personal settings' : 'OpenRUA · Project settings', spec.personal ? '' : spec.project);
     if (spec.passed) {
-      this.ui.addChild(new Text(plain(spec.passed) + '\nNo robot was started. Run openrua when you are ready.', 0, 1));
+      this.ui.addChild(new Text(plain(spec.passed) + '\nNo robot was started. Repeat your original command when you are ready.', 0, 1));
     } else {
       this.ui.addChild(new Text(plain(spec.message), 0, 1));
       if (spec.hint) this.ui.addChild(new Text(plain(spec.hint), 0, 0));

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from openrua.cli import build_parser, main
-from openrua.cli.commands import start, connect, config as config_command
+from openrua.cli.commands import agent, start, connect, config as config_command
 from openrua.config import load_user_config, projects
 from openrua.errors import UsageError
 
@@ -232,14 +232,30 @@ def test_no_arguments_on_a_pipe_prints_help_without_launching(monkeypatch, capsy
     assert '--setup' in capsys.readouterr().out
 
 
-def test_interactive_default_uses_product_entry(monkeypatch, tmp_path):
+@pytest.mark.parametrize("options", [[], ["--agent", "codex", "--robot", "panda", "--sim", "robosuite",
+                                          "--ros-domain", "0", "--no-web-search", "--trust-workspace"]])
+def test_default_is_the_same_native_launch_as_agent(monkeypatch, tmp_path, options):
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True)
+    called = []
+    monkeypatch.setattr(agent, "run", lambda args: called.append(args) or 0)
+    monkeypatch.setattr(start, "run", lambda args: pytest.fail("unexpected shared chat"))
+    flags = ["--home", str(tmp_path), "-C", str(tmp_path), *options]
+    assert main(flags) == main([*flags, "agent"]) == 0
+    assert len(called) == 2 and called[0] == called[1]
+
+
+@pytest.mark.parametrize("flags", [["--shared"], ["--setup"], ["--resume"], ["--resume", "old"],
+                                   ["--name", "desk"], ["--gui"], ["--tui", "pi"], ["--port", "0"],
+                                   ["--permissions", "auto"]])
+def test_existing_shared_entry_points_keep_their_meaning(monkeypatch, tmp_path, flags):
     monkeypatch.setattr('sys.stdin.isatty', lambda: True)
     monkeypatch.setattr('sys.stdout.isatty', lambda: True)
     called = []
     monkeypatch.setattr(start, 'run', lambda args: called.append(args) or 0)
-    assert main(['--home', str(tmp_path)]) == 0
+    assert main(['--home', str(tmp_path), *flags]) == 0
     assert called[0].home == tmp_path
-    assert called[0].tui == 'pi'
+    assert called[0].verb is None
 
 
 def test_existing_session_reconnects_without_reading_changed_defaults(tmp_path, monkeypatch):

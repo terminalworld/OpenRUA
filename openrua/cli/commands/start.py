@@ -29,14 +29,15 @@ def add_options(parser) -> None:
     up.add_options(group, default_name=None)
     up.add_permissions_option(group)
     group.add_argument('--model', default=None, help="model for a new session (default: the agent's configuration)")
+    group.add_argument('--shared', action='store_true', help='open OpenRUA shared chat instead of the native agent')
     interface = group.add_mutually_exclusive_group()
     interface.add_argument('--gui', action='store_true', help='open the browser instead of terminal chat')
-    interface.add_argument('--tui', choices=['pi'], default='pi', metavar='UI',
-                           help='keyboard terminal frontend (default: pi, included)')
-    group.add_argument('--port', type=int, default=None, help='local service port for a new session (default: a free port)')
-    group.add_argument('--setup', action='store_true', help='edit this project in the keyboard setup menu')
+    interface.add_argument('--tui', choices=['pi'], metavar='UI',
+                           help='open the shared terminal (pi)')
+    group.add_argument('--port', type=int, default=None, help='local port for shared chat (default: a free port)')
+    group.add_argument('--setup', action='store_true', help='review project settings and start shared chat')
     group.add_argument('--resume', nargs='?', const='', default=None, metavar='ID',
-                       help='resume a conversation in this workspace, optionally by ID/name')
+                       help='resume shared chat by ID or choose a conversation (native history: openrua agent --resume)')
     group.add_argument('--all', action='store_true',
                        help='with --resume, show conversations from all project directories')
     parser.set_defaults(init_state=None, name=None, workspace=None, permissions=None, **dict.fromkeys(LIMITS))
@@ -389,7 +390,15 @@ def open_interface(args, client, name: str, application=None) -> int:
     return open_terminal(args.home, client, name, args.tui, **({'application': application} if application else {}))
 
 
+def wants_shared(args) -> bool:
+    """Preserve explicit shared entry points and named sessions from older releases."""
+    return (args.shared or args.gui or args.setup or args.all or args.tui is not None
+            or args.resume is not None or args.name is not None or args.port is not None
+            or args.permissions is not None)
+
+
 def run(args) -> int:
+    args.tui = args.tui or 'pi'
     try:
         if args.gui and not args.setup and args.resume != '':
             return _run(args)
@@ -415,7 +424,7 @@ def offer_update(args, values: dict, application=None) -> bool:
     return True
 
 
-def _repair_settings(application, root: Path, home: Path, error: OpenRUAError) -> int:
+def repair_settings(application, root: Path, home: Path, error: OpenRUAError) -> int:
     """Keep the original project selected. A successful recheck never starts a session."""
     from openrua.cli.commands.config import check_personal, check_project
     while True:
@@ -502,7 +511,7 @@ def _run(args, application=None) -> int:
     except (ConfigError, NotFound, UsageError) as exc:
         if not application or not interactive or any(getattr(args, k) is not None for k in SELECTION):
             raise
-        return _repair_settings(application, selected, args.home, exc)
+        return repair_settings(application, selected, args.home, exc)
     if args.permissions is not None:
         adapter, _ = agent_settings.resolve(args.home, values['agent'] or None)
         if args.permissions not in adapter.permission_modes:

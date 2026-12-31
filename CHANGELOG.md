@@ -9,6 +9,23 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+**Open your coding agent's own terminal by default.** In new and existing
+projects, `openrua` now works like `openrua agent`. It checks for an
+existing native session before starting the environment. Your agent
+handles model selection, permissions, questions and conversation history.
+
+* Run `openrua --shared` for the previous OpenRUA chat. Shared sessions
+  and saved conversations stay in place. Use `openrua --resume` to
+  continue one or `openrua history` to read it without starting the robot.
+* Existing `--name`, `--setup`, `--gui`, `--tui pi`, `--permissions` and
+  `--port` launches still select shared chat. Use `openrua agent --name NAME`
+  for a named native session, or `openrua agent --resume` for its picker.
+* To connect a new robot, use `openrua connect`. The native terminal
+  opens a configured robot or simulation. Interrupting an agent can
+  leave an earlier robot command in progress.
+* Checked first launch, cancellation, reopening a project and cleanup in
+  Panda simulation. The `exec` and `bench` entry points are unchanged.
+
 **Open the Google Antigravity terminal in your robot project (preview).**
 Use `openrua agent agy` with an explicitly configured Gemini API key.
 Model requests can incur charges. Tested offline startup on Linux x64

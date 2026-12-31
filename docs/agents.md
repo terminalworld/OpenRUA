@@ -120,9 +120,9 @@ offers. Use `openrua agents --json` for the hook names.
 
 | Mode | Hook | Where it runs |
 | --- | --- | --- |
-| Native terminal | `interactive_argv` | `openrua agent` gives the terminal to the agent's own CLI |
+| Native terminal | `interactive_argv` | `openrua` or `openrua agent` gives the terminal to the agent's own CLI |
 | Batch tasks | `launch_argv` | `openrua exec`, `openrua bench --operator agent` and skill reviews use a command that writes its transcript to stdout |
-| Shared chat | [`conversation`](#structured-conversations) | The default OpenRUA chat, browser, `serve` and `connect` use structured conversations |
+| Shared chat | [`conversation`](#structured-conversations) | `openrua --shared`, the browser, `serve` and `connect` use structured conversations |
 
 For a CLI that already has its own terminal, start with the native hook.
 This minimal example assumes the CLI is installed and configured in the
@@ -353,7 +353,7 @@ session_id=None, limits=None, permissions=None)` in addition to batch execution 
 The default returns `None`; existing plugins need no migration. The hook
 returns a `Conversation` containing a piped native-process command and a
 `ConversationProtocol`. Construction starts no process. This capability is
-consumed by OpenRUA's shared sessions: its terminal (`openrua`), the browser
+consumed by OpenRUA's shared sessions: its terminal (`openrua --shared`), the browser
 (`openrua --gui`) and `openrua connect`, all through the
 same session API.
 

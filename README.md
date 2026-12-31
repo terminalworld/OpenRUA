@@ -97,7 +97,8 @@ cd my-robot-project
 openrua
 ```
 
-Follow setup to choose a simulation environment and your coding agent.
+Choose a simulation and a coding agent. OpenRUA opens the agent's own
+terminal in your project.
 OpenRUA guides Docker setup and agent sign-in when needed; the first
 preparation can take a few minutes. Once the robot is ready, try:
 
@@ -115,9 +116,9 @@ See [connect a real robot](docs/connect.md) for the walkthrough.
 
 | Workflow | Start with |
 |---|---|
-| [Terminal chat](docs/terminal.md) | `openrua` |
+| [The agent's own terminal](examples/first-task.md#1a-the-agents-own-terminal) | `openrua` or `openrua agent` |
+| [Shared terminal chat](docs/terminal.md) | `openrua --shared` |
 | [Browser chat](docs/sessions.md) | `openrua --gui` |
-| [The agent's own terminal](examples/first-task.md#1a-the-agents-own-terminal) | `openrua agent` |
 | [One recorded task](docs/projects.md#run-a-task-without-the-interactive-interface) | `openrua exec "<task>"` |
 
 [Explore examples](examples/README.md) · [Try two cameras without an agent login](examples/first-view.md) · [Hand a project to another agent](examples/panda-observation/README.md)

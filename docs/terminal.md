@@ -2,10 +2,14 @@
 summary: Keyboard-only terminal chat, configuration, history, and saved robot observations
 read_when:
   - You want to chat while the agent works and manage queued instructions
-  - You want keyboard controls for the default terminal
+  - You want keyboard controls for shared terminal chat
 ---
 
 # Terminal chat
+
+Run `openrua --shared` for the interface described here. Plain `openrua`
+opens [your agent's native terminal](projects.md#start-directly-in-your-coding-agents-terminal),
+where shortcuts and slash commands depend on the agent.
 
 OpenRUA uses Pi's fullscreen renderer, editor, Markdown and keyboard
 selectors. A project header, scrollable conversation and fixed input area share
@@ -24,10 +28,10 @@ symbols still distinguish status and selection.
 
 ```sh
 pip install -U openrua
-openrua
+openrua --shared
 ```
 
-The runtime is included. No separate Node/npm install or frontend flag is needed
+The runtime is included. No separate Node/npm install is needed
 (`--tui pi` remains an explicit alias for this terminal).
 First choose **Real robot** or **Simulation**. Real robots can use a project
 configuration or **Connect a new robot**. Simulation offers **Simulation scene**
@@ -44,7 +48,7 @@ selection from review. Confirmations require Enter.
 The review shows files inside the project relative to its folder.
 If the saved plugin has no shared chat support, `openrua --setup` opens the chat agent
 picker. Choose a chat agent and review the change before saving it. Press
-Esc in the picker to keep the plugin. You can also use `openrua --agent codex`
+Esc in the picker to keep the plugin. You can also use `openrua --shared --agent codex`
 for one session without changing the saved plugin. If the plugin provides
 a native terminal, run `openrua agent` to open it directly.
 [Start with a native terminal](projects.md#start-directly-in-your-coding-agents-terminal)
@@ -58,7 +62,7 @@ agent**. The timer shows the total time for the current operation, not the time
 spent on that individual step. **L** shows or hides details. Startup phase
 durations are retained in the session's service log for diagnosis.
 
-Before a session starts, `openrua` offers available software updates in the same
+Before a session starts, `openrua --shared` offers available software updates in the same
 fullscreen interface. Optional updates default to **Continue with current
 version**; **Skip this version** remembers that release. A CLI below the plugin's
 supported minimum requires an update or exit. During an update, the target,
@@ -293,8 +297,8 @@ the native automatic reviewer and a workspace-write sandbox. Full access uses
 and Accept edits modes are not applied to Codex.
 
 ```sh
-openrua --agent claude-code --permissions auto
-openrua --agent codex --permissions auto_review
+openrua --shared --agent claude-code --permissions auto
+openrua --shared --agent codex --permissions auto_review
 ```
 
 Kimi/ZCode previews use native approval questions and do not currently expose

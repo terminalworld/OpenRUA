@@ -296,7 +296,8 @@ def test_parent_exit_restores_terminal_and_does_not_reopen_an_exit_menu(tmp_path
         os.close(master)
 
 
-def test_real_startup_reports_invalid_preferences_then_opens_after_explicit_repair(tmp_path):
+@pytest.mark.parametrize("entry", [[], ["--shared"]])
+def test_real_startup_reports_invalid_preferences_then_opens_after_explicit_repair(tmp_path, entry):
     import yaml
     home, project = tmp_path / 'home', tmp_path / 'project'
     home.mkdir(); project.mkdir()
@@ -309,7 +310,7 @@ def test_real_startup_reports_invalid_preferences_then_opens_after_explicit_repa
     def run(actions):
         master, slave = pty.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 30, 100, 0, 0))
-        child = subprocess.Popen([sys.executable, '-m', 'ui.terminal.test.startup',
+        child = subprocess.Popen([sys.executable, '-m', 'ui.terminal.test.startup', *entry,
                                   '--home', str(home), '--workspace', str(project)],
             cwd=Path(__file__).resolve().parents[2], stdin=slave, stdout=slave, stderr=slave,
             env={**os.environ, 'TERM': 'xterm-256color'})
@@ -361,12 +362,15 @@ def test_real_startup_reports_invalid_preferences_then_opens_after_explicit_repa
     assert b'Get a prompt' not in output
     assert b'Choose your environment' not in output
     cleaned = config.read_bytes()
-    code, output = run([
+    setup = [
         ('Choose your environment', b'2'), ('Choose a simulation', b'1'),
         ('Choose an environment', b'1'), ('Choose your coding agent', b'2'),
-        ('Agent settings', b'1'), ('Review your project', b'3'),
-        ('personal-model', b'\x04'),
-    ])
+    ]
+    if entry:
+        setup.extend([('Agent settings', b'1'), ('Review your project', b'3'), ('personal-model', b'\x04')])
+    else:
+        setup.append(('Save project and start', b'\x04'))
+    code, output = run(setup)
     assert code == 0
     assert config.read_bytes() == cleaned
     saved = project / '.openrua/settings.json'

@@ -154,7 +154,7 @@ def add_options(p, *, default_name=DEFAULT_NAME) -> None:
                    help="task sentence to show the agent (real robots; a "
                    "simulated robot's comes from the scene)")
     p.add_argument("--name", default=default_name,
-                   help=("optional session name or ID; omitted for a new automatic ID" if default_name is None
+                   help=("open or start a named shared chat (use agent --name for a native terminal)" if default_name is None
                          else f"session handle (default: {DEFAULT_NAME})"))
     p.add_argument("--agent", default=None, help="agent to open (default: the config's)")
     p.add_argument("-C", "--cd", "--workspace", dest="workspace", default=argparse.SUPPRESS,
@@ -172,8 +172,7 @@ def add_permissions_option(p) -> None:
     """How a shared conversation's agent starts (openrua, serve); the native
     terminal (``openrua agent``) keeps the CLI's own prompting."""
     p.add_argument("--permissions", default=argparse.SUPPRESS, metavar='MODE',
-                   help="selected agent's native permission mode; the plugin supplies its default; "
-                   "/permissions lists supported choices")
+                   help="permission mode for shared chat (use /permissions to see choices)")
 
 
 def add_history_option(p) -> None:

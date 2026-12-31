@@ -9,7 +9,7 @@ read_when:
 [Browse examples by task](../examples/README.md) or choose a starting point.
 
 * **Try it without a model login.** [Capture two views of a simulated cube](../examples/first-view.md) from your terminal.
-* **Talk to a robot.** [Install OpenRUA](install.md), then [start your first shared session](../examples/shared-session.md).
+* **Talk to a robot.** [Install OpenRUA](install.md), then [open your agent's terminal](projects.md#start-directly-in-your-coding-agents-terminal).
 * **Bring your own hardware.** [Connect a real robot](connect.md) and keep its setup in your project.
 
 ## User guides
@@ -19,7 +19,7 @@ read_when:
 | [docs/install.md](install.md) | setting a machine up: Docker, your agent's login, images, doctor |
 | [examples/first-task.md](../examples/first-task.md) | your first task on the simulated Panda: one recorded run with `exec`, and the agent's original terminal with `openrua agent` |
 | [examples/shared-session.md](../examples/shared-session.md) | Terminal and browser chat, queue checks, reconnection, saved images and shutdown |
-| [docs/terminal.md](terminal.md) | TUI shortcuts, expandable panels, and current limitations |
+| [docs/terminal.md](terminal.md) | Shared chat shortcuts, expandable panels, and current limitations |
 | [docs/sessions.md](sessions.md) | shared-session operations, API, architecture and validation scope |
 | [docs/projects.md](projects.md) | persistent project files, workspace trust and project-scoped conversations |
 | [docs/philosophy.md](philosophy.md) | why OpenRUA starts with a workspace and how your project grows across conversations |
