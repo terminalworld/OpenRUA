@@ -7,33 +7,44 @@ removed, a default that changes what a run does, an incompatible plugin
 contract) raises b; any other release raises c. Changes collect under
 Unreleased until a release is cut, and the release decides its number.
 
-## Unreleased
+## 0.40.0
 
-**Start a new project in your agent's own terminal.** Run
-`openrua agent codex` in an empty folder and choose an environment.
-Review it before saving and starting. The next launch uses the saved
-environment. Use `openrua init` to prepare files only. Tests cover
-cancellation, a native terminal plugin, reopening a Panda project and
-rejecting a real robot configuration selected as a simulation.
+**Open a new robot project in your agent's own terminal.** Run
+`openrua agent codex` in an empty folder. Choose **Simulation**,
+**Simulation scene**, then **panda / robosuite**. Review the environment
+and start Codex. Ask it to read `/joint_states`. Run the same command
+next time to reuse your project.
+[Try the native terminal](https://github.com/terminalworld/OpenRUA/blob/v0.40.0/docs/projects.md#start-directly-in-your-coding-agents-terminal).
 
-**Keep access settings when starting a native terminal.** Earlier versions
-could accept network limits and scene options before `agent` and silently
-start with defaults. Pass them directly to `openrua agent` for a new session.
-Access flags before `up`, `serve`, `exec` and `bench` also take effect,
-including explicit requests to enable access. Check existing scripts for
-flags before the command. Kimi and ZCode reject native terminal restrictions
-on web tools or account features they cannot enforce.
-To join a running session, omit startup options. Check its recorded limits
-with `openrua ps --name NAME`. Use `--permissions` only for shared chat.
-Choose permissions inside the native terminal. Robot setup requires host
-access and rejects explicit sandbox limits. Tests check both flag positions, the request sent
-to the session owner and refusal to change a running session.
+### Upgrade notes
 
-**Start a configured project when update services are slow.** OpenRUA
-waits up to 0.75 seconds per release service. If a check fails, subsequent
-starts use the last known release for 15 minutes. Required CLI upgrades
-still appear when the network or cache fails. Tests cover delayed and
-truncated responses, damaged caches and skipping a release during a check.
+* Check scripts with access flags before `agent`, `up`, `serve`, `exec` or
+  `bench`. Older versions could ignore those flags. Both restrictions and
+  explicit requests to enable access now take effect. The native terminal
+  launch also forwards the selected task suite, scene and initial state.
+* Use `openrua ps --name NAME` to check a session's recorded settings.
+  Omit startup options when joining a running session. Set command permissions
+  in the native terminal. The `--permissions` flag is for shared chat.
+* Kimi and ZCode native terminals reject requests to disable web tools
+  or account features they cannot control. Connecting new hardware requires
+  host access and rejects sandbox limits. On real robots, only clients
+  that honor the proxy settings use the allowlist.
+  [Review access settings](https://github.com/terminalworld/OpenRUA/blob/v0.40.0/docs/install.md).
+* The default `openrua` command still opens shared chat. Use `openrua init`
+  to prepare files without starting a session.
+
+### Startup
+
+A slow registry can delay an optional update check by up to 0.75 seconds
+per service. After a failed check, subsequent starts reuse the last known
+release for 15 minutes. Local minimum version checks still apply.
+
+### Verification
+
+A native terminal plugin opened a new Panda simulation, read ROS topics,
+released both containers and reopened the same project from an installed
+wheel. Tests cover cancellation, access flags in both positions, damaged
+update caches and a simulation selection that resolves to a real robot.
 
 ## 0.39.0
 
