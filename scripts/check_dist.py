@@ -254,8 +254,9 @@ from openrua.cli import main, updates
 from openrua.cli.updates import Offer
 home=Path(sys.argv[1])
 updates.offers=lambda *a: [Offer('fixture', '1.0', '2.0', False,
-    [sys.executable,__file__,'--installer'],False,'Fixture Agent','2.0')]
-raise SystemExit(main(['--home',str(home),'--workspace',str(home/'project'),'--trust-workspace']))
+    [sys.executable,__file__,'--installer'],True,'Fixture Agent','2.0')]
+raise SystemExit(main(['--home',str(home),'--workspace',str(home/'project'),'--trust-workspace',
+                       '--robot','panda','--sim','robosuite']))
 ''')
     master, slave = pty.openpty()
     child = subprocess.Popen([str(executable.parent / 'python'), str(program), str(home)],
@@ -284,7 +285,7 @@ raise SystemExit(main(['--home',str(home),'--workspace',str(home/'project'),'--t
         assert b'PACKAGED INSTALLER LOG' not in output
         key(b'2'); wait(b'PACKAGED INSTALLER LOG')
         key(b'\x1b'); wait(b'Update installed')
-        key(b'1'); wait(b'Choose your environment'); key(b'\x04')
+        key(b'1')
         child.wait(timeout=5)
         while select.select([master], [], [], 0)[0]:
             try: output.extend(os.read(master, 65536))

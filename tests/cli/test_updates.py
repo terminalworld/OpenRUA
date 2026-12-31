@@ -204,3 +204,23 @@ def test_logged_installer_output_is_private_and_streamed_without_a_terminal(worl
     assert log.parent.stat().st_mode & 0o777 == 0o700
     assert messages[0][1]['compact'] is True
     assert any(details.get('summary') == 'Installing selected version' for _, details in messages)
+
+
+def test_version_check_never_downloads_an_image(monkeypatch):
+    def missing(argv, **kwargs):
+        assert argv[argv.index("--pull") + 1] == "never"
+        return updates.subprocess.CompletedProcess(argv, 1, "", "No such image")
+
+    monkeypatch.setattr(updates.subprocess, "run", missing)
+    assert updates.installed_version(updates.agents.get("codex"), "missing") is None
+
+
+def test_setup_minimum_uses_only_local_version(world):
+    state, home = world
+    selected = {"name": "claude-code"}
+    assert updates.required_update(selected, "image", home) is None
+    state["installed"] = "2.1.197"
+    offer = updates.required_update(selected, "image", home)
+    assert offer.required and offer.target == "2.1.251"
+    assert updates.required_update(dict(selected, version="2.1.300"), "image", home) is None
+    assert state["fetches"] == 0

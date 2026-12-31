@@ -620,3 +620,50 @@ def test_setup_does_not_pin_inherited_model(tmp_path):
     start.save_guided_values(tmp_path, values, Path.cwd())
     assert projects.selection(Path.cwd())['model'] == ''
     assert start.authentication_choices(tmp_path, ['codex'])['codex']['default_model'] == 'personal-model'
+
+
+@pytest.mark.parametrize("flags", [[], ["--setup", "--robot", "panda", "--sim", "robosuite"]])
+def test_setup_does_not_wait_for_updates(tmp_path, monkeypatch, flags):
+    monkeypatch.setattr("openrua.terminal.launcher.check_terminal", lambda: None)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True)
+    monkeypatch.setattr(start, "offer_update", lambda *a: pytest.fail("no registry or image check"))
+    calls = []
+    monkeypatch.setattr(start, "setup_project", lambda *a, **kw: calls.append("setup"))
+    assert start.run(args(tmp_path, *flags)) == 0
+    assert calls == ["setup"]
+
+
+def test_configured_start_still_offers_updates_before_preparation(tmp_path, monkeypatch):
+    monkeypatch.setattr("openrua.terminal.launcher.check_terminal", lambda: None)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True)
+    monkeypatch.setattr(start, "prepare", lambda *a, **kw: pytest.fail("user declined"))
+    calls = []
+    monkeypatch.setattr(start, "offer_update", lambda *a: calls.append("offered") or False)
+    assert start.run(args(tmp_path, "--robot", "panda", "--sim", "robosuite")) == 0
+    assert calls == ["offered"]
+
+
+@pytest.mark.parametrize("action", ["start", "connect"])
+def test_setup_allows_declining_required_update_before_preparation(action, tmp_path, monkeypatch):
+    from openrua.terminal import launcher
+
+    values = dict(robot="panda", sim="robosuite", bench="", agent="claude-code", model="", name="desk")
+    calls = []
+
+    def screen(spec):
+        assert spec["mode"] == "setup"
+        return {"action": action, "values": values}
+
+    def stop(*args, **kwargs):
+        pytest.fail("declining the update must end setup before starting anything")
+
+    def offer(selected, connecting):
+        calls.append((selected["agent"], connecting))
+        return False
+
+    result = launcher.setup(values, {}, "config", lambda v: None, stop, stop, {}, stop, stop, screen,
+                            check_version=offer, prepare=stop, sign_in=stop, connect=stop)
+    assert result is None
+    assert calls == [("claude-code", action == "connect")]

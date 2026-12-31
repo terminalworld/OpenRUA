@@ -39,6 +39,8 @@ def test_update_retains_the_exact_base_and_does_not_rebuild_machine_install(tmp_
         calls.append(argv)
         if argv[1:3] == ['image', 'inspect']:
             return SimpleNamespace(returncode=0, stdout=json.dumps(base), stderr='')
+        assert argv[argv.index("--network") + 1] == "none"
+        assert argv[argv.index("--pull") + 1] == "never"
         # A current native CLI needs no new image. Its runtime is already valid.
         return SimpleNamespace(returncode=0 if current else 1, stdout='', stderr='')
     monkeypatch.setattr(update.subprocess, 'run', run)

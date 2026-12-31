@@ -120,7 +120,7 @@ def choose_history(list_sessions, open_session, screen=run_screen, *, environmen
 def setup(values, choices, location, save, check, launch, agent_models,
           list_sessions, open_session, screen=run_screen, *, environments=None, prepare=None, authentication=None, resolve_agent=None,
           connect=None, ready=None, sign_in=None, list_all=None, scope=None, save_connect=None, application=None, resolve_values=None,
-          resolve_models=None, previous_session=None, before_launch=None):
+          resolve_models=None, previous_session=None, before_launch=None, check_version=None):
     notice = ''
     authentication = dict(authentication or {})
     drafts = {}
@@ -173,6 +173,8 @@ def setup(values, choices, location, save, check, launch, agent_models,
                 # actually needs Docker setup or an agent sign-in.
                 if ready is not None:
                     perform('Docker setup', lambda: ready(incoming))
+                if check_version and not perform('Checking agent version', lambda: check_version(incoming, True)):
+                    return None
                 if sign_in is not None:
                     perform('Agent sign-in', lambda: sign_in(incoming))
                 if before_launch is not None and not before_launch():
@@ -219,6 +221,9 @@ def setup(values, choices, location, save, check, launch, agent_models,
             perform('Saving project', lambda: save(values))
             if action == 'start' and ready is not None:
                 perform('Docker setup', lambda: ready(values))
+            if action == 'start' and check_version and not perform(
+                    'Checking agent version', lambda: check_version(values, False)):
+                return None
             if action == 'start' and prepare:
                 perform('Preparing environment', lambda: prepare(values, application.progress if application else lambda line: print(line, flush=True)))
             if action == 'start' and sign_in is not None:

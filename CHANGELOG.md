@@ -9,6 +9,12 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+**Open setup without waiting for updates.** For new projects and `openrua --setup`,
+choose the environment and agent first. Start and Connect still prompt for
+required CLI upgrades. Configured projects keep their update prompts. Local
+version checks never pull an image. Tests cover both startup paths and
+repair of environments with an outdated CLI.
+
 **Check the running environment before opening a terminal.** `openrua agent`
 checks the selected session with the same owner and container checks as
 `ps --name` and `agent --resume`. If the simulator has exited, OpenRUA

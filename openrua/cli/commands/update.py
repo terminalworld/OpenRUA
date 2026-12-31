@@ -12,6 +12,7 @@ from openrua.cli.commands import build
 from openrua.config import paths
 from openrua.errors import UnavailableError, UsageError
 from openrua.sandbox import SandboxError
+from openrua.sandbox.check import cli_result
 
 
 def run(args) -> int:
@@ -45,13 +46,11 @@ def _update(args) -> int:
         facts = json.loads(found.stdout)
         env = dict(item.split('=', 1) for item in facts['Config'].get('Env') or [] if '=' in item)
         print('[update] Checking the installed CLI', flush=True)
-        ready = subprocess.run(['docker', 'run', '--rm', '--entrypoint', '', facts['Id'],
-                                'bash', '-c', check[1]], capture_output=True, text=True)
+        ready = cli_result(facts['Id'], check[1])
         print('[update] Checking runtime dependencies; compatible tools are retained', flush=True)
         runtime_ready = True
         if adapter.prepare_check:
-            runtime = subprocess.run(['docker', 'run', '--rm', '--entrypoint', '', facts['Id'],
-                                      'bash', '-c', adapter.prepare_check], capture_output=True, text=True)
+            runtime = cli_result(facts['Id'], adapter.prepare_check)
             print('[update] ' + ('Reusing compatible runtime dependencies' if runtime.returncode == 0
                                  else 'Preparing the runtime dependencies required by this component'), flush=True)
             runtime_ready = runtime.returncode == 0
