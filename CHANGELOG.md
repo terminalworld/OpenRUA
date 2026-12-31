@@ -7,7 +7,7 @@ removed, a default that changes what a run does, an incompatible plugin
 contract) raises b; any other release raises c. Changes collect under
 Unreleased until a release is cut, and the release decides its number.
 
-## Unreleased
+## 0.43.0
 
 **Open your coding agent's own terminal by default.** In new and existing
 projects, `openrua` now works like `openrua agent`. It checks for an
@@ -31,11 +31,13 @@ handles model selection, permissions, questions and conversation history.
 * Checked first launch, cancellation, reopening a project and cleanup in
   Panda simulation. The `exec` and `bench` entry points are unchanged.
 
+[See how to continue a project](https://github.com/terminalworld/OpenRUA/blob/v0.43.0/docs/projects.md#continue-your-work).
+
 **Open the Google Antigravity terminal in your robot project (preview).**
 Use `openrua agent agy` with an explicitly configured Gemini API key.
 Model requests can incur charges. Tested offline startup on Linux x64
 in Jazzy and Humble with a synthetic key. Online login and model calls
-remain unverified.
+remain unverified. [Set up the preview](https://github.com/terminalworld/OpenRUA/blob/v0.43.0/docs/agents/agy.md).
 
 ## 0.42.0
 

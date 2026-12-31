@@ -84,7 +84,7 @@ try {
   const {values} = parseArgs({options: {endpoint: {type: 'string'}, input: {type: 'string'},
     output: {type: 'string'}, help: {type: 'boolean'}, 'control-fd': {type: 'string'}, 'parent-pid': {type: 'string'}}});
   if (values.help) {
-    console.log('Usage: openrua\nDevelopment: node src/main.mjs --endpoint /path/to/endpoint.json\n\nCtrl+D or /quit leaves; choose whether to keep the session running.');
+    console.log('Usage: openrua --shared\nDevelopment: node src/main.mjs --endpoint /path/to/endpoint.json\n\nCtrl+D or /quit leaves; choose whether to keep the session running.');
   } else {
     if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error('Run in an interactive terminal; use openrua session for scripts.');
     const theme = new TerminalTheme(colorMode(process.env, getCapabilities()));
