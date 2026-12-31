@@ -22,7 +22,7 @@ from pathlib import Path
 from openrua import config
 from openrua.agents.base import Agent, Credentials
 from openrua.config import paths
-from openrua.errors import NotFound, UsageError
+from openrua.errors import ConfigError, NotFound, UsageError
 
 _log = logging.getLogger(__name__)
 
@@ -140,7 +140,10 @@ def compose(m: Manifest) -> Agent:
     fields["whitelist"] = tuple(fields.get("whitelist", ()))
     if fields.get("version_argv") is not None:
         fields["version_argv"] = tuple(fields["version_argv"])
-    return cls(**fields)
+    try:
+        return cls(**fields)
+    except ValueError as exc:
+        raise ConfigError(f"{m.name}: {exc}") from exc
 
 
 def get(spec: str, home: Path | None = None, version: str | None = None) -> Agent:
