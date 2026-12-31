@@ -152,7 +152,7 @@ def test_automatic_attachment_rechecks_project_identity(tmp_path, project, monke
     with native_history.use(home, 'desk', project, 'codex', adapter):
         live_state.save('room', home, agent='codex', project=str(project), native_history='desk',
                         sandbox='old', model='m', proxy='')
-        monkeypatch.setattr(agent, '_running', lambda *a: ['room'])
+        monkeypatch.setattr(agent, 'native_sessions', lambda *a: ['room'])
         monkeypatch.setattr(agent, 'inspect_session', live_state.load)
         calls = []
         monkeypatch.setattr(agent.os, 'execvp', lambda *a: calls.append(a))

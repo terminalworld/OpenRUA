@@ -112,7 +112,7 @@ def test_without_a_name_the_newest_robot_up_is_opened(tmp_path, monkeypatch):
         os.utime(live_state.path(name, tmp_path), (time.time() - age, time.time() - age))
     live_state.save("stopped", tmp_path, status="stopped", agent="x", sandbox="stopped-sandbox",
                     model="m", proxy="")
-    assert agent._running(tmp_path) == ["newer", "older"]
+    assert agent.native_sessions(tmp_path) == ["newer", "older"]
     launched = []
     monkeypatch.setattr(agent.os, "execvp", lambda binary, argv: launched.append(argv))
     agent.run(build_parser().parse_args(["--home", str(tmp_path), "agent", "hello"]))
@@ -132,7 +132,7 @@ def test_with_none_up_it_starts_one_and_asks_to_turn_it_off(tmp_path, monkeypatc
                         agent_version="2.0", sandbox="fresh-sandbox", model="m", proxy="",
                         backend="real")
         return "fresh", SimpleNamespace(wait=lambda timeout: 0, poll=lambda: None, send_signal=ended.append)
-    monkeypatch.setattr(agent, "_running", lambda home, project=None: [])
+    monkeypatch.setattr(agent, "native_sessions", lambda home, project=None: [])
     monkeypatch.setattr(agent, "_start_robot", start_robot)
     monkeypatch.setattr(agent.sys, "stdin", SimpleNamespace(isatty=lambda: True))
     monkeypatch.setattr(agent.sys, "stdout", SimpleNamespace(isatty=lambda: True, write=lambda s: None, flush=lambda: None))
@@ -295,7 +295,7 @@ def test_resume_uses_living_native_session_and_opens_picker(tmp_path, monkeypatc
     checked, launched = [], []
     monkeypatch.setattr(agent, 'inspect_session', lambda name, home: checked.append(name) or facts)
     monkeypatch.setattr(agent.os, 'execvp', lambda binary, argv: launched.append(argv))
-    monkeypatch.setattr(agent, '_running', lambda home, project: ['desk'])
+    monkeypatch.setattr(agent, 'native_sessions', lambda home, project: ['desk'])
     monkeypatch.setattr(agent, '_start_robot', lambda *a: pytest.fail('no startup'))
     parser = build_parser()
     for words in (['--resume'], [spec, '--name', 'desk', '--resume']):
@@ -310,7 +310,7 @@ def test_resume_uses_living_native_session_and_opens_picker(tmp_path, monkeypatc
 def test_resume_never_guesses_or_starts_a_robot(tmp_path, monkeypatch, names, reason):
     from openrua.errors import UsageError
 
-    monkeypatch.setattr(agent, '_running', lambda home, project: names)
+    monkeypatch.setattr(agent, 'native_sessions', lambda home, project: names)
     monkeypatch.setattr(agent, '_start_robot', lambda *a: pytest.fail('no startup'))
     args = build_parser().parse_args(['--home', str(tmp_path), 'agent', '--resume'])
     with pytest.raises(UsageError, match=reason):
@@ -430,7 +430,7 @@ def test_workspace_selection_expands_home_and_skips_shared_records(tmp_path, mon
     for name, flags in [("desk", {"interactive": False}), ("shared", {"interactive": True}),
                         ("setup", {"backend": "connect"}), ("old", {"status": "stopped"})]:
         live_state.save(name, tmp_path, project=str(tmp_path / "project"), **flags)
-    assert agent._running(tmp_path, "~/project") == ["desk"]
+    assert agent.native_sessions(tmp_path, "~/project") == ["desk"]
 
 
 def test_automatic_start_rechecks_selected_project_and_excludes_concurrent_start(tmp_path, monkeypatch):
@@ -506,7 +506,7 @@ def test_new_native_session_carries_access_and_scene_options_to_its_owner(tmp_pa
 def test_cannot_silently_ignore_startup_options_on_attach(tmp_path, monkeypatch, flags):
     from openrua.errors import UsageError
 
-    monkeypatch.setattr(agent, "_running", lambda *args: ["desk"])
+    monkeypatch.setattr(agent, "native_sessions", lambda *args: ["desk"])
     monkeypatch.setattr(agent, "_open_terminal", lambda *args: pytest.fail("unexpected attach"))
     args = build_parser().parse_args(["--home", str(tmp_path), "agent", *flags])
     with pytest.raises(UsageError, match="require a new session"):

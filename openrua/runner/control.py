@@ -14,7 +14,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Callable
 
-from openrua.config import paths
+from openrua.config import paths, projects
 from openrua.errors import UnavailableError, UsageError
 from openrua.runner import live_state as state, service
 from openrua.sessions.client import write_endpoint
@@ -68,6 +68,48 @@ async def serve_control(stop: Callable[[], None], directory: Path, *, stopped=No
             await control.end()
             if published:
                 endpoint.unlink(missing_ok=True)
+
+
+def native_sessions(home: Path, project: Path | None = None, *,
+                    warn: Callable[[str], None] | None = None) -> list[str]:
+    """Find native sessions locally. Verify only the selected one before opening."""
+    try:
+        root = str(projects.resolve(project)) if project is not None else None
+    except (ValueError, OSError) as exc:
+        raise UsageError(str(exc)) from exc
+    found = []
+    for directory in paths.sandboxes_dir(home).glob("*"):
+        if (directory / "endpoint.json").exists():
+            continue
+        control = directory / "control.json"
+        record = directory / "state.yaml"
+        if not control.is_file() and not record.is_file():
+            continue
+        try:
+            facts = state.load(directory.name, home, require_running=False)
+            modified = record.stat().st_mtime
+        except (UnavailableError, UsageError, OSError) as exc:
+            if warn:
+                warn(f"Cannot identify the session in {directory}. Check its state.yaml.")
+            elif control.is_file():
+                raise UnavailableError(f"Cannot identify the session in {directory}.",
+                                       hint="Check its state.yaml or choose another session with --name.") from exc
+            continue
+        if facts.get("status") == "stopped" or facts.get("interactive") or facts.get("backend") == "connect":
+            continue
+        if root is not None and facts.get("project") != root:
+            project_path = facts.get("project")
+            if control.is_file() and not (isinstance(project_path, str) and project_path):
+                if warn:
+                    warn(f"Session {directory.name} has no recorded project.")
+                    continue
+                raise UnavailableError(f"Session {directory.name} has no recorded project.",
+                                       hint="Check its original terminal or choose a session with --name.")
+            continue
+        # A missing endpoint can mean the owner died while its drivers stayed up.
+        if control.is_file() or facts.get("interactive") is False:
+            found.append((modified, directory.name))
+    return [name for _, name in sorted(found, reverse=True)]
 
 
 def inspect_session(name, home):
