@@ -427,12 +427,13 @@ def test_startup_update_retry_log_and_continue_share_one_fullscreen(tmp_path, co
         key(b'3'); wait('RAW INSTALLER OUTPUT')
         key(b'\x1b'); wait('Update failed')
         key(b'2'); wait('Update installed')
-        key(b'1'); wait('Choose your environment'); key(b'\x04')
+        key(b'1')
         child.wait(timeout=5)
         while select.select([master], [], [], 0)[0]:
             try: output.extend(os.read(master, 65536))
             except OSError: break
         assert child.returncode == 0, output.decode(errors='replace')
+        assert (home / 'continued').is_file()
         assert (home / 'attempts').read_text() == '2'
         logs = list((home / 'updates').glob('*/output.log'))
         assert len(logs) == 2 and all(p.stat().st_mode & 0o777 == 0o600 for p in logs)
