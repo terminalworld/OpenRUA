@@ -90,11 +90,83 @@ def test_runtime_mounts_replace_only_the_previous_connection(tmp_path):
         project.runtime_mounts(root, first, ())
 
 
-def test_trial_sources_are_disjoint_and_come_from_the_same_addons():
+def test_only_the_selected_project_gets_the_camera_method(tmp_path, capsys):
+    root = tmp_path / 'project'
+    args = ['--home', str(tmp_path / 'home')]
+    init = [*args, 'init', str(root), '--trust-workspace']
+    assert main([*init, '--robot', 'panda', '--sim', 'robosuite']) == 0
+    skill = root / '.agents/skills/camera-check/SKILL.md'
+    assert not skill.exists()
+    snap = root / 'tools/perception/cam_snap.py'
+    snap.write_text('# local changes')
+    config = root / '.openrua/settings.json'
+    before = config.read_bytes()
+    assert main([*init, '--addons', 'camera-check,depth']) == 0
+    assert snap.read_text() == '# local changes'
+    assert config.read_bytes() == before
+    assert (root / 'tools/perception/px2world.py').exists()
+    assert (skill.parent / 'references/cameras.md').exists()
+    assert not (root / '.claude/skills').exists()
+    assert 'openrua skills show camera-check' in capsys.readouterr().out
+    cli = [*args, 'skills', '-C', str(root)]
+    assert main([*cli, 'list', '--json']) == 0
+    entry, = json.loads(capsys.readouterr().out)
+    assert entry['name'] == 'camera-check' and entry['scope'] == 'project' and not entry['error']
+    assert main([*cli, 'show', 'camera-check']) == 0
+    assert 'check_cameras.py' in capsys.readouterr().out
+    skill.write_text('User instructions')
+    assert main([*init, '--addons', 'camera-check']) == 0
+    assert skill.read_text() == 'User instructions'
+    assert not addons.updates(root)
+    assert not (tmp_path / 'home/sandboxes').exists()
+
+
+@pytest.mark.parametrize('location', ['.agents/skills/camera-check', '.claude/skills/camera-check',
+                                      '.agents/skills/another-folder'])
+def test_keep_existing_skill_and_references_together(tmp_path, capsys, location):
+    root = tmp_path / 'project'
+    existing = root / location
+    existing.mkdir(parents=True)
+    method = existing / 'SKILL.md'
+    method.write_text('---\nname: camera-check\ndescription: Our own method\n---\n')
+    args = ['--home', str(tmp_path / 'home'), 'init', str(root), '--trust-workspace', '--addons']
+    assert main([*args, 'camera-check']) == 2
+    assert '--addons camera' in capsys.readouterr().err
+    assert list(existing.iterdir()) == [method]
+    assert not (root / '.openrua/addons.json').exists()
+    assert not (root / 'tools').exists()
+    assert main([*args, 'camera']) == 0
+    assert list(existing.iterdir()) == [method]
+
+
+def test_addon_does_not_link_unrelated_native_skills(tmp_path):
+    root = tmp_path / 'project'
+    other = root / '.claude/skills/private'
+    other.mkdir(parents=True)
+    (other / 'SKILL.md').write_text('Keep this method here.')
+    args = ['--home', str(tmp_path / 'home'), 'init', str(root), '--trust-workspace']
+    assert main([*args, '--addons', 'camera-check']) == 0
+    assert not (root / '.agents/skills/private').exists()
+    assert list(other.parent.iterdir()) == [other]
+
+
+def test_camera_check_works_on_its_own(tmp_path):
+    root = tmp_path / 'panda'
+    assert main(['--home', str(tmp_path / 'home'), 'init', str(root), '--robot', 'panda',
+                 '--sim', 'robosuite', '--addons', 'camera-check']) == 0
+    sources = addons.sources(['camera-check'])
+    assert sources == addons.sources(['camera', 'camera-check'])
+    assert len(sources) == 4
+    for rel, source in sources.items():
+        assert (root / rel).read_bytes() == source.read_bytes()
+    assert (root / 'machine.yaml').exists()
+    assert set(json.loads((root / '.openrua/addons.json').read_text())) == {str(p) for p in sources}
+
+
+def test_trials_use_only_the_original_six_tools():
     files = workspace.template_files(workspace.ADDONS.parent / 'workspace')
-    paths = []
-    for name in workspace.ADDON_NAMES:
-        group = workspace.addon_files(name)
-        assert group and all(files[path] == source for path, source in group.items())
-        paths.extend(group)
-    assert len(paths) == len(set(paths)) == 6
+    sources = addons.sources(addons.DESCRIPTIONS)
+    copied = {p for p in files if p in sources}
+    assert len(copied) == len(workspace.TRIAL_TOOLS) == 6
+    assert all(p.parts[0] == 'tools' and files[p] == sources[p] for p in copied)
+    assert not any('.agents' in p.parts for p in files)

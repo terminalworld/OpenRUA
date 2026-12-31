@@ -9,8 +9,10 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
-* [Add editable programs](docs/projects.md#add-programs-to-your-project)
-  with `openrua init --addons camera,depth`. Review updates to tracked
+* [Personalize your workspace](docs/projects.md#personalize-your-workspace)
+  with optional tools, skills and guides. Try `openrua init --addons camera-check`
+  to give your agent a reusable camera check, or choose `camera,depth`
+  for programs alone. The default camera setup stays the same. Review updates to tracked
   sources with `openrua init --check-addons`. Your edits stay in place.
   Project sessions expose current machine facts at `.openrua/runtime/machine.yaml`.
   Move any files you already store in `.openrua/runtime/` before starting

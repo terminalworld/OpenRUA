@@ -178,8 +178,8 @@ usage: openrua init [-h] [--trust-workspace] [--robot ROBOT] [--sim SIM]
                     [--include-discovery] [--addons NAMES | --check-addons]
                     [directory]
 
-Prepare the current directory or a chosen folder. Use openrua on its own to
-set up and start a session.
+Prepare the current directory or a chosen folder.
+Use openrua on its own to set up and start a session.
 
 positional arguments:
   directory            project directory (default: current directory)
@@ -195,11 +195,19 @@ options:
                        panda --sim robosuite
   --include-discovery  include private ROS discovery addresses for a real
                        robot camera client
-  --addons NAMES       copy missing project files from a comma-separated list
-                       of camera, depth, arm, gripper, base or none (default:
-                       camera for camera projects)
+  --addons NAMES       copy missing files from one or more addons, such as
+                       camera,depth. Camera projects start with camera unless
+                       you choose another set or none.
   --check-addons       show changes to installed starters without modifying
                        the project
+
+Optional workspace files
+  camera        Check camera streams and capture images
+  camera-check  Camera tools, a project skill and a troubleshooting guide
+  depth         Project a pixel into the world frame
+  arm           Solve IK and send joint trajectories
+  gripper       Send gripper goals and check feedback
+  base          Try a mobile base in simulation
 ```
 
 ## openrua build
@@ -800,16 +808,20 @@ usage: openrua agent [-h] [--name NAME] [--agent AGENT] [--model MODEL]
                      [--workspace WORKSPACE] [--trust-workspace]
                      [[agent] [message] ...]
 
-``openrua agent``: your coding agent's own terminal, on a robot. openrua agent
-the configured agent openrua agent <name> a named one (openrua agents), or a
-manifest's path openrua agent <name> "open the drawer" with an opening message
-With a robot already up (``openrua up``, or an earlier ``openrua agent`` kept
-running) the agent opens on it: the newest, or the one ``--name`` names.
-Otherwise OpenRUA starts one first, the way ``openrua`` does (Docker and the
-agent's sign-in set up with you, missing images built, the saved robot unless
-``--robot``, ``--sim`` or ``--bench`` say otherwise), and when the agent exits
-asks whether to release its resources. This is the agent's own interface: its
-Esc stops the agent, not a motion it already sent.
+``openrua agent``: your coding agent's own terminal, on a robot.
+
+    openrua agent                           the configured agent
+    openrua agent <name>                    a named one (openrua agents), or a manifest's path
+    openrua agent <name> "open the drawer"  with an opening message
+
+With a robot already up (``openrua up``, or an earlier ``openrua agent``
+kept running) the agent opens on it: the newest, or the one ``--name``
+names. Otherwise OpenRUA starts one first, the way ``openrua`` does
+(Docker and the agent's sign-in set up with you, missing images built,
+the saved robot unless ``--robot``, ``--sim`` or ``--bench`` say
+otherwise), and when the agent exits asks whether to release its resources. This
+is the agent's own interface: its Esc stops the agent, not a motion it
+already sent.
 
 positional arguments:
   [agent] [message]     the agent to open (openrua agents lists them; default:

@@ -55,6 +55,15 @@ per unit (`tests/<unit>/`).
 
 ## Adding things
 
+For a **workspace addon**, place files under
+`openrua/sandbox/addons/<name>/` at their intended project paths. For
+example, `camera-check` includes a skill and its references under
+`.agents/skills/camera-check/`. It reuses the existing camera tools.
+Describe the choice in `openrua/runner/addons.py` and show a working
+example in the [project guide](docs/projects.md#personalize-your-workspace).
+Test installation from a wheel, including a project with local edits.
+Benchmark tools are selected separately in `sandbox/workspace.py`.
+
 - **A robot**: a type under `openrua/configs/robots/<name>.yaml` (facts true
   of it anywhere) and, for simulation, an entry under the simulator's
   `robots:` (docs/your-own-robot.md, docs/simulation.md). `openrua doctor

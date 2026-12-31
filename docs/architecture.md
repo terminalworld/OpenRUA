@@ -227,8 +227,10 @@ restarts resources.
 Interactive projects mount their host directory directly at `/workspace`.
 `sandbox/project.py` appends project guidance once and prepares fresh robot
 materials outside the project, mounted read-only at `.openrua/runtime/`.
-The older `/robot` mount points to the same files. Optional programs are
-copied into the project during setup. `openrua bench` seeds a fresh workspace and
+The older `/robot` mount points to the same files. Addons copy ordinary tools, skills and
+references into the project on request. Native agents discover project
+skills through their existing directories. `openrua bench` uses an explicit
+list of tools from the same sources, seeds a fresh workspace and
 checks that the bundled programs import. Project `exec` skips this import,
 even in a new project directory. Per-run config
 and robot logs are under `<project>/.openrua/runs/`; private profiles, owner

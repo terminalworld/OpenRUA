@@ -60,11 +60,16 @@ class ReferenceFormatter(argparse.HelpFormatter):
         return ', '.join(f'{option} {value}' for option in action.option_strings)
 
 
+class RawReferenceFormatter(ReferenceFormatter, argparse.RawDescriptionHelpFormatter):
+    """Preserve intentional line breaks in descriptions and examples."""
+
+
 def _parser_reference(parser: argparse.ArgumentParser) -> str:
     # argparse versions measure nested command columns differently. Render
     # their help separately, using the same Markdown table as the top level.
     printable = copy.deepcopy(parser)
-    printable.formatter_class = ReferenceFormatter
+    raw = parser.formatter_class is argparse.RawDescriptionHelpFormatter
+    printable.formatter_class = RawReferenceFormatter if raw else ReferenceFormatter
     groups = [a for a in printable._actions if isinstance(a, argparse._SubParsersAction)]
     tables = []
     for group in groups:

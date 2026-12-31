@@ -33,7 +33,7 @@ def test_native_discovery_after_new_process_and_profile(tmp_path, agent_name, re
                 {'hooks': [{'type': 'command', 'command': 'cat >> /workspace/loaded-instructions.jsonl'}]}]}}))
         materials = project_setup.prepare({}, root, tmp_path / 'sandbox')
         original = '@AGENTS.md\n'
-        write_skill(root / '.agents/skills', 'native-probe')
+        project_setup.add_files(root, ['camera-check'])
         write_skill(home / 'skills', 'personal-probe')
         for index in (1, 2):
             profile = adapter.prepare_profile(source, tmp_path / f'profile-{index}', require_credentials=False,
@@ -69,13 +69,13 @@ def test_native_discovery_after_new_process_and_profile(tmp_path, agent_name, re
                         result = await until(lambda frame: frame.get('id') == 2)
                         assert 'error' not in result, result
                         discovered = {skill['name']: skill for entry in result['result']['data'] for skill in entry['skills']}
-                        assert discovered['native-probe']['scope'] == 'repo'
+                        assert discovered['camera-check']['scope'] == 'repo'
                         assert discovered['personal-probe']['scope'] == 'user'
                     else:
                         await send(connection.protocol.begin().outbound[0])
                         result = await until(lambda frame: frame.get('type') == 'control_response')
                         discovered = {command['name']: command for command in result['response']['response']['commands']}
-                        assert '(project)' in discovered['native-probe']['description']
+                        assert '(project)' in discovered['camera-check']['description']
                         assert '(user)' in discovered['personal-probe']['description']
                     if index == 2:
                         assert 'later-probe' in discovered

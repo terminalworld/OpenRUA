@@ -37,7 +37,16 @@ def template_dir(cfg: dict) -> Path | None:
 
 
 ADDONS = _HERE / "addons"
-ADDON_NAMES = ("camera", "depth", "arm", "gripper", "base")
+# Keep the benchmark inputs explicit. New project files, including skills
+# and references alongside these tools, must not enter an existing trial.
+TRIAL_TOOLS = (
+    "camera/tools/perception/cam_snap.py",
+    "depth/tools/perception/px2world.py",
+    "arm/tools/action/fjt_send.py",
+    "arm/tools/action/ik_move.py",
+    "gripper/tools/action/gripper_cmd.py",
+    "base/tools/action/base_goto.py",
+)
 
 
 def addon_files(name: str) -> dict[Path, Path]:
@@ -51,8 +60,9 @@ def template_files(root: Path) -> dict[Path, Path]:
     files = {path.relative_to(root): path for path in root.rglob("*")
              if path.is_file() and "__pycache__" not in path.parts}
     if root == _HERE / "workspace":
-        for name in ADDON_NAMES:
-            files.update(addon_files(name))
+        for tool in TRIAL_TOOLS:
+            group, relative = tool.split("/", 1)
+            files[Path(relative)] = ADDONS / group / relative
     return files
 
 
