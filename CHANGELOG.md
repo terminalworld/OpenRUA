@@ -9,6 +9,19 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+**Keep access settings when starting a native terminal.** Earlier versions
+could accept network limits and scene options before `agent` and silently
+start with defaults. Pass them directly to `openrua agent` for a new session.
+Access flags before `up`, `serve`, `exec` and `bench` also take effect,
+including explicit requests to enable access. Check existing scripts for
+flags before the command. Kimi and ZCode reject native terminal restrictions
+on web tools or account features they cannot enforce.
+To join a running session, omit startup options. Check its recorded limits
+with `openrua ps --name NAME`. Use `--permissions` only for shared chat.
+Choose permissions inside the native terminal. Robot setup requires host
+access and rejects explicit sandbox limits. Tests check both flag positions, the request sent
+to the session owner and refusal to change a running session.
+
 **Start a configured project when update services are slow.** OpenRUA
 waits up to 0.75 seconds per release service. If a check fails, subsequent
 starts use the last known release for 15 minutes. Required CLI upgrades

@@ -15,7 +15,7 @@ from openrua.cli.preparation import prepare
 from openrua.errors import (ConfigError, NotFound, OpenRUAError, PersonalConfigError,
                              UnavailableError, UsageError)
 from openrua.runner import service, history, live_state, project_setup
-from openrua.runner.limits import limit_overrides
+from openrua.runner.limits import LIMITS, limit_flags, limit_overrides
 
 # Command arguments belong here; the service launcher only sees explicit argv.
 SELECTION = projects.FIELDS
@@ -38,7 +38,7 @@ def add_options(parser) -> None:
                        help='resume a conversation in this workspace, optionally by ID/name')
     group.add_argument('--all', action='store_true',
                        help='with --resume, show conversations from all project directories')
-    parser.set_defaults(init_state=None, name=None, workspace=None)
+    parser.set_defaults(init_state=None, name=None, workspace=None, permissions=None, **dict.fromkeys(LIMITS))
 
 
 def values_for(args, *, editing=True) -> tuple[dict[str, str], dict[str, str]]:
@@ -195,10 +195,7 @@ def launch(args, values: dict[str, str]):
         value = getattr(args, key)
         if value is not None:
             argv.append(f"--{key.replace('_', '-')}={value}")
-    for key, value in limit_overrides(args).items():
-        flag = key.replace('_', '-')
-        argv.append(f'--{flag}' if value is True else f'--no-{flag}' if value is False
-                    else f'--{flag}={value}')
+    argv.extend(limit_flags(limit_overrides(args)))
     logs = paths.launch_dir(name, args.home)
     return service.start(argv, directory / 'endpoint.json', logs / 'service.log', logs / 'start.lock')
 
@@ -246,9 +243,7 @@ def open_history(home: Path, name: str, *, screen=None):
     permissions = agents.saved_permissions(adapter, facts, snapshot)
     if permissions is not None:
         argv.extend(['--permissions', permissions])
-    for key, value in (facts.get('limits') or {}).items():
-        flag = key.replace('_', '-')
-        argv.append(f'--{flag}' if value is True else f'--no-{flag}' if value is False else f'--{flag}={value}')
+    argv.extend(limit_flags(facts.get('limits') or {}))
     directory, logs = paths.sandbox_dir(name, home), paths.launch_dir(name, home)
     print('Restarting the robot for this conversation. Previous actions and waiting instructions will not run again.', flush=True)
     return service.start(argv, directory / 'endpoint.json', logs / 'service.log', logs / 'start.lock'), name
@@ -281,7 +276,17 @@ def setup_project(args, selected: Path, application=None, *, values=None, models
             return True
         return updates.present(offer, args.home, application) if application else updates.ask(offer, args.home)
 
+    def save_connect(values):
+        connect.check_access(args)
+        if args.permissions is not None:
+            raise UsageError("Robot setup uses the agent's default permission mode.",
+                             hint="Omit --permissions to connect a robot.")
+        connect.save_values(args.home, values)
+
     def open_previous(name):
+        if limit_overrides(args) or args.permissions is not None:
+            raise UsageError("A saved conversation keeps its access settings.",
+                             hint="Start a new session to use different settings.")
         if before_launch is not None and name != previous_session and not before_launch():
             return None
         return reconnect(args.home, name, application)
@@ -308,7 +313,7 @@ def setup_project(args, selected: Path, application=None, *, values=None, models
                             resolve_agent=lambda name: authentication_choices(args.home, [name], project=selected)[name],
                             ready=lambda values: docker_setup.ensure(**({'interact': interact('Docker setup')} if application else {})),
                             check_version=check_version,
-                            save_connect=lambda values: connect.save_values(args.home, values),
+                            save_connect=save_connect,
                             sign_in=lambda values: login.ensure(args.home, values['agent'] or None,
                                                                 values.get('auth_mode', 'native'), **({'interact': interact('Agent sign-in')} if application else {})),
                             resolve_values=lambda incoming: setup_values(selected, incoming),
@@ -446,7 +451,7 @@ def _run(args, application=None) -> int:
         except RuntimeError as exc:
             raise UnavailableError(str(exc)) from exc
     if args.resume is not None:
-        if args.name is not None or args.setup or any(getattr(args, key) is not None for key in SELECTION + RESOURCE_OPTIONS if key != 'workspace'):
+        if args.name is not None or args.setup or any(getattr(args, key) is not None for key in SELECTION + RESOURCE_OPTIONS + LIMITS if key != 'workspace'):
             raise UsageError('--resume cannot be combined with new-session settings', hint='resume by ID, or start a new session separately')
         autostart(args.home)
         if args.resume:
@@ -467,7 +472,7 @@ def _run(args, application=None) -> int:
     if args.name is None:
         args.name = history.new_id()
     endpoint = paths.sandbox_dir(args.name, args.home) / 'endpoint.json'
-    overrides = any(getattr(args, key) is not None for key in SELECTION + RESOURCE_OPTIONS)
+    overrides = any(getattr(args, key) is not None for key in SELECTION + RESOURCE_OPTIONS + LIMITS)
     if endpoint.exists() and not args.setup:
         if overrides:
             raise UsageError('a shared session already uses this name; startup options cannot change it',

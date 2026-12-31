@@ -34,6 +34,7 @@ from openrua.config import paths, projects
 from openrua.errors import UnavailableError, UsageError
 from openrua.runner import history, native_history
 from openrua.runner.control import inspect_session
+from openrua.runner.limits import add_limit_options, limit_flags, limit_overrides
 
 STARTUP_S = 900    # a first start may build images and boot a simulator
 
@@ -180,18 +181,20 @@ def _launch(args, selected: Path, name: str, agent: str | None, prompt: str | No
                          hint="Run openrua --setup or specify --robot and, for simulation, --sim.")
     composed = config.compose(values["robot"], values["sim"], values["bench"], args.home,
                               agent=values["agent"], model=values["model"])
-    if composed.suite is not None:
-        config.apply_suite_overrides(composed.cfg, composed.suite)
+    suite = args.task_suite or composed.suite
+    if suite is not None:
+        config.apply_suite_overrides(composed.cfg, suite)
     cfg = composed.cfg["agent"]
     adapter = agents.get(cfg["name"], args.home, version=cfg.get("version"))
     if args.history is not None:
         native_history.directory(args.home, args.history, adapter)
+    limits = limit_overrides(args)
     # Validate the opening message before preparing images or starting drivers.
     _terminal_command(adapter, "sandbox", values["model"] or cfg.get("model") or adapter.default_model,
-                      "", {**adapter.default_options, **cfg.get("options", {})}, {}, prompt)
+                      "", {**adapter.default_options, **cfg.get("options", {})}, limits, prompt)
     docker_setup.ensure()
     preparation.prepare_resolved(args.home, composed, adapter, values["bench"],
-                                 lambda line: print(line, flush=True))
+                                 lambda line: print(line, flush=True), limits)
     login.ensure(args.home, cfg["name"], (cfg.get("auth") or {}).get("mode", "native"))
     argv = [sys.executable, "-m", "openrua", "--home", str(args.home), "up"]
     if values["robot"]:
@@ -199,9 +202,12 @@ def _launch(args, selected: Path, name: str, agent: str | None, prompt: str | No
     argv += ["--name", name, "--workspace", str(selected)]
     for flag, value in (("--history", args.history), ("--agent", cfg["name"]), ("--model", values["model"]),
                         ("--sim", values["sim"] or ""), ("--bench", values["bench"] or ""),
-                        ("--ros-domain", args.ros_domain), ("--task", args.task)):
+                        ("--ros-domain", args.ros_domain), ("--task", args.task),
+                        ("--task-suite", args.task_suite), ("--task-id", args.task_id),
+                        ("--init-state", args.init_state)):
         if value is not None:
             argv += [flag, str(value)]
+    argv.extend(limit_flags(limits))
     log = paths.launch_dir(name, args.home) / "up.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     print("Starting the robot. This can take a minute.", flush=True)
@@ -280,9 +286,9 @@ def run(args) -> int:
     if args.resume is not None:
         raise UsageError("Place --resume after agent to open its own history.",
                          hint="Use openrua agent --resume for the native conversation picker.")
-    if args.native_resume and any(getattr(args, key) is not None for key in (
-            'robot', 'sim', 'bench', 'task', 'ros_domain', 'task_id', 'task_suite', 'init_state',
-            'internet', 'web_search', 'account_connectors', 'permissions')):
+    startup = bool(limit_overrides(args)) or any(getattr(args, key) is not None for key in (
+        'robot', 'sim', 'bench', 'task', 'ros_domain', 'task_id', 'task_suite', 'init_state'))
+    if args.native_resume and startup:
         raise UsageError("Choosing a conversation cannot change the running robot.",
                          hint="Omit robot startup options when using openrua agent --resume.")
     if args.native_resume and prompt is not None:
@@ -314,6 +320,9 @@ def run(args) -> int:
             return 0
         name, owner = started
         agent = None  # Use the exact manifest and version the new owner recorded.
+    if owner is None and startup:
+        raise UsageError("Robot and access settings require a new session.",
+                         hint=f"Check openrua ps --name {name}. To join a running session, omit startup options.")
     try:
         code = _open_terminal(args, name, agent, prompt, owner)
     except BaseException:
@@ -354,6 +363,10 @@ def add_parser(sub) -> None:
     p.add_argument("--name", default=argparse.SUPPRESS,
                    help="session to open or create (default: the newest native session in this project, else a new one)")
     up_command.add_history_option(p)
+    add_limit_options(p, "new sessions only")
+    p.add_argument("--task-suite", default=argparse.SUPPRESS, help="scene suite for a new session")
+    p.add_argument("--task-id", type=int, default=argparse.SUPPRESS, help="scene index for a new session")
+    p.add_argument("--init-state", type=int, default=argparse.SUPPRESS, help="initial scene state for a new session")
     p.add_argument("--agent", default=argparse.SUPPRESS, help="agent, as the first word does")
     p.add_argument("--resume", dest="native_resume", action="store_true",
                    help="open the running agent's conversation picker (default: start a new chat)")

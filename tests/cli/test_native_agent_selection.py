@@ -464,3 +464,77 @@ def test_automatic_start_rechecks_selected_project_and_excludes_concurrent_start
     with pytest.raises(UnavailableError, match="already has a session"):
         agent._start_robot(args, "codex", None)
     assert calls == [name]
+
+
+@pytest.mark.parametrize("before", [False, True])
+def test_new_native_session_carries_access_and_scene_options_to_its_owner(tmp_path, monkeypatch, before):
+    manifest = plugin(tmp_path)
+    prepared = []
+    commands = []
+    suites = []
+    monkeypatch.setattr(agent.config, "apply_suite_overrides", lambda cfg, suite: suites.append(suite))
+    monkeypatch.setattr(agent.docker_setup, "ensure", lambda: None)
+    monkeypatch.setattr(agent.preparation, "prepare_resolved", lambda *args: prepared.append(args[-1]))
+
+    def start(argv, **kwargs):
+        commands.append(argv)
+        live_state.save("desk", tmp_path, agent="custom", owner_pid=111)
+        (tmp_path / "sandboxes" / "desk" / "control.json").write_text("{}")
+        return SimpleNamespace(pid=111, poll=lambda: None)
+
+    monkeypatch.setattr(agent.subprocess, "Popen", start)
+    flags = ["--internet", "model-only", "--no-account-connectors", "--no-web-search",
+             "--task-suite", "suite", "--task-id", "0", "--init-state", "3"]
+    args = build_parser().parse_args(["--home", str(tmp_path), *(flags if before else []),
+                                      "agent", "--name", "desk", "--trust-workspace",
+                                      "--workspace", str(tmp_path), "--robot", "panda",
+                                      "--sim", "robosuite", *([] if before else flags)])
+    agent._start_robot(args, str(manifest), None)
+    command, = commands
+    owner = build_parser().parse_args(command[3:])
+    request = agent.up_command.robot_request(owner)
+    assert owner.verb == "up"
+    assert request.limits == {"internet": "model-only", "account_connectors": False, "web_search": False}
+    assert prepared == [request.limits]
+    assert suites == [request.task_suite]
+    assert (request.task_suite, request.task_id, request.init_state) == ("suite", 0, 3)
+
+
+@pytest.mark.parametrize("flags", [["--internet", "model-only"], ["--no-web-search"],
+                                   ["--no-account-connectors"], ["--task-id", "0"],
+                                   ["--ros-domain", "0"]])
+def test_cannot_silently_ignore_startup_options_on_attach(tmp_path, monkeypatch, flags):
+    from openrua.errors import UsageError
+
+    monkeypatch.setattr(agent, "_running", lambda *args: ["desk"])
+    monkeypatch.setattr(agent, "_open_terminal", lambda *args: pytest.fail("unexpected attach"))
+    args = build_parser().parse_args(["--home", str(tmp_path), "agent", *flags])
+    with pytest.raises(UsageError, match="require a new session"):
+        agent.run(args)
+
+
+@pytest.mark.parametrize("command", [
+    ["agent"], ["up"], ["connect"], ["exec", "Inspect"],
+    ["bench", "--config", "libero_pro", "--run-id", "run", "--task-suite", "suite"],
+])
+def test_shared_permission_mode_is_rejected_outside_shared_chat(command, capsys):
+    from openrua.cli import main
+
+    assert main(["--permissions", "auto", *command]) == 2
+    assert "shared chat setting" in capsys.readouterr().err
+
+
+def test_serve_preserves_explicit_shared_permission_mode():
+    args = build_parser().parse_args(["--permissions", "untrusted", "serve"])
+    assert agent.up_command.robot_request(args).permissions == "untrusted"
+
+
+@pytest.mark.parametrize("name", ["kimi", "zcode"])
+@pytest.mark.parametrize("key", ["web_search", "account_connectors"])
+def test_native_terminal_refuses_unsupported_access_controls(name, key):
+    from openrua import agents
+    from openrua.errors import UsageError
+
+    adapter = agents.get(name)
+    with pytest.raises(UsageError, match="cannot disable"):
+        agent._terminal_command(adapter, "box", adapter.default_model, "", {}, {key: False}, None)

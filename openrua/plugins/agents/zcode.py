@@ -136,8 +136,10 @@ class ZCode(Agent):
                 "--json", "--cwd", "/workspace", "--mode", "yolo",
                 *(["--resume", session_id] if resume else [])]
 
-    def interactive_argv(self, sandbox, model, proxy, options=None, prompt=None, **unused):
+    def interactive_argv(self, sandbox, model, proxy, options=None, prompt=None, limits=None, **unused):
         self._validate(model, options)
+        if any((limits or {}).get(key) is False for key in ("web_search", "account_connectors")):
+            raise ValueError("the native terminal cannot disable web search or account connectors through OpenRUA")
         if prompt:
             raise ValueError("start without a prompt and enter it in the native ZCode terminal")
         return [*self.exec_argv(sandbox, self._env(proxy), interactive=True),

@@ -44,7 +44,8 @@ def test_named_session_checks_owner_and_both_containers(tmp_path, monkeypatch, c
 
     ids = ['a' * 64, 'b' * 64]
     live_state.save('mine', tmp_path, backend='sim', status='running', project=str(tmp_path),
-                    sandbox=ids[0], sim_id=ids[1], private='omit')
+                    sandbox=ids[0], sim_id=ids[1], private='omit',
+                    limits={'internet': 'model-only', 'web_search': False, 'extra': 'omit'})
     connections = []
     monkeypatch.setattr(control.service, 'connect', connections.append)
     result = subprocess.CompletedProcess([], 0, 'true\ntrue\n', '')
@@ -59,6 +60,9 @@ def test_named_session_checks_owner_and_both_containers(tmp_path, monkeypatch, c
     row = json.loads(capsys.readouterr().out)
     assert row['status'] == 'running' and 'private' not in row
     assert connections == [tmp_path / 'sandboxes/mine/control.json']
+    assert row['limits'] == {'internet': 'model-only', 'web_search': False}
+    assert main(args[:-1]) == 0
+    assert '--internet=model-only --no-web-search' in capsys.readouterr().out
     result.stdout = 'true\nfalse\n'
     assert main(args) == 69
     assert 'no longer running' in capsys.readouterr().err

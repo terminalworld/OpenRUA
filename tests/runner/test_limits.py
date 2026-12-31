@@ -47,3 +47,27 @@ def test_the_terminal_start_forwards_limit_flags_to_the_session_it_launches(tmp_
     assert start.launch(args, values) == "client"
     assert "--internet=model-only" in argv and "--no-web-search" in argv
     assert not any("account-connectors" in a for a in argv)
+
+
+@pytest.mark.parametrize("command", [
+    ["up"], ["serve"], ["agent"], ["exec", "Inspect"],
+    ["bench", "--config", "libero_pro", "--run-id", "run", "--task-suite", "suite"],
+])
+def test_access_flags_before_and_after_command_agree(command):
+    from openrua.cli import build_parser
+    parser = build_parser()
+    flags = ["--no-web-search", "--account-connectors", "--internet", "model-only"]
+    for words in ([*flags, *command], [*command, *flags]):
+        assert limit_overrides(parser.parse_args(words)) == {
+            "web_search": False, "account_connectors": True, "internet": "model-only"}
+    assert not limit_overrides(parser.parse_args(command))
+
+
+@pytest.mark.parametrize("command", [["connect"], ["serve", "--connect", "."]])
+def test_host_connection_rejects_sandbox_limits_before_setup(command):
+    from openrua.cli import build_parser
+    from openrua.errors import UsageError
+
+    args = build_parser().parse_args(["--internet", "model-only", *command])
+    with pytest.raises(UsageError, match="requires host access"):
+        args.fn(args)

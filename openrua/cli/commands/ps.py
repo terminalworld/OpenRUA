@@ -14,6 +14,7 @@ from openrua.errors import UnavailableError, UsageError
 from openrua.runner import lock, recovery
 from openrua.runner.main import RUNS_ROOT
 from openrua.runner.control import inspect_session
+from openrua.runner.limits import LIMITS, limit_flags
 
 
 def show_run(args, *, stop=False):
@@ -56,12 +57,17 @@ def run(args) -> int:
         facts = inspect_session(args.name, args.home)
         row = {key: facts.get(key) for key in ('status', 'project', 'backend', 'robot', 'service_owner')}
         row['name'] = args.name
+        limits = facts.get('limits')
+        if isinstance(limits, dict):
+            row['limits'] = {key: limits[key] for key in LIMITS if key in limits}
         if facts.get('native_history'):
             row['native_history'] = facts['native_history']
         if args.json:
             print(json.dumps(row))
         else:
             print(f"{args.name}: {row['status']} ({row['backend']}) in {row['project']}")
+            if row.get('limits'):
+                print("Access settings: " + " ".join(limit_flags(row['limits'])))
             if 'native_history' in row:
                 print(f"Native history: {row['native_history']}")
         return 0

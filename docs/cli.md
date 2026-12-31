@@ -876,8 +876,13 @@ options:
 ## openrua agent
 
 ```
-usage: openrua agent [-h] [--name NAME] [--history NAME] [--agent AGENT]
-                     [--resume] [--model MODEL] [--robot ROBOT] [--sim SIM]
+usage: openrua agent [-h] [--name NAME] [--history NAME]
+                     [--internet {open,model-only}]
+                     [--web-search | --no-web-search]
+                     [--account-connectors | --no-account-connectors]
+                     [--task-suite TASK_SUITE] [--task-id TASK_ID]
+                     [--init-state INIT_STATE] [--agent AGENT] [--resume]
+                     [--model MODEL] [--robot ROBOT] [--sim SIM]
                      [--bench BENCH] [--ros-domain ROS_DOMAIN] [--task TASK]
                      [--workspace WORKSPACE] [--trust-workspace]
                      [[agent] [message] ...]
@@ -909,6 +914,21 @@ options:
   --history NAME        let the current login use this project's named native
                         history across sessions (new sessions default to
                         separate histories)
+  --internet {open,model-only}
+                        open, or only the agent's model service and login,
+                        through a whitelist proxy (new sessions only)
+  --web-search, --no-web-search
+                        the agent CLI's own web search and fetch tools (new
+                        sessions only)
+  --account-connectors, --no-account-connectors
+                        what your account brings beyond the CLI: its
+                        connectors or apps, synced skills and plugins (new
+                        sessions only)
+  --task-suite TASK_SUITE
+                        scene suite for a new session
+  --task-id TASK_ID     scene index for a new session
+  --init-state INIT_STATE
+                        initial scene state for a new session
   --agent AGENT         agent, as the first word does
   --resume              open the running agent's conversation picker (default:
                         start a new chat)

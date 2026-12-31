@@ -8,7 +8,7 @@ import signal
 from pathlib import Path
 from dataclasses import replace
 
-from openrua.cli.commands import addons, up
+from openrua.cli.commands import addons, connect, up
 from openrua.cli import workspace
 from openrua.cli.project_skills import ProjectSkills
 from openrua.web import assets
@@ -110,6 +110,8 @@ async def serve(args) -> None:
 
 
 def run(args) -> int:
+    if args.connect:
+        connect.check_access(args)
     selected = workspace.choose(args.workspace or Path.cwd(), args.home, accept=args.trust_workspace)
     if selected is None:
         return 0

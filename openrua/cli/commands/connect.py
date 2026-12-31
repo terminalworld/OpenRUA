@@ -21,6 +21,7 @@ from openrua.cli.commands import login, start
 from openrua.config import paths, projects, settings
 from openrua.errors import UsageError
 from openrua.runner import history, service
+from openrua.runner.limits import limit_overrides
 
 
 def save_values(home: Path, values: dict) -> None:
@@ -71,7 +72,14 @@ def launch(home: Path, folder: Path | None = None, agent: str | None = None,
     return client, name
 
 
+def check_access(args) -> None:
+    if limit_overrides(args):
+        raise UsageError("Connecting a robot requires host access and cannot apply sandbox access settings.",
+                         hint="Use a configured project for a restricted session.")
+
+
 def run(args) -> int:
+    check_access(args)
     selected = workspace.choose(args.workspace or Path.cwd(), args.home, accept=args.trust_workspace)
     if selected is None:
         return 0

@@ -35,7 +35,7 @@ from openrua import __version__
 from openrua.cli.commands import COMMANDS
 from openrua.cli.commands import start
 from openrua.config import paths
-from openrua.errors import OpenRUAError
+from openrua.errors import OpenRUAError, UsageError
 
 
 def build_parser(default_home: str | None = None) -> argparse.ArgumentParser:
@@ -66,6 +66,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.home is None:
         args.home = paths.home()
     try:
+        if args.permissions is not None and args.verb not in (None, "serve"):
+            raise UsageError("--permissions is a shared chat setting.",
+                             hint="For a native terminal, choose permissions inside the agent.")
         return (args.fn(args) if args.verb else start.run(args)) or 0
     except OpenRUAError as e:
         # What is wrong, how to fix it, and a sysexits code scripts can branch on.
