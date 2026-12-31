@@ -54,9 +54,14 @@ With no robot up, this starts one first (the saved robot, or the one
 agent: Claude Code by default, `openrua agent codex` for Codex. When the agent
 exits it asks whether to turn the robot off; kept running, `openrua agent`
 opens the agent on it again, and `openrua down --name <name>` turns it off
-later. `--task-suite` is not taken here; to pick another scene, use the
-two-terminal form below. If no benchmark is selected on the command line or in
+later. When starting a new session, use `--task-suite` and `--task-id` to
+pick a different scene. If no benchmark is selected on the command line or in
 saved defaults, robosuite loads its native `Lift` scene, a table and a cube.
+
+To continue in another agent, exit the first terminal and keep the session
+running. For example, after Claude Code saves a program, you can
+[open the same scene in Codex](../docs/projects.md#switch-agents-without-restarting-the-robot)
+with `openrua agent --switch codex`.
 
 To keep the robot up under your own control across several agent visits,
 bring it up in one terminal:

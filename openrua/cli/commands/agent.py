@@ -1,6 +1,7 @@
 """``openrua agent``: your coding agent's own terminal, on a robot.
 
     openrua agent                           the configured agent
+    openrua agent --switch <name>           replace an idle agent sandbox and keep the robot
     openrua agent --resume                  choose a chat in the running agent's terminal
     openrua agent <name>                    a named one (openrua agents), or a manifest's path
     openrua agent <name> "open the drawer"  with an opening message
@@ -19,6 +20,7 @@ Interrupting the agent may leave an earlier robot action in progress.
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext
 from copy import deepcopy
 import fcntl
 import hashlib
@@ -35,7 +37,7 @@ from openrua.cli.commands import init, login, up as up_command
 from openrua.config import paths, projects
 from openrua.errors import OpenRUAError, UnavailableError, UsageError
 from openrua.runner import history, native_history, project_setup
-from openrua.runner.control import inspect_session, native_sessions
+from openrua.runner.control import inspect_session, native_sessions, terminal_lock
 from openrua.runner.limits import add_limit_options, limit_flags, limit_overrides
 
 STARTUP_S = 900    # a first start may build images and boot a simulator
@@ -65,6 +67,8 @@ def _split(words: list[str]) -> tuple[str | None, str | None]:
 
 def _argv(args, name: str, agent: str | None, prompt: str | None) -> tuple[list[str], dict]:
     st = inspect_session(name, args.home)
+    if args.switch and st["sandbox"] != args.expected_sandbox:
+        raise UnavailableError("The agent changed again. Check the session before reconnecting.")
     if st.get("status") == "stopped":
         raise UsageError(f"Session {name} has stopped. Its agent files remain on disk.",
                          hint="Choose a running session with openrua agent --name NAME.")
@@ -80,10 +84,13 @@ def _argv(args, name: str, agent: str | None, prompt: str | None) -> tuple[list[
     same = not agent or paths.agent_key(agent) == paths.agent_key(spec)
     pin = paths.split_pin(agent)[1] if agent else None
     version = st.get("agent_version")
-    if (pin and pin != version) or (not same and (pin or args.native_resume or st.get("native_history"))):
+    override = agent and paths.is_path(paths.split_pin(agent)[0]) and not st.get("switch_image")
+    if (pin and pin != version) or (not same and (not override or pin or args.native_resume or st.get("native_history"))):
         installed = f"{st['agent']} {version}" if version else f"{st['agent']} with no recorded version"
         raise UsageError(f"Session {name} uses {installed}. You requested {agent}.",
-                         hint="To use the session's agent, repeat the command without specifying an agent.")
+                         hint=(f"Close its terminals, then use openrua agent --switch {agent} --name {name}."
+                               if not same and st.get("switch_image") and not paths.is_path(paths.split_pin(agent)[0])
+                               else "To use the session's agent, repeat the command without specifying an agent."))
     try:
         if same:
             manifest, original_pin = paths.split_pin(spec)
@@ -259,13 +266,15 @@ def _launch(args, selected: Path, name: str, agent: str | None, prompt: str | No
             if time.monotonic() > deadline:
                 raise UnavailableError("the robot is still starting", hint=f"its output is in {log}")
             time.sleep(0.5)
-        if owner.poll() is not None or state.load(name, args.home).get("owner_pid") != owner.pid:
+        started = state.load(name, args.home)
+        if owner.poll() is not None or started.get("owner_pid") != owner.pid:
             raise UnavailableError(f"Could not confirm who started session {name}.",
                                    hint=f"Check {log} before starting another session.")
     except BaseException:
         if owner.poll() is None:
             owner.send_signal(signal.SIGINT)    # Request cleanup through the owner.
         raise
+    args.started_sandbox = started.get("sandbox")
     return name, owner
 
 
@@ -307,6 +316,59 @@ def _check_exit(args, name, code):
     print("Session ended. Your project files are saved. External drivers are unchanged.")
 
 
+def _switch(args, name, agent, prompt):
+    from openrua.runner.handoff import selection
+    from openrua.sessions.client import Client
+
+    facts = inspect_session(name, args.home)
+    if facts.get("status") == "stopped" or not facts.get("switch_image"):
+        raise UsageError(f"Session {name} cannot switch agents.",
+                         hint="Use a running native session started with a version that supports --switch.")
+    if facts["project"] != str(projects.resolve(args.workspace or Path.cwd())):
+        raise UsageError(f"Session {name} belongs to another project. Run this command in {facts['project']}.")
+    if paths.agent_key(agent) == paths.agent_key(facts["agent_spec"]):
+        raise UsageError(f"Session {name} already uses {facts['agent']}.",
+                         hint="Omit --switch to open the running agent.")
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        raise UsageError("Switch agents from an interactive terminal.")
+    # Reject active terminals before asking the user to install or sign in.
+    with terminal_lock(paths.sandbox_dir(name, args.home), switch=True):
+        pass
+    try:
+        adapter, settings, key, source = selection(args.home, agent, args.model)
+    except ValueError as exc:
+        raise UsageError(str(exc)) from exc
+    if args.history is not None:
+        native_history.directory(args.home, args.history, adapter)
+    model = settings["model"]
+    _terminal_command(adapter, "sandbox", model, "", settings["options"], facts["limits"], prompt)
+    mode = "api" if key else "native"
+    print(f"Session {name} in {facts['project']}\n"
+          f"Switching from {facts['agent']} to {adapter.title or adapter.name}. "
+          f"Using {'API key' if key else 'native login'} at {source}.\n"
+          f"History: {args.history or 'new session profile'}. The robot stays connected. "
+          "Only files saved in the project will follow you to the new sandbox.", flush=True)
+    if facts["backend"] == "real":
+        print("Confirm that the robot has stopped moving before switching.", flush=True)
+    try:
+        if input("Replace the agent sandbox? [y/N] ").strip().lower() not in ("y", "yes"):
+            return None
+    except (KeyboardInterrupt, EOFError):
+        return None
+    image = facts["switch_image"]
+    if not preparation.image_exists(image):
+        raise UnavailableError(f"The original sandbox image {image} is missing. Restore it before switching.")
+    preparation.prepare_terminal(args.home, agent, facts["ros_distro"], image,
+                                 lambda message: print(message, flush=True) if message.startswith("[prepare]") else None)
+    login.ensure(args.home, agent, mode, image=image)
+    request = dict(sandbox=facts["sandbox"], agent=agent, model=model, history=args.history, source=source)
+    try:
+        client = Client.from_file(paths.sandbox_dir(name, args.home) / "control.json")
+        return client.request("/api/actions/switch-agent", request)["result"]
+    except (OSError, ValueError, RuntimeError, KeyError) as exc:
+        raise UnavailableError(str(exc), hint=f"Check the current agent with openrua ps --name {name}.") from exc
+
+
 def run(args) -> int:
     agent, prompt = _split(args.words)
     if agent and args.agent and agent != args.agent:
@@ -317,6 +379,9 @@ def run(args) -> int:
                          hint="Use openrua agent --resume for the native conversation picker.")
     startup = bool(limit_overrides(args)) or any(getattr(args, key) is not None for key in (
         'robot', 'sim', 'bench', 'task', 'ros_domain', 'task_id', 'task_suite', 'init_state'))
+    if args.switch and (not agent or paths.is_path(paths.split_pin(agent)[0]) or startup or args.native_resume):
+        raise UsageError("Choose a bundled agent and an existing session to switch.",
+                         hint="Use openrua agent --switch AGENT without --resume or robot startup options.")
     if args.native_resume and startup:
         raise UsageError("Choosing a conversation cannot change the running robot.",
                          hint="Omit robot startup options when using openrua agent --resume.")
@@ -333,11 +398,15 @@ def run(args) -> int:
     elif args.name is None and (up := native_sessions(args.home, Path(getattr(args, 'workspace', None) or Path.cwd()))):
         name, owner = up[0], None
         if len(up) > 1:
+            if args.switch:
+                raise UsageError(f"Several session records were found. Pick one with --name from {', '.join(up)}.")
             if args.native_resume:
                 raise UsageError(f"Choose a session to check in this project: {', '.join(up)}.",
                                  hint="Run openrua agent --name NAME --resume.")
             print(f"Checking the newest session, {name}. Use --name to choose another: {', '.join(up[1:])}.", flush=True)
     else:
+        if args.switch:
+            raise UsageError("No running session was found to switch. Run openrua ps --sessions in your project.")
         if args.native_resume:
             raise UsageError("No running native session was found.",
                              hint="Use openrua agent --name NAME --resume for a running session. "
@@ -352,15 +421,26 @@ def run(args) -> int:
     if owner is None and startup:
         raise UsageError("Robot and access settings require a new session.",
                          hint=f"Check openrua ps --name {name}. To join a running session, omit startup options.")
-    try:
-        code = _open_terminal(args, name, agent, prompt, owner)
-    except BaseException:
+    if args.switch:
+        args.expected_sandbox = _switch(args, name, agent, prompt)
+        if not args.expected_sandbox:
+            return 0
+    directory = paths.sandbox_dir(name, args.home)
+    guard = terminal_lock(directory) if (directory / "control.json").exists() else nullcontext()
+    with guard:
+        if owner is not None and getattr(args, "started_sandbox", None):
+            if state.load(name, args.home)["sandbox"] != args.started_sandbox:
+                raise UnavailableError(f"Session {name} changed during startup. It was left running.",
+                                       hint=f"Check it with openrua ps --name {name}.")
+        try:
+            code = _open_terminal(args, name, agent, prompt, owner)
+        except BaseException:
+            if owner is not None:
+                _release(args, name, owner)
+            raise
         if owner is not None:
-            _release(args, name, owner)
-        raise
-    if owner is not None:
-        _turn_off(args, name, owner)
-    return code
+            _turn_off(args, name, owner)
+        return code
 
 
 def _open_terminal(args, name, agent, prompt, owner) -> int:
@@ -369,7 +449,7 @@ def _open_terminal(args, name, agent, prompt, owner) -> int:
         print("This is the agent's own terminal: Esc stops the agent, not a motion it "
               "already sent. Keep the emergency stop at hand.", flush=True)
     try:
-        if owner is None:
+        if owner is None and not st.get("switch_image"):
             os.execvp(argv[0], argv)
             return 0
         # A caught signal resets to its default on exec. SIG_IGN would also silence the child.
@@ -391,6 +471,8 @@ def add_parser(sub) -> None:
                    "one), then an opening message")
     p.add_argument("--name", default=argparse.SUPPRESS,
                    help="session to open or create (default: the newest native session in this project, else a new one)")
+    p.add_argument("--switch", action="store_true",
+                   help="replace an idle agent sandbox in a running session, keeping the robot connected")
     up_command.add_history_option(p)
     add_limit_options(p, "new sessions only")
     p.add_argument("--task-suite", default=argparse.SUPPRESS, help="scene suite for a new session")

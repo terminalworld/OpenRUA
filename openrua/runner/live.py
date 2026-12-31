@@ -89,6 +89,7 @@ class LiveRobot:
     stop_motion: Callable[[], dict[str, bool]] = lambda: {}
     # Interactive owners maintain this connection independently of the sandbox.
     connection: object | None = None
+    handoff: Callable | None = None
 
 
 def check_agent_cli(sandbox: str, adapter, backend: dict, robot: str) -> str | None:
@@ -160,6 +161,30 @@ def stop_resources(sandbox: str, shutdown_machine: Callable[[], None]) -> None:
             hint="retry resource shutdown before deleting session files") from failures[0][1]
 
 
+def profile_mounts(home, adapter, cfg_agent, destination, key_file, limits):
+    if key_file is not None:
+        print(f"[up] {adapter.name}: explicitly selected API authentication", flush=True)
+        profile = adapter.prepare_api_profile(key_file, destination, limits=limits)
+    else:
+        creds_home = agents.resolve_profile(adapter, cfg_agent.get('credentials_dir'),
+                                            paths.credentials_dir(home) / adapter.name,
+                                            user_home=Path.home(), environment=os.environ, link=True)
+        print(f"[up] {adapter.name} native login: {creds_home} (source: {creds_home.resolve()})", flush=True)
+        profile = adapter.prepare_profile(creds_home, destination, limits=limits)
+    return profile.mounts
+
+
+def project_mounts(cfg, project_root, sandbox_dir, home, adapter, mounts):
+    materials = project_setup.prepare(cfg, project_root, sandbox_dir)
+    from openrua.runner.skills import prepare as prepare_skills
+    skill_mounts = prepare_skills(project_root, home, adapter, materials)
+    mounts = project.runtime_mounts(project_root, materials, mounts)
+    if skill_mounts:
+        destinations = {mount.split(':')[1] for mount in skill_mounts}
+        mounts = (*(mount for mount in mounts if mount.split(':')[1] not in destinations), *skill_mounts)
+    return materials, mounts
+
+
 def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=None,
                owner: ExitStack | None = None) -> LiveRobot:
     """Bring up resources under a new handle and retain files after shutdown."""
@@ -192,11 +217,12 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
             key_file = agents.api_key_file(adapter, cfg_agent.get("auth"))
         except ValueError as exc:
             raise UsageError(str(exc), hint="check the selected API key file, or use openrua config set --auth native") from exc
+    history_owner = owner.enter_context(ExitStack()) if owner is not None else None
     history_mount = None
     if request.history is not None:
         if owner is None or interactive or previous is not None or request.project is None:
             raise UsageError("Named history requires a new native session in a project.")
-        history_mount = owner.enter_context(native_history.use(
+        history_mount = history_owner.enter_context(native_history.use(
             request.home, request.history, request.project, cfg_agent["name"], adapter))
     sim_name, sandbox_name = state.container_names(request.name)
     sandbox_dir = paths.sandbox_dir(request.name, request.home)
@@ -223,30 +249,15 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
             # Prepared already; preparing again would replace it, and with it
             # the conversation's native record.
             mounts = tuple(previous["mounts"])
-        elif key_file is not None:
-            print(f"[up] {adapter.name}: explicitly selected API authentication", flush=True)
-            profile = adapter.prepare_api_profile(key_file, sandbox_dir / "profile", limits=limits)
         else:
-            creds_home = agents.resolve_profile(adapter, cfg_agent.get('credentials_dir'),
-                                                paths.credentials_dir(request.home) / adapter.name,
-                                                user_home=Path.home(), environment=os.environ, link=True)
-            print(f"[up] {adapter.name} native login: {creds_home} (source: {creds_home.resolve()})", flush=True)
-            profile = adapter.prepare_profile(creds_home, sandbox_dir / "profile", limits=limits)
-        if previous is None:
-            mounts = profile.mounts
+            mounts = profile_mounts(request.home, adapter, cfg_agent, sandbox_dir / "profile", key_file, limits)
             if history_mount:
                 mounts = (*mounts, history_mount)
     project_root = request.project.expanduser().resolve() if request.project is not None else None
     if project_root is not None:
         with phase('Preparing project files'):
-            materials = project_setup.prepare(cfg, project_root, sandbox_dir)
-            from openrua.runner.skills import prepare as prepare_skills
-            skill_mounts = prepare_skills(project_root, request.home, adapter, materials)
+            materials, mounts = project_mounts(cfg, project_root, sandbox_dir, request.home, adapter, mounts)
             workdir = project.run_directory(project_root, request.name)
-            mounts = project.runtime_mounts(project_root, materials, mounts)
-            if skill_mounts:
-                destinations = {mount.split(':')[1] for mount in skill_mounts}
-                mounts = (*(mount for mount in mounts if mount.split(':')[1] not in destinations), *skill_mounts)
     if interactive:
         from openrua.runner.robot_client import prepare_client, guide
         service = sandbox_dir / 'maintenance'
@@ -282,7 +293,7 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
             guide(materials if project_root is not None else workdir / 'workspace')
             machine = connection
         else:
-            _, machine, _, cid = bring_up(
+            _, machine, domain, cid = bring_up(
                 cfg, workdir, sim_name, sandbox_name, suite, task_id, network,
                 internet_access(proxy_url), mounts, request.ros_domain,
                 robot_log=workdir / "robot.log", home=request.home,
@@ -314,7 +325,10 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
 
     def power_off() -> None:
         print("\n[down] Releasing session resources", flush=True)
-        stop_resources(cid, machine.shutdown)
+        if handoff:
+            handoff.shutdown()
+        else:
+            stop_resources(cid, machine.shutdown)
         state.stopped(request.name, request.home)
         print(f"[down] files retained at {sandbox_dir}; workspace: {project_root or workdir / 'workspace'}")
 
@@ -324,12 +338,18 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
             task = start_episode(machine, request.init_state).get("language", "")
         else:
             task = request.task or ""
+        handoff = None
+        if not interactive and project_root and history_owner is not None:
+            from openrua.runner.handoff import Handoff
+            handoff = Handoff(request, cfg, project_root, network, domain, machine, cid, history_owner)
         state.save(request.name, request.home, status="running", owner_pid=os.getpid(), sim=sim_name, sandbox=cid,
                    backend=cfg["machine"]["backend"]["kind"], interactive=interactive,
                    **({"native_history": request.history} if history_mount else {}),
                    service_owner=service_owner(cfg["machine"]["backend"]),
                    sim_id=getattr(machine, 'container_id', None),
-                   network=network,
+                   network=network, ros_domain=domain,
+                   **({"switch_image": cfg["machine"]["backend"]["sandbox_image"],
+                       "ros_distro": cfg["machine"]["backend"]["ros_distro"]} if handoff else {}),
                    proxy=agent_proxy_url(cfg["machine"]["backend"], proxy_url),
                    limits=limits, permissions=permissions, permissions_format='native', mounts=list(mounts),
                    agent=adapter.name, agent_title=adapter.title or adapter.name,
@@ -365,5 +385,5 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
         stopped=getattr(machine, "stopped", lambda: None), robot_log=workdir / "robot.log",
         cameras=camera_topics(cfg),
         stop_motion=(connection.stop_motion if connection else
-                     lambda actions=motion_actions(cfg["machine"]): cancel_motion(cid, actions)),
-        connection=connection)
+                     lambda actions=motion_actions(cfg["machine"]): cancel_motion(handoff.current if handoff else cid, actions)),
+        connection=connection, handoff=handoff)

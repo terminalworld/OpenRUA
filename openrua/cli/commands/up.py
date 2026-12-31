@@ -92,7 +92,8 @@ async def _run(args) -> int:
 
 async def _serve(args, session) -> int:
     directory = paths.sandbox_dir(args.name, args.home)
-    async with serve_control(session.power_off, directory, stopped=getattr(session, 'stopped', None)) as (control, server):
+    async with serve_control(session.power_off, directory, stopped=getattr(session, 'stopped', None),
+                             handoff=getattr(session, 'handoff', None)) as (control, server):
         print(session.banner(), flush=True)
         loop = asyncio.get_running_loop()
         stopped = asyncio.Event()

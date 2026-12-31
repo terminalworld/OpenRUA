@@ -9,6 +9,17 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+**Switch agents while keeping the same robot connection.** Close the
+agent terminal, keep the session running and use
+`openrua agent --switch claude-code` in the project. A different agent
+now needs its own sandbox. If you previously used `openrua agent claude-code`
+to join a Codex session, add `--switch`. Check native terminal support with
+`openrua agents`. Older sessions and custom plugin changes require a new
+session. Save work in the project before switching. Tested both directions
+between Codex and Claude Code in Panda simulation with temporary logins,
+plus rollback and cleanup failures in tests. No physical robot or online
+model request was involved.
+
 **Find a native session after closing the terminal.** Run
 `openrua ps --sessions` in your project, then use a suggested command to
 check a session before reconnecting. Local lookup works without Docker.

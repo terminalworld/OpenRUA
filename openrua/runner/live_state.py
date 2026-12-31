@@ -74,4 +74,5 @@ def stopped(name: str, home: Path) -> None:
     if path(name, home).is_file():
         facts = load(name, home, require_running=False)
         facts["status"] = "stopped"
+        facts.pop("pending_sandbox", None)
         save(name, home, **facts)
