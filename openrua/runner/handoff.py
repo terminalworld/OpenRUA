@@ -90,8 +90,7 @@ class Handoff:
             raise UnavailableError("The session changed. Check its current agent before switching.")
         if not os.path.samestat(self.identity, self.project.stat()):
             raise UsageError("The project directory changed. Check the current workspace before switching.")
-        if directory.resolve().is_relative_to(self.project):
-            raise UsageError("Keep the OpenRUA home outside the project to separate agent profiles.")
+        state.check_profile_location(directory, self.project)
         idle(sandbox)
         adapter, selected, key_file, expected = selection(self.home, agent, model)
         if source != expected:

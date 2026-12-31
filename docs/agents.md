@@ -253,6 +253,12 @@ API mode. Codex implements this with native `auth.json` and a file-backed API
 login configuration. Claude Code uses native `apiKeyHelper` settings and a private
 key file. Core startup and frontends contain no vendor branch.
 
+A plugin that currently supports only explicit API billing can declare
+`requires_api_key = True`. Provide a `login_hint` with setup instructions.
+If the native format has additional constraints, override `read_api_key`
+and call the same method from `prepare_api_profile`. This keeps configuration
+checks and profile creation consistent. See [Mistral Vibe](agents/vibe.md).
+
 The hook must not contact a provider or start a task. Reject invalid input
 before clearing the destination, keep secret files private, and leave the source
 key and the user's native login untouched. Host checks cannot establish online

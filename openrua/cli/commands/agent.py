@@ -35,7 +35,7 @@ from openrua.cli import agent_settings, docker_setup, preparation, state, worksp
 from openrua.cli.commands import init, login, up as up_command
 from openrua.config import paths, projects
 from openrua.errors import OpenRUAError, UnavailableError, UsageError
-from openrua.runner import history, native_history, project_setup
+from openrua.runner import history, live_state, native_history, project_setup
 from openrua.runner.control import inspect_session, native_sessions, project_start, terminal_lock
 from openrua.runner.limits import add_limit_options, limit_flags, limit_overrides
 
@@ -233,6 +233,11 @@ def _launch(args, selected: Path, name: str, agent: str | None, prompt: str | No
     # Validate the opening message before preparing images or starting drivers.
     _terminal_command(adapter, "sandbox", values["model"] or cfg.get("model") or adapter.default_model,
                       "", {**adapter.default_options, **cfg.get("options", {})}, limits, prompt)
+    live_state.check_profile_location(paths.sandbox_dir(name, args.home), selected)
+    try:
+        agents.api_key_file(adapter, cfg.get("auth"))
+    except ValueError as exc:
+        raise UsageError(str(exc)) from exc
     if first:
         try:
             project_setup.save(selected, local, default_cfg, args.home)

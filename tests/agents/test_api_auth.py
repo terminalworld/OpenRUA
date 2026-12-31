@@ -61,8 +61,7 @@ def test_invalid_or_unsupported_selection_does_not_change_defaults(tmp_path):
 
 def test_native_default_never_probes_key_files(tmp_path, monkeypatch):
     agent = agents.get("codex")
-    from openrua.agents import credentials
-    monkeypatch.setattr(credentials, "read_api_key", lambda _: pytest.fail("must not discover keys"))
+    monkeypatch.setattr(agent, "read_api_key", lambda _: pytest.fail("must not discover keys"))
     assert agents.api_key_file(agent, None) is None
     assert agents.api_key_file(agent, {"mode": "native"}) is None
 
@@ -142,3 +141,23 @@ def test_claude_api_helper_reads_private_key_without_native_credentials(tmp_path
     with pytest.raises(ValueError, match="nonempty"):
         agent.prepare_api_profile(key_file, profile.directory)
     assert (profile.directory / "api-key").read_text() == secret
+
+
+@pytest.mark.parametrize("redirected", [False, True])
+def test_private_profile_cannot_be_staged_in_the_project(tmp_path, monkeypatch, redirected):
+    project = tmp_path / "project"
+    project.mkdir()
+    home = project / ".openrua"
+    if redirected:
+        home = tmp_path / "private"
+        home.mkdir()
+        (home / "sandboxes").symlink_to(project, target_is_directory=True)
+    key = tmp_path / "key"
+    key.write_text("synthetic-key")
+    configure(home, "--agent", "codex", "--auth", "api", "--api-key-file", str(key))
+    monkeypatch.setattr(live, "ensure_networks", lambda *a: pytest.fail("no resource startup"))
+    request = live.RobotRequest(home=home, name="desk", robot="panda", simulator="robosuite",
+                                benchmark="", project=project)
+    with pytest.raises(UsageError, match="outside the project"):
+        live.open_robot(request)
+    assert not (home / "sandboxes/desk").exists()

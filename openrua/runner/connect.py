@@ -155,6 +155,7 @@ def open_connect(request: ConnectRequest, continuing: bool = False) -> LiveRobot
     root = request.project.expanduser().resolve()
     if not folder.is_relative_to(root):
         raise UsageError('robot adaptation files must be inside the project')
+    state.check_profile_location(paths.sandbox_dir(request.name, request.home), root)
     adapter, selected, model, user = _agent(request)
     agents.require_chat(adapter)
     with phase('Preparing project files'):

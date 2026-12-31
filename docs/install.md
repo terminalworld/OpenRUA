@@ -213,7 +213,7 @@ openrua agent codex --internet model-only --no-web-search --no-account-connector
 On real robots the sandbox shares the host network. Only clients that
 honor the proxy settings use the allowlist. The agent plugin handles web
 tools and account features, so support for those controls depends on the
-plugin. Codex and Claude Code support both controls. Kimi and ZCode
+plugin. Codex and Claude Code support both controls. Kimi, Vibe and ZCode
 decline a native terminal that requests either restriction. Choose command
 permissions inside the native terminal. When joining
 an existing session, omit startup options and check its recorded settings
@@ -285,6 +285,8 @@ direct provider API access, not a third-party gateway. Unsupported plugins rejec
 [Kimi Code](agents/kimi.md) and
 [ZCode](agents/zcode.md) document their own explicit API
 configuration and validation scope; both are available in setup.
+[Mistral Vibe](agents/vibe.md) is available in the native terminal picker
+with explicit API authentication.
 
 `openrua doctor` prints the command for whichever agent it finds
 logged out. The other route is a token by file: `openrua bench
@@ -337,6 +339,11 @@ for that agent; explicit project model and command-line choices are applied
 by the project entry point. See [config.md](config.md#userconfig).
 
 ## The user directory
+
+Keep the OpenRUA home outside the project. If you use `--home` or
+`OPENRUA_HOME`, choose a private directory separate from your workspace.
+Session profiles can contain credentials. If you previously stored one
+in a shared project, check for exposed credentials before sharing it again.
 
 `~/.openrua` (`$OPENRUA_HOME`, `--home`) holds your defaults in
 `config.yaml`, logins in `credentials/`, and session files in

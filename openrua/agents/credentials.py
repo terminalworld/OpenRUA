@@ -14,7 +14,7 @@ from __future__ import annotations
 from pathlib import Path
 from collections.abc import Mapping
 
-from openrua.agents.base import Agent, _copy_profile, read_api_key
+from openrua.agents.base import Agent, _copy_profile
 
 
 def api_key_file(agent: Agent, auth: dict | None) -> Path | None:
@@ -24,13 +24,15 @@ def api_key_file(agent: Agent, auth: dict | None) -> Path | None:
     if mode == "native":
         if auth.get("key_file") is not None:
             raise ValueError("key_file requires mode: api")
+        if getattr(agent, "requires_api_key", False):
+            raise ValueError(f"{agent.name} needs an explicit API key. {agent.login_hint(Path())}")
         return None
     if mode != "api" or not auth.get("key_file"):
         raise ValueError("authentication must select native, or api with key_file")
     if "prepare_api_profile" not in agent.capabilities:
         raise ValueError(f"{agent.name} does not support explicit API profiles; use native login")
     path = Path(auth["key_file"]).expanduser().resolve()
-    read_api_key(path)
+    agent.read_api_key(path)
     return path
 
 

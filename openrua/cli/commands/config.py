@@ -113,7 +113,7 @@ def run(args) -> int:
         try:
             agents.api_key_file(agents.get(selected, args.home), auth)
         except ValueError as exc:
-            raise UsageError(str(exc), hint="check --api-key-file, or select --auth native") from exc
+            raise UsageError(str(exc), hint="Check the authentication method and key file for this agent.") from exc
         agent_facts["auth"] = auth
     data = settings.update(args.home, updates, agent_facts)
     written = list(updates.items())

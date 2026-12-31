@@ -278,7 +278,7 @@ def check_login(ctx: Context) -> list[CheckResult]:
             except (ValueError, OSError) as exc:
                 out.append(CheckResult(f"login-{a.name}", f"{a.name}: API configuration unavailable",
                                        "error", detail=str(exc),
-                                       hint="check the selected key file, or use openrua config set --auth native"))
+                                       hint="Check the key file in your personal agent settings."))
             else:
                 out.append(CheckResult(f"login-{a.name}", f"{a.name}: API authentication explicitly selected",
                                        detail=f"key file: {key_file}; local format checked only; authentication and quota are checked by the native agent"))
@@ -293,8 +293,8 @@ def check_login(ctx: Context) -> list[CheckResult]:
                                    "error", detail=login.detail, hint=a.login_hint(home) + (
                                        f"; or pass --token-file ({a.token_hint('<file>')})"
                                        if a.token_env else "") + (
-                                       f"; or explicitly choose API billing: openrua config set --agent {a.name} --auth api --api-key-file <path>"
-                                       if "prepare_api_profile" in a.capabilities else "")))
+                                       f"; or explicitly choose API billing: openrua config set --user --agent {a.name} --auth api --api-key-file <path>"
+                                       if "prepare_api_profile" in a.capabilities and not getattr(a, "requires_api_key", False) else "")))
         else:
             out.append(CheckResult(f"login-{a.name}", f"{a.name}: local login material at {home}",
                                    detail=f'source: {home.resolve()}; {login.detail}; authentication and quota are checked by the native agent'))
