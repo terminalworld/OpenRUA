@@ -44,3 +44,28 @@ def test_status_reports_an_exited_launcher_but_down_still_works(tmp_path):
             await asyncio.to_thread(Client.from_file(path).end)
             assert control.closed
     asyncio.run(run())
+
+
+def test_shutdown_in_progress_prevents_attachment():
+    import threading
+
+    from openrua.runner.control import ResourceControl
+
+    started, finish = threading.Event(), threading.Event()
+
+    def stop():
+        started.set()
+        assert finish.wait(5)
+
+    async def run():
+        control = ResourceControl(stop)
+        task = asyncio.create_task(control.end())
+        try:
+            assert await asyncio.to_thread(started.wait, 3)
+            assert "shutdown" in control.snapshot()["state"]["failure"]
+        finally:
+            finish.set()
+            await task
+        assert control.closed
+
+    asyncio.run(run())

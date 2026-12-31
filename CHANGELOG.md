@@ -15,6 +15,13 @@ required CLI upgrades. Configured projects keep their update prompts. Local
 version checks never pull an image. Tests cover both startup paths and
 repair of environments with an outdated CLI.
 
+**Check the running environment before opening a terminal.** `openrua agent`
+checks the selected session with the same owner and container checks as
+`ps --name` and `agent --resume`. If the simulator has exited, OpenRUA
+reports the failure and keeps the session available for cleanup. Two
+terminals starting the same project automatically now coordinate startup.
+Tests cover concurrent starts, shutdown and simulator failure.
+
 **Keep native history across sandbox rebuilds.** Use `--history NAME`
 with `openrua agent` or `openrua up` to keep Codex sessions or Claude
 Code project records beyond one environment. The current login can

@@ -9,7 +9,7 @@ import tempfile
 import yaml
 
 from openrua.config import paths
-from openrua.errors import NotFound, UsageError
+from openrua.errors import NotFound, UnavailableError, UsageError
 
 DEFAULT_NAME = "openrua"
 
@@ -42,7 +42,13 @@ def load(name: str, home: Path, *, require_running: bool = True) -> dict:
     if not p.is_file():
         raise NotFound(f"no live robot named {name!r} (nothing at {p})",
                        hint=f"openrua up <robot> --name {name}")
-    facts = yaml.safe_load(p.read_text()) or {}
+    try:
+        facts = yaml.load(p.read_text(), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
+    except (OSError, ValueError, yaml.YAMLError) as exc:
+        raise UnavailableError(f"Cannot read the session record at {p}.",
+                               hint="Inspect the file before restarting this session.") from exc
+    if not isinstance(facts, dict) or not facts:
+        raise UnavailableError(f"Invalid session record at {p}.")
     if require_running and facts.get("status", "running") != "running":
         raise NotFound(f"session {name!r} is stopped; its files remain at {p.parent}",
                        hint="start a new session with openrua up <robot> --name <new-name>")

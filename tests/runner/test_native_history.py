@@ -128,6 +128,7 @@ def test_orphaned_container_keeps_exclusive_access(tmp_path, monkeypatch):
 
 
 def test_named_history_cannot_be_switched_on_a_running_session(tmp_path, monkeypatch):
+    monkeypatch.setattr(agent, "inspect_session", live_state.load)
     live_state.save('desk', tmp_path, agent='codex', native_history='work', sandbox='box', model='m', proxy='')
     monkeypatch.setattr(agent.os, 'execvp', lambda *a: pytest.fail('unexpected launch'))
     for flags in (['--history', 'other'], ['--agent', 'claude-code'], ['--workspace', 'other', '--history', 'work']):
@@ -152,6 +153,7 @@ def test_automatic_attachment_rechecks_project_identity(tmp_path, project, monke
         live_state.save('room', home, agent='codex', project=str(project), native_history='desk',
                         sandbox='old', model='m', proxy='')
         monkeypatch.setattr(agent, '_running', lambda *a: ['room'])
+        monkeypatch.setattr(agent, 'inspect_session', live_state.load)
         calls = []
         monkeypatch.setattr(agent.os, 'execvp', lambda *a: calls.append(a))
         args = build_parser().parse_args(['--home', str(home), 'agent', '--workspace', str(project)])

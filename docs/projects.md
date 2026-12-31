@@ -478,7 +478,13 @@ session records after shutdown. It retains the external project directory.
 
 `openrua agent` and `openrua up` use the same project-directory convention.
 Without an explicit `--name`, `agent` looks for a robot running in the current
-project. Its native terminal has its own conversation history; the OpenRUA
+project. OpenRUA checks the selected session's owner, agent sandbox and
+any simulator before opening the terminal. If a simulator stops unexpectedly,
+release the remaining resources with `openrua down --name NAME`. You can
+then start a new environment in the same project. A new simulation starts
+with a fresh scene.
+
+The native terminal has its own conversation history. The OpenRUA
 resume picker lists shared conversations. Recorded `exec` and benchmark trials
 have separate execution records, as described below.
 
