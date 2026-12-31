@@ -9,53 +9,45 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
-**Resume a shared conversation while a native session is open.** Read
-the saved messages without restarting the robot. New shared conversations
-and connection setup also check for a native session in the project.
-Finish the native session and release its resources before starting shared
-work in that project. Tests cover concurrent startup, recovery, setup and
-separate projects. Explicit native launches and experiments keep their
-existing behavior.
+## 0.41.0
 
-**Check existing shared sessions before a native start.** When a shared
-session in this project may still own the robot, `openrua agent` tells you
-how to check and release it before automatically starting another one.
-Tests cover connection setup, stopped sessions and unrelated projects.
+**Switch coding agents without losing your robot scene.** Save a camera
+check in your project with Codex. Close its terminal, keep the session
+running and open Claude Code with `openrua agent --switch claude-code`.
+The robot stays connected. Claude Code opens its own sandbox and sees
+the program you saved. Each agent keeps its own login and conversations.
+[Try switching agents](https://github.com/terminalworld/OpenRUA/blob/v0.41.0/docs/projects.md#switch-agents-without-restarting-the-robot).
 
-**Read shared conversations without restarting the robot.** Use
-`openrua history` to browse saved messages locally. Older conversations
-remain available through `openrua history --all` even if the project
-record is missing or damaged. Tests cover switching between saved and live
-chats in the viewer, project scope and unreadable project metadata.
-`openrua --resume` still continues a shared conversation.
+* Start with `openrua agent` in a new directory. Choose an environment
+  and a native terminal, then save both choices in the project. Naming
+  an agent on the command line still skips the picker for that launch.
+* Run `openrua ps --sessions` in a project to find native sessions.
+  Check the owner, containers and recorded agent with
+  `openrua ps --name NAME` before reconnecting.
+* Use `openrua history` to read saved shared conversations locally
+  without starting the robot. Use `openrua history --all` to include
+  records whose original project is missing.
 
-**Choose your agent when creating a project.** Run `openrua agent` in
-an empty directory. After you choose an environment, pick a native
-terminal and save both choices in the project. Explicit agent names still
-skip the picker and apply to one launch. Tests cover keyboard navigation,
-cancellation, saved choices and both real and simulated setup screens.
+### Upgrade notes
 
-**Switch agents while keeping the same robot connection.** Close the
-agent terminal, keep the session running and use
-`openrua agent --switch claude-code` in the project. A different agent
-now needs its own sandbox. If you previously used `openrua agent claude-code`
-to join a Codex session, add `--switch`. Check native terminal support with
-`openrua agents`. Older sessions and custom plugin changes require a new
-session. Save work in the project before switching. Tested both directions
-between Codex and Claude Code in Panda simulation with temporary logins,
-plus rollback and cleanup failures in tests. No physical robot or online
-model request was involved.
+* If you used `openrua agent claude-code` to join a Codex session, add
+  `--switch` to change agents. Close the active terminal first. A session
+  created before this release or a change to a custom plugin requires a
+  fresh session. A version pin must match the recorded agent version.
+* The default `openrua` command still opens shared chat. If its session
+  may own the robot, automatic native startup pauses. Conversely, if a
+  native session may own the robot, resuming an ended shared conversation
+  opens the saved messages for reading. Check and release the current
+  owner's resources before starting the other kind of session.
+  [Review session ownership](https://github.com/terminalworld/OpenRUA/blob/v0.41.0/docs/projects.md#start-directly-in-your-coding-agents-terminal).
 
-**Find a native session after closing the terminal.** Run
-`openrua ps --sessions` in your project, then use a suggested command to
-check a session before reconnecting. Local lookup works without Docker.
-Tests cover project filtering, unreadable records and custom home directories.
+### Verification
 
-**Check the agent before reconnecting.** `openrua ps --name NAME` shows
-the agent and version recorded at startup. Repeating the agent name
-keeps the session's version. If you specify a version, OpenRUA now
-declines to join when the session cannot confirm that agent and version.
-Tests cover matching, unknown and conflicting versions.
+Verified switching in both directions between Codex and Claude Code
+in Panda simulation with temporary logins. Tests cover simultaneous
+automatic starts, startup failures, cleanup, keyboard navigation, setup,
+project scope and reading saved or active conversations. No physical
+robot or online model call was involved.
 
 ## 0.40.0
 
