@@ -38,9 +38,9 @@ sys.exit(130 if task == 'interrupt' else 0)
 """)
     executable.chmod(0o755)
     installed = skills.install(SOURCE, tmp_path / '.agents/skills')
-    def invoke(folder, task, source=installed):
+    def invoke(folder, task, source=installed, *flags):
         return subprocess.run([sys.executable, str(source / 'scripts/trial.py'), str(folder),
-                               'panda', task, '--sim', 'robosuite', '--agent', 'codex'],
+                               'panda', task, '--sim', 'robosuite', '--agent', 'codex', *flags],
                               text=True, capture_output=True,
                               env=dict(os.environ, PATH=str(tmp_path) + os.pathsep + os.environ['PATH']))
     return invoke
@@ -50,11 +50,13 @@ def test_direct_then_installed_skill_keep_both_trials(tmp_path, run):
     first = tmp_path / 'one'
     second = tmp_path / 'two'
     task = 'Check "this" $(exit 1)'
-    result = run(first, task, SOURCE)
+    result = run(first, task, SOURCE, "--no-personal-skills")
     assert result.returncode == 0 and "scene success False" in result.stdout
     args = json.loads((first / 'command.json').read_text())
     assert task in args and '--trust-workspace' not in args
+    assert "--no-personal-skills" in args
     assert run(second, 'interrupt').returncode == 130
+    assert "--no-personal-skills" not in json.loads((second / 'command.json').read_text())
     assert run(first, 'retry').returncode == 2
     assert (first / 'project/first.py').read_text() == 'first'
     assert (second / 'project/first.py').is_file()

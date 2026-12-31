@@ -12,6 +12,7 @@ nested experiment or request access to the Docker socket.
    operator has prepared the scene for this trial. When backend.launch is absent,
    the external operator keeps the service running across trials.
 2. Use the script in this skill once per trial. Run it with --help for options.
+   If the plan excludes personal OpenRUA skills, pass `--no-personal-skills`.
    Use a fresh directory and preserve the user's task wording. Let OpenRUA ask
    for trust unless the user explicitly authorized unattended workspace creation.
 3. Wait for the process to exit. Read the result and report the task outcome,

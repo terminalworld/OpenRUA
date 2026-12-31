@@ -278,7 +278,7 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
               progress=None, judge=None, project_root: Path | None = None,
               prompt_template: str | None = None, provenance: dict | None = None,
               record_wait: float | None = None, export_video: bool = False,
-              record_fps: float | None = None):
+              record_fps: float | None = None, personal_skills: bool = True):
     """One trial: claim the directory, bring the robot and sandbox up,
     start the episode, preflight, operate, score, write the record.
     ``task`` is the task sentence for a robot with no truth side (a real
@@ -454,6 +454,8 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
             "ros_domain": ros_domain,
             "agent_cli": {"name": agent.name, "version_pin": agent.version},
         }
+        if project_root is not None:
+            trial_provenance["personal_skills_enabled"] = personal_skills
         if real and record_cameras is not None:
             trial_provenance["record_fps"] = fps
         if record_wait is not None:
@@ -465,7 +467,8 @@ def run_trial(cfg, cfg_path, run_dir, task_suite, task_id, seed, operator,
             materials = project_setup.prepare(cfg, project_root, paths.sandbox_dir(stem, home))
             from openrua.runner.skills import prepare as prepare_skills
             mounts = project.runtime_mounts(project_root, materials, mounts)
-            mounts = (*mounts, *prepare_skills(project_root, paths.home(home), agent, materials))
+            skills_home = paths.home(home) if personal_skills else None
+            mounts = (*mounts, *prepare_skills(project_root, skills_home, agent, materials))
         prompt_file = None
         if prompt_template is not None:
             prompt_file = trial_dir / 'prompt.txt'

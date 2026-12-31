@@ -300,7 +300,8 @@ def _run_set(cfg: dict, cfg_path: Path, args: argparse.Namespace, home: Path,
                     **({'record_wait': record_wait} if record_wait is not None else {}),
                     **({'export_video': True} if record_cameras is not None
                        and not getattr(args, "no_video", False) else {}),
-                    **({'project_root': project_root, 'prompt_template': prompt}
+                    **({'project_root': project_root, 'prompt_template': prompt,
+                        'personal_skills': getattr(args, 'personal_skills', True)}
                        if project_root is not None else {}),
                 )
             except lock.TrialLocked as e:

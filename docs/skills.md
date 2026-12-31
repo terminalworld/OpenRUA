@@ -132,8 +132,10 @@ verify it, and a format accepted by another agent does not install its tools.
 
 OpenRUA does not move a robot solely to validate a saved skill. Capture the
 checks performed during normal work and identify remaining checks explicitly.
-`bench` retains its isolated workspaces and does not mount your personal
-daily-use skills.
+Project tasks normally use the same personal skills as daily development.
+Pass [`exec --no-personal-skills`](running-experiments.md#choose-which-skills-a-trial-can-use)
+to omit that mount for one task. Project skills remain available.
+`bench` keeps its isolated workspaces and omits the personal skills mount.
 
 ## Review completed project work
 

@@ -110,7 +110,7 @@ def run(args) -> int:
     run_id = args.run_id or datetime.now(timezone.utc).strftime("exec-%Y%m%d-%H%M%S")
     trials = argparse.Namespace(
         task=task, task_suite=suite, task_ids=[task_id], seeds=[args.seed], project=root,
-        operator="agent", record=recording(args, real),
+        operator="agent", record=recording(args, real), personal_skills=args.personal_skills,
         record_every=1, record_size=None, wall_clock_min=args.wall_clock_min,
         record_wait=args.record_wait, record_fps=args.record_fps, no_video=args.no_video,
         runs_root=args.runs_root, run_id=run_id, ros_domain=args.ros_domain,
@@ -159,6 +159,8 @@ def add_parser(sub) -> None:
     p.add_argument("--seed", type=int, default=0, help="initial state of a simulated scene")
     p.add_argument("--agent", default=None, help="agent (default: the project's or configured one)")
     p.add_argument("--model", default=None, help="model (default: the project's or agent's)")
+    p.add_argument("--no-personal-skills", dest="personal_skills", action="store_false",
+                   help="omit the OpenRUA personal skills mount for this run (project skills remain available)")
     p.add_argument("--run-id", default=None, help="the run's name (default: exec-<UTC time>)")
     p.add_argument("--runs-root", default=None,
                    help="record runs under DIR/<label>/ (default: the project's .openrua/runs/)")

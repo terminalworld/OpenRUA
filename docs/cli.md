@@ -410,8 +410,8 @@ options:
 usage: openrua exec [-h] [--robot ROBOT] [-C WORKSPACE] [--trust-workspace]
                     [--sim SIM] [--bench BENCH] [--task-suite TASK_SUITE]
                     [--task-id TASK_ID] [--seed SEED] [--agent AGENT]
-                    [--model MODEL] [--run-id RUN_ID] [--runs-root RUNS_ROOT]
-                    [--wall-clock-min WALL_CLOCK_MIN]
+                    [--model MODEL] [--no-personal-skills] [--run-id RUN_ID]
+                    [--runs-root RUNS_ROOT] [--wall-clock-min WALL_CLOCK_MIN]
                     [--ros-domain ROS_DOMAIN] [--record [CAMERAS]]
                     [--no-record] [--record-fps FPS] [--record-wait SECONDS]
                     [--no-video] [--internet {open,model-only}]
@@ -462,6 +462,8 @@ options:
   --seed SEED           initial state of a simulated scene
   --agent AGENT         agent (default: the project's or configured one)
   --model MODEL         model (default: the project's or agent's)
+  --no-personal-skills  omit the OpenRUA personal skills mount for this run
+                        (project skills remain available)
   --run-id RUN_ID       the run's name (default: exec-<UTC time>)
   --runs-root RUNS_ROOT
                         record runs under DIR/<label>/ (default: the project's

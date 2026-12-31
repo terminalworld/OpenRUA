@@ -12,7 +12,8 @@ def project_directories() -> tuple[str, ...]:
                                if entry.agent is not None and entry.agent.skills is not None))
 
 
-def prepare(root: Path, home: Path, adapter, materials: Path) -> tuple[str, ...]:
+def prepare(root: Path, home: Path | None, adapter, materials: Path) -> tuple[str, ...]:
+    """Prepare project skills. Only mount personal skills when a home is supplied."""
     try:
         return _prepare(root, home, adapter, materials)
     except (ValueError, OSError) as exc:
@@ -20,7 +21,7 @@ def prepare(root: Path, home: Path, adapter, materials: Path) -> tuple[str, ...]
                          hint='inspect openrua skills list --json and openrua skills policy') from exc
 
 
-def _prepare(root: Path, home: Path, adapter, materials: Path) -> tuple[str, ...]:
+def _prepare(root: Path, home: Path | None, adapter, materials: Path) -> tuple[str, ...]:
     """Project-only setup; benchmark profiles never pass through here."""
     directories = project_directories()
     locations = getattr(adapter, 'skills', None)
@@ -43,7 +44,7 @@ def _prepare(root: Path, home: Path, adapter, materials: Path) -> tuple[str, ...
             if '## OpenRUA skills' not in previous.splitlines():
                 with native.open('a') as stream:
                     stream.write(('\n' if previous else '') + skills.GUIDANCE)
-    if locations is None:
+    if locations is None or home is None:
         return ()
     personal = home / 'skills'
     personal.mkdir(parents=True, exist_ok=True)
