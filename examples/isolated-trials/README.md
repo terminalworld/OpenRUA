@@ -46,9 +46,12 @@ interruption, press Ctrl+C during the task and wait for cleanup. Check
 both results before deciding whether to continue. The script refuses to
 reuse a folder, even after an interrupted run.
 
-A fresh project keeps prior task files out of the next workspace. Personal
-skills, the account, mounted robot files and a physical scene can still be
-shared. Pin those inputs as your protocol requires. Use
+A fresh project keeps prior task files out of the next workspace.
+Pass `--no-personal-skills` to the script to leave your personal OpenRUA
+skills out of the trial too. Check `personal_skills_enabled` in the trial's
+`provenance.json` to confirm the setting. The account, mounted robot files
+and a physical scene can still be shared. Pin those inputs as your protocol
+requires. Use
 [`bench`](../../docs/running-experiments.md) for benchmark trials.
 
 ## Use a reviewed robot configuration

@@ -52,6 +52,21 @@ unattended first use requires `--trust-workspace`.
 The project's saved scene is retained for a new task; `--bench ""` selects
 the simulator's native scene instead.
 
+### Choose which skills a trial can use
+
+To test a project without your personal OpenRUA skills, run
+`openrua exec --no-personal-skills "Inspect the table."` in that project.
+OpenRUA skips the personal skills mount for this run. Project files, including
+project skills and earlier results in the directory, stay available. The
+setting is recorded as `personal_skills_enabled` in `provenance.json`.
+Only agents that declare a personal skills directory receive this mount.
+The setting describes the policy. It cannot tell you which skills the CLI used.
+
+For a fresh workspace too, use a [separate project for each trial](../examples/isolated-trials/README.md).
+An agent can still have built-in or account-provided tools.
+
+### Follow the run
+
 While the agent works, `exec` shows what it says and each command or tool
 it runs, with whether it worked and how long it took; the outputs stay in
 the transcript. Ctrl-C stops the agent and records the run as `stopped`.

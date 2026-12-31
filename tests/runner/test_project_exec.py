@@ -79,7 +79,7 @@ def test_two_exec_tasks_share_project_and_keep_separate_records(
     scene = [] if backend == 'real' else ['--sim', 'robosuite']
     projects.save_selection(root, dict(robot=robot, sim='' if backend == 'real' else 'robosuite', bench='', agent='codex', model=''))
     records = ['--runs-root', str(tmp_path / 'records')] if external_records else []
-    for words in ([robot, 'inspect', *scene], ['continue']):
+    for words in ([robot, 'inspect', *scene], ['continue', '--no-personal-skills']):
         # Two runs with the same requested name must not replace either record.
         args = build_parser().parse_args(['--home', str(home), 'exec', *words,
                                          '--run-id', 'trial @ one', '--no-record', *records])
@@ -90,13 +90,15 @@ def test_two_exec_tasks_share_project_and_keep_separate_records(
     assert [ctx['task_language'] for ctx in contexts] == ['inspect', 'continue']
     assert [dest.parents[2].name for dest, _, _ in calls] == ['trial @ one', 'trial @ one-1']
     assert all(kw['recovery'] is not None for _, _, kw in calls)
-    for dest, mounts, kw in calls:
+    for personal, (dest, mounts, kw) in zip([True, False], calls, strict=True):
+        assert any(m.startswith(f"{home}/skills:") for m in mounts) is personal
         assert kw['workspace'] == root and kw['seed_workspace'] is False
         old, = [m for m in mounts if m.endswith(':/robot:ro')]
         assert old.replace(':/robot:ro', ':/workspace/.openrua/runtime:ro') in mounts
         rec = json.loads((dest / 'result.json').read_text())
         prov = json.loads((dest / 'provenance.json').read_text())
         assert rec['project'] == prov['project'] == str(root)
+        assert prov['personal_skills_enabled'] is personal
         assert rec['service_owner'] == prov['service_owner'] == ('external' if backend == 'real' else 'openrua')
         assert rec['containers']['sandbox_id'] == prov['containers']['sandbox_id']
         assert 'workspace_template_sha256' not in rec and 'workspace_template_sha256' not in prov
@@ -132,6 +134,8 @@ def test_bench_keeps_original_prompt_and_does_not_read_the_current_project(
     assert main.run(args) == 0
     assert prompts == [agents.PROMPT] and checks == [{'check_template_tools': True}]
     assert 'prompt_file' not in seen[0]
+    assert not any(m.startswith(f"{tmp_path}/home/skills:") for m in calls[0][1])
+    assert 'personal_skills_enabled' not in json.loads((calls[0][0] / 'provenance.json').read_text())
     assert 'workspace' not in calls[0][2] and 'seed_workspace' not in calls[0][2]
     assert not (root / '.openrua').exists()
     assert (root / 'AGENTS.md').read_text() == 'Private project context\n'

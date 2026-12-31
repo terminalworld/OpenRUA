@@ -9,6 +9,12 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+**Choose whether a project experiment uses personal skills.** Run
+`openrua exec --no-personal-skills` to omit the personal skills mount for
+one task. The isolated trials example accepts the same flag. Existing
+commands keep their defaults. Tests cover the mount choice, project files,
+recorded settings and separate benchmark workspaces.
+
 **Use an agent's native terminal independently.** Plugin authors can now
 implement just the terminal, batch tasks or shared chat. Run `openrua agents`
 to see the available modes. Existing plugins need no changes.

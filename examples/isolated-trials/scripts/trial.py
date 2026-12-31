@@ -30,6 +30,8 @@ def main():
     parser.add_argument("--wall-clock-min", type=float)
     parser.add_argument("--record-wait", type=float)
     parser.add_argument("--record-fps", type=float)
+    parser.add_argument("--no-personal-skills", action="store_true",
+                        help="omit the OpenRUA personal skills mount for this trial")
     parser.add_argument("--no-record", action="store_true")
     parser.add_argument("--trust-workspace", action="store_true",
                         help="trust the new empty project without an interactive prompt")
@@ -48,6 +50,8 @@ def main():
         value = getattr(args, key)
         if value is not None:
             command.extend(["--" + key.replace("_", "-"), str(value)])
+    if args.no_personal_skills:
+        command.append("--no-personal-skills")
     if args.no_record:
         command.append("--no-record")
     if args.trust_workspace:
