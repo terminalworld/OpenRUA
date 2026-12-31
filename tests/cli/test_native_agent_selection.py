@@ -10,6 +10,11 @@ from openrua.cli.commands import agent
 from openrua.runner import live_state
 
 
+@pytest.fixture
+def verified(monkeypatch):
+    monkeypatch.setattr(agent, "inspect_session", live_state.load)
+
+
 def plugin(tmp_path, filename="custom", version="1.0"):
     manifest = tmp_path / f"{filename}.yaml"
     manifest.write_text(f"name: {filename}-display\ndefault_model: model\nversion: '{version}'\nentry_point: ./terminal.py\n")
@@ -28,6 +33,7 @@ def save(tmp_path, manifest):
                     proxy="http://proxy", options={"effort": "high"})
 
 
+@pytest.mark.usefixtures("verified")
 def test_agent_reopens_the_recorded_manifest_and_version(tmp_path, monkeypatch):
     save(tmp_path, plugin(tmp_path))
     launched = []
@@ -37,6 +43,7 @@ def test_agent_reopens_the_recorded_manifest_and_version(tmp_path, monkeypatch):
     assert launched == [["custom-display", "2.0", "sandbox", "selected-model", "Inspect", "high"]]
 
 
+@pytest.mark.usefixtures("verified")
 def test_explicit_agent_override_does_not_inherit_another_plugins_version(tmp_path, monkeypatch):
     save(tmp_path, plugin(tmp_path))
     alternative = plugin(tmp_path, "alternative", "3.0")
@@ -50,6 +57,7 @@ def test_explicit_agent_override_does_not_inherit_another_plugins_version(tmp_pa
     assert launched[1][3] == "model"
 
 
+@pytest.mark.usefixtures("verified")
 def test_legacy_state_without_plugin_spec_still_opens(tmp_path, monkeypatch):
     live_state.save("robot", tmp_path, agent="codex", sandbox="sandbox", model="model", proxy="http://proxy")
     launched = []
@@ -58,6 +66,7 @@ def test_legacy_state_without_plugin_spec_still_opens(tmp_path, monkeypatch):
     assert launched[0][0] == "docker" and "codex" in launched[0]
 
 
+@pytest.mark.usefixtures("verified")
 def test_agent_passes_the_sessions_limits(tmp_path, monkeypatch):
     manifest = plugin(tmp_path)
     (tmp_path / "terminal.py").write_text(
@@ -90,6 +99,7 @@ def test_the_first_word_names_an_agent_when_it_is_one(tmp_path):
         agent._split(["open", "the", "drawer"])
 
 
+@pytest.mark.usefixtures("verified")
 def test_without_a_name_the_newest_robot_up_is_opened(tmp_path, monkeypatch):
     import os
     import time
@@ -99,10 +109,9 @@ def test_without_a_name_the_newest_robot_up_is_opened(tmp_path, monkeypatch):
                         agent_version="2.0", sandbox=f"{name}-sandbox", model="m", proxy="", project=os.getcwd())
         control = tmp_path / "sandboxes" / name / "control.json"
         control.write_text("{}")
-        os.utime(control, (time.time() - age, time.time() - age))
+        os.utime(live_state.path(name, tmp_path), (time.time() - age, time.time() - age))
     live_state.save("stopped", tmp_path, status="stopped", agent="x", sandbox="stopped-sandbox",
                     model="m", proxy="")
-    monkeypatch.setattr(agent.subprocess, "run", lambda argv, **kw: SimpleNamespace(stdout="true\n", returncode=0))
     assert agent._running(tmp_path) == ["newer", "older"]
     launched = []
     monkeypatch.setattr(agent.os, "execvp", lambda binary, argv: launched.append(argv))
@@ -111,6 +120,7 @@ def test_without_a_name_the_newest_robot_up_is_opened(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("code, expected", [(0, 0), (17, 17), (-2, 130)])
+@pytest.mark.usefixtures("verified")
 def test_with_none_up_it_starts_one_and_asks_to_turn_it_off(tmp_path, monkeypatch, code, expected):
     manifest = plugin(tmp_path)
     started, ended, called = [], [], []
@@ -143,6 +153,7 @@ def test_no_answer_to_the_turn_off_question_leaves_the_robot_running(tmp_path, m
     assert "openrua down --name fresh" in capsys.readouterr().out
 
 
+@pytest.mark.usefixtures("verified")
 def test_native_only_plugin_passes_validation_and_opens_without_chat(tmp_path, monkeypatch):
     from openrua.testing import check_manifest
 
@@ -197,6 +208,7 @@ def test_unsupported_opening_message_rejected_before_setup(tmp_path, monkeypatch
 
 
 @pytest.mark.parametrize("attached", [False, True])
+@pytest.mark.usefixtures("verified")
 def test_failure_to_spawn_releases_only_a_new_session(tmp_path, monkeypatch, attached):
     from openrua.errors import UnavailableError
 
@@ -351,10 +363,104 @@ def test_conflicting_agent_selection_is_rejected():
 
 def test_failed_docker_check_does_not_trigger_a_second_start(tmp_path, monkeypatch):
     from openrua.errors import UnavailableError
-    live_state.save("desk", tmp_path, agent="codex", sandbox="box", project=str(tmp_path))
+    monkeypatch.setattr("openrua.runner.service.connect", lambda p: None)
+    live_state.save("desk", tmp_path, agent="codex", sandbox="a" * 64, project=str(tmp_path))
     (tmp_path / "sandboxes/desk/control.json").touch()
     monkeypatch.setattr(agent.subprocess, "run", lambda *a, **kw: SimpleNamespace(
         returncode=1, stderr="Cannot connect to daemon", stdout=""))
     args = build_parser().parse_args(["--home", str(tmp_path), "agent", "--workspace", str(tmp_path)])
     with pytest.raises(UnavailableError, match="Cannot connect"):
         agent.run(args)
+
+
+@pytest.mark.parametrize("named", [True, False])
+@pytest.mark.parametrize("failure", ["owner", "simulator", "sandbox", None])
+def test_open_checks_one_owner_and_both_containers(tmp_path, monkeypatch, named, failure):
+    from openrua.errors import UnavailableError
+
+    ids = ["a" * 64, "b" * 64]
+    live_state.save("desk", tmp_path, agent="codex", project=str(tmp_path), interactive=False,
+                    sandbox=ids[0], sim_id=ids[1], model="m", proxy="", backend="sim")
+    checks, launches = [], []
+
+    def connect(path):
+        checks.append(path)
+        if failure == "owner":
+            raise FileNotFoundError("missing owner")
+
+    def inspect(argv, **kwargs):
+        assert argv[-2:] == ids and kwargs["timeout"] == 10
+        checks.append(argv)
+        output = ["false" if failure == role else "true" for role in ("sandbox", "simulator")]
+        return SimpleNamespace(returncode=0, stdout="\n".join(output))
+
+    monkeypatch.setattr("openrua.runner.service.connect", connect)
+    monkeypatch.setattr(agent.subprocess, "run", inspect)
+    monkeypatch.setattr(agent.os, "execvp", lambda *args: launches.append(args))
+    monkeypatch.setattr(agent, "_start_robot", lambda *args: pytest.fail("no second robot"))
+    flags = ["--name", "desk"] if named else []
+    args = build_parser().parse_args(["--home", str(tmp_path), "agent", "--workspace", str(tmp_path), *flags])
+    if failure:
+        with pytest.raises(UnavailableError, match=failure):
+            agent.run(args)
+    else:
+        assert agent.run(args) == 0
+    assert len(launches) == int(failure is None)
+    assert len(checks) == (1 if failure == "owner" else 2)
+
+
+@pytest.mark.parametrize("record", [None, "invalid: [", "[]", "", "status: running"])
+@pytest.mark.parametrize("named", [True, False])
+def test_unreadable_active_record_prevents_start(tmp_path, monkeypatch, record, named):
+    from openrua.errors import UnavailableError
+
+    directory = tmp_path / "sandboxes/desk"
+    directory.mkdir(parents=True)
+    (directory / "control.json").touch()
+    if record is not None:
+        (directory / "state.yaml").write_text(record)
+    monkeypatch.setattr(agent, "_start_robot", lambda *args: pytest.fail("no second robot"))
+    args = build_parser().parse_args(["--home", str(tmp_path), "agent", *(["--name", "desk"] if named else [])])
+    with pytest.raises(UnavailableError, match="desk"):
+        agent.run(args)
+
+
+def test_workspace_selection_expands_home_and_skips_shared_records(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    for name, flags in [("desk", {"interactive": False}), ("shared", {"interactive": True}),
+                        ("setup", {"backend": "connect"}), ("old", {"status": "stopped"})]:
+        live_state.save(name, tmp_path, project=str(tmp_path / "project"), **flags)
+    assert agent._running(tmp_path, "~/project") == ["desk"]
+
+
+def test_automatic_start_rechecks_selected_project_and_excludes_concurrent_start(tmp_path, monkeypatch):
+    from openrua.errors import UnavailableError
+
+    project = tmp_path / "project"
+    project.mkdir()
+    args = build_parser().parse_args(["--home", str(tmp_path), "agent", "--trust-workspace",
+                                      "--workspace", str(project)])
+    calls = []
+
+    def launch(args, selected, name, plugin, prompt, *, pass_fds):
+        import subprocess
+        import sys
+
+        assert not calls
+        calls.append(name)
+        owner = subprocess.Popen([sys.executable, "-c", "input()"],
+                                 stdin=subprocess.PIPE, pass_fds=pass_fds)
+        return name, owner
+
+    monkeypatch.setattr(agent, "_launch", launch)
+    name, owner = agent._start_robot(args, "codex", None)
+    try:
+        # Even if the caller drops its handle, the detached owner is still starting.
+        with pytest.raises(UnavailableError, match="Another terminal"):
+            agent._start_robot(args, "codex", None)
+        live_state.save(name, tmp_path, project=str(project), interactive=False)
+    finally:
+        owner.communicate(b"done\n", timeout=5)
+    with pytest.raises(UnavailableError, match="already has a session"):
+        agent._start_robot(args, "codex", None)
+    assert calls == [name]
