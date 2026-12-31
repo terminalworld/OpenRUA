@@ -5,6 +5,7 @@
     openrua agent <name>                    a named one (openrua agents), or a manifest's path
     openrua agent <name> "open the drawer"  with an opening message
 
+In a new project, choose an environment and confirm before it starts.
 Use ``openrua agents`` to find agents with a native terminal. Normally the
 newest running session in this project opens. With --resume, choose --name
 if several are running. Resuming never starts a robot or sends a message.
@@ -18,6 +19,7 @@ Interrupting the agent may leave an earlier robot action in progress.
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
 import fcntl
 import hashlib
 import os
@@ -28,11 +30,11 @@ import time
 from pathlib import Path
 
 from openrua import agents, config
-from openrua.cli import docker_setup, preparation, state, workspace
-from openrua.cli.commands import login, up as up_command
+from openrua.cli import agent_settings, docker_setup, preparation, state, workspace
+from openrua.cli.commands import init, login, up as up_command
 from openrua.config import paths, projects
-from openrua.errors import UnavailableError, UsageError
-from openrua.runner import history, native_history
+from openrua.errors import OpenRUAError, UnavailableError, UsageError
+from openrua.runner import history, native_history, project_setup
 from openrua.runner.control import inspect_session
 from openrua.runner.limits import add_limit_options, limit_flags, limit_overrides
 
@@ -171,20 +173,65 @@ def _start_robot(args, agent: str | None, prompt: str | None) -> tuple[str, subp
         return _launch(args, selected, history.new_id(), agent, prompt, pass_fds=(lock.fileno(),))
 
 
+def _first_environment(root, home, values):
+    """Review and resolve the actual project files before saving a launch choice."""
+    label = "the configured agent"
+    if values["agent"]:
+        adapter, _ = agent_settings.resolve(home, values["agent"])
+        if "interactive_argv" not in adapter.capabilities:
+            raise UsageError(f"{adapter.name} has no interactive terminal.",
+                             hint="Run openrua agents and choose an agent with a native terminal.")
+        label = adapter.title or adapter.name
+    choice = init.choose_environment(root, native_agent=label)
+    if choice is None:
+        return None
+    expected, chosen = choice
+    if not chosen["robot"] and not chosen["bench"]:
+        raise UsageError("Choose a project robot or simulation before starting.")
+    saved = projects.options(root, chosen, relative_to=root)
+    init.check_paths(root, saved)
+    local = projects.materialize(root, {key: value or "" for key, value in saved.items()})
+    return expected, local
+
+
 def _launch(args, selected: Path, name: str, agent: str | None, prompt: str | None, *, pass_fds=()):
     if paths.sandbox_dir(name, args.home).exists():
         raise UsageError(f"Session {name} already has local files.", hint="Choose a different --name.")
     values = projects.options(selected, dict(robot=args.robot, sim=args.sim, bench=args.bench,
                                               agent=agent, model=args.model), relative_to=Path.cwd())
+    first = None
     if not values["robot"] and not values["bench"]:
-        raise UsageError("No robot is configured for this project.",
-                         hint="Run openrua --setup or specify --robot and, for simulation, --sim.")
+        if args.sim or args.robot is not None or args.bench is not None:
+            raise UsageError("Choose a robot for this project.", hint="Specify --robot or --bench.")
+        try:
+            first = _first_environment(selected, args.home, values)
+        except OpenRUAError:
+            raise
+        except (OSError, ValueError, RuntimeError) as exc:
+            raise UsageError(f"Could not set up this project. {exc}") from exc
+        if first is None:
+            return None
+        expected, local = first
+        values = {**local, "agent": values["agent"], "model": values["model"]}
     composed = config.compose(values["robot"], values["sim"], values["bench"], args.home,
                               agent=values["agent"], model=values["model"])
     suite = args.task_suite or composed.suite
+    if first and suite != composed.suite:
+        # A one-time suite must not change the environment saved for the next launch.
+        default_cfg = deepcopy(composed.cfg)
+        if composed.suite is not None:
+            config.apply_suite_overrides(default_cfg, composed.suite)
+    else:
+        default_cfg = composed.cfg
     if suite is not None:
         config.apply_suite_overrides(composed.cfg, suite)
+    if first and any(cfg["machine"]["backend"]["kind"] != expected for cfg in (default_cfg, composed.cfg)):
+        raise UsageError("The configuration does not match the selected environment. Nothing started.",
+                         hint="Check the robot and simulator files in this project before trying again.")
     cfg = composed.cfg["agent"]
+    if values["agent"] and paths.agent_spec(cfg["name"]) != paths.agent_spec(values["agent"]):
+        raise UsageError("The selected task suite changes the requested agent.",
+                         hint="Check agent.name in the benchmark's suite_overrides before starting.")
     adapter = agents.get(cfg["name"], args.home, version=cfg.get("version"))
     if args.history is not None:
         native_history.directory(args.home, args.history, adapter)
@@ -192,6 +239,13 @@ def _launch(args, selected: Path, name: str, agent: str | None, prompt: str | No
     # Validate the opening message before preparing images or starting drivers.
     _terminal_command(adapter, "sandbox", values["model"] or cfg.get("model") or adapter.default_model,
                       "", {**adapter.default_options, **cfg.get("options", {})}, limits, prompt)
+    if first:
+        try:
+            project_setup.save(selected, local, default_cfg, args.home)
+        except OpenRUAError:
+            raise
+        except (OSError, ValueError, RuntimeError) as exc:
+            raise UsageError(f"Could not save the project environment. {exc}") from exc
     docker_setup.ensure()
     preparation.prepare_resolved(args.home, composed, adapter, values["bench"],
                                  lambda line: print(line, flush=True), limits)

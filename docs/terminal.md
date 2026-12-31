@@ -46,8 +46,9 @@ If the saved plugin has no shared chat support, `openrua --setup` opens the chat
 picker. Choose a chat agent and review the change before saving it. Press
 Esc in the picker to keep the plugin. You can also use `openrua --agent codex`
 for one session without changing the saved plugin. If the plugin provides
-a native terminal, run `openrua agent` from the configured project to open it
-directly. See [agent modes](agents.md).
+a native terminal, run `openrua agent` to open it directly.
+[Start with a native terminal](projects.md#start-directly-in-your-coding-agents-terminal)
+to choose an environment in a new project. See [agent modes](agents.md).
 **Connect a new robot** opens `openrua connect` inside
 the current coding project ([connect.md](connect.md)).
 
@@ -127,8 +128,8 @@ directly. Explicit `--name NAME` still starts or connects to that named session.
 
 `openrua --name NAME` also opens this keyboard interface for an
 existing service. `--gui` selects the browser;
-`openrua up` and `openrua agent` open the native coding agent terminal. There is no Textual
-fallback. Startup failures keep their logs in `~/.openrua/launches/NAME/`.
+`openrua up` starts the environment and `openrua agent` opens the native
+coding agent terminal. There is no Textual fallback. Startup failures keep their logs in `~/.openrua/launches/NAME/`.
 
 ## Work in the conversation
 

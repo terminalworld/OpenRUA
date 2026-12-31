@@ -1495,3 +1495,23 @@ test('setup clears an unavailable pin without saving the default label', async (
   terminal.input('\x04');
   await running;
 });
+
+test('native first launch reviews the robot and skips shared chat settings', async () => {
+  const {Setup} = await import('../src/screens.mjs');
+  const selection = {robot: 'panda', sim: 'robosuite', bench: ''};
+  const terminal = new Terminal();
+  const setup = new Setup({native_agent: 'Codex', project: '/project',
+    values: {}, environments: [{selection}]}, terminal);
+  const running = setup.run();
+  const page = () => setup.body.render(80).join('\n');
+  assert.doesNotMatch(page(), /Empty project|Resume/);
+  terminal.input('\x1b[B'); terminal.input('\r'); terminal.input('\r'); terminal.input('\r');
+  assert.match(page(), /Open Codex in this project/);
+  assert.match(page(), /start the simulation/);
+  assert.match(page(), /Save environment and start/);
+  terminal.input('\r');
+  const result = await running;
+  assert.equal(result.action, 'start');
+  assert.equal(result.environment, 'simulation');
+  assert.deepEqual(result.values, selection);
+});

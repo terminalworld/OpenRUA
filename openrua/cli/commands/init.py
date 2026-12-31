@@ -49,6 +49,29 @@ def run(args):
         raise UsageError(f'Cannot prepare the project: {exc}') from exc
 
 
+def choose_environment(root: Path, *, native_agent: str | None = None):
+    """Review the project environment before saving files or starting resources."""
+    result = launcher.run_screen({'mode': 'setup', 'init_only': not native_agent, 'project': str(root),
+                                  'native_agent': native_agent, 'values': {},
+                                  'environments': startup.verified_environments()})
+    if result['action'] != ('start' if native_agent else 'init'):
+        return None
+    answers = result.get('values')
+    if not isinstance(answers, dict) or not all(isinstance(value, str) for value in answers.values()):
+        raise UsageError('Invalid setup result. No project files were saved.')
+    kind = {"simulation": "sim", "real": "real"}.get(result.get("environment"))
+    if native_agent and not kind:
+        raise UsageError("Choose a robot or simulation configuration.")
+    return kind, {key: answers.get(key) or None for key in startup.FIELDS}
+
+
+def check_paths(root, values):
+    for key in startup.FIELDS:
+        path = values[key]
+        if path and paths.is_path(path) and not Path(path).is_relative_to(root):
+            raise UsageError(f'Copy the {key} configuration into {root} before saving it.')
+
+
 def initialize(args):
     if args.directory and args.workspace:
         raise UsageError('Choose one directory with init DIR or -C DIR.')
@@ -87,14 +110,10 @@ def initialize(args):
     saved = projects.selection(root)
     interactive = sys.stdin.isatty() and sys.stdout.isatty()
     if interactive and not explicit and not (saved.get('robot') or saved.get('bench')):
-        result = launcher.run_screen({'mode': 'setup', 'init_only': True, 'project': str(root),
-                                      'values': {}, 'environments': startup.verified_environments()})
-        if result['action'] != 'init':
+        choice = choose_environment(root)
+        if choice is None:
             return 0
-        answers = result.get('values')
-        if not isinstance(answers, dict) or not all(isinstance(value, str) for value in answers.values()):
-            raise UsageError('Invalid setup result. No project files were saved.')
-        overrides = {key: answers.get(key) or None for key in startup.FIELDS}
+        _, overrides = choice
     if any(overrides.values()):
         # Replace the environment together. Leave missing benchmark dependencies
         # unset so the benchmark can supply its own robot and simulator.
@@ -103,10 +122,7 @@ def initialize(args):
         values = projects.options(root, overrides, relative_to=Path.cwd() if explicit else root)
     else:
         values = {key: saved.get(key) for key in projects.FIELDS}
-    for key in startup.FIELDS:
-        path = values[key]
-        if path and paths.is_path(path) and not Path(path).is_relative_to(root):
-            raise UsageError(f'Copy the {key} configuration into {root} before saving it.')
+    check_paths(root, values)
     if any(values[key] for key in startup.FIELDS):
         resolved = compose(values['robot'], values['sim'] or None, values['bench'], args.home)
         created = project_setup.save(root, {key: value or '' for key, value in values.items()},
