@@ -472,9 +472,11 @@ An active conversation reconnects to its current owner. If that owner's native
 agent connection failed, selecting the conversation reconnects the native agent
 in the same sandbox and retains its robot resources. Uncertain work and queued
 instructions stay paused until reviewed; see [session recovery](sessions.md#pause-input-and-end).
-A confirmed ended
-project conversation starts fresh robot resources and continues its native
-agent conversation. Startup uses the recorded environment selection and
+If a native session may still be using this project, an ended shared
+conversation opens for reading. Check the session with `openrua ps --sessions`
+in the project. Once you have finished with the native session and released
+its resources, resume the shared conversation again. OpenRUA then starts
+fresh robot resources and continues the saved conversation. Startup uses the recorded environment selection and
 retained profile; the native conversation's model and permissions are kept.
 An unused empty conversation can receive a fresh native thread; it has no
 earlier messages to restore.
@@ -532,8 +534,10 @@ If a shared session in this project may still be using the robot,
 automatic startup pauses. Check `openrua session --name NAME status`.
 If the session is live and you are ready to release its resources, run
 `openrua session --name NAME end`. A saved status alone cannot confirm
-that the drivers have stopped. This check uses existing project records.
-It cannot prevent simultaneous starts from independent terminals.
+that the drivers have stopped. Automatic native startup and shared startup coordinate through the same
+project directory and OpenRUA home. Explicitly starting a new native
+session with a fresh name or using `openrua up` is an independent launch.
+Check for existing drivers first, especially across projects or computers.
 
 The native terminal has its own conversation history. The OpenRUA
 resume picker lists shared conversations. Recorded `exec` and benchmark trials

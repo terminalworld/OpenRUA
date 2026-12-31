@@ -121,7 +121,7 @@ def choose_history(list_sessions, open_session, screen=run_screen, *, environmen
 def setup(values, choices, location, save, check, launch, agent_models,
           list_sessions, open_session, screen=run_screen, *, environments=None, prepare=None, authentication=None, resolve_agent=None,
           connect=None, ready=None, sign_in=None, list_all=None, scope=None, save_connect=None, application=None, resolve_values=None,
-          resolve_models=None, previous_session=None, before_launch=None, check_version=None):
+          resolve_models=None, previous_session=None, before_launch=None, check_version=None, check_start=None):
     notice = ''
     authentication = dict(authentication or {})
     drafts = {}
@@ -168,6 +168,8 @@ def setup(values, choices, location, save, check, launch, agent_models,
             # Connecting a robot starts from the agent chosen here; the robot
             # is what the session finds out.
             try:
+                if check_start is not None:
+                    check_start()
                 if save_connect is not None:
                     perform('Saving agent settings', lambda: save_connect(incoming))
                 # Native prompts borrow the terminal only when preparation
@@ -219,6 +221,8 @@ def setup(values, choices, location, save, check, launch, agent_models,
             notice = ''
             continue
         try:
+            if action == 'start' and check_start is not None:
+                check_start()
             perform('Saving project', lambda: save(values))
             if action == 'start' and ready is not None:
                 perform('Docker setup', lambda: ready(values))
