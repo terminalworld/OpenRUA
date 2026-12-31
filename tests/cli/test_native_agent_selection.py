@@ -802,3 +802,28 @@ def test_personal_plugin_wins_over_benchmark_without_saving_its_path(first_launc
         agent._start_robot(args, None, None)
     assert selected == ["custom-display"]
     assert not agent.projects.selection(root)["agent"]
+
+
+@pytest.mark.parametrize("endpoint,backend,status", [(True, "sim", "running"), (False, "real", "running"),
+                                                      (True, "connect", "running"), (True, "connect", "stopped")])
+def test_shared_session_prevents_automatic_native_start(first_launch, monkeypatch, endpoint, backend, status):
+    from openrua.errors import UnavailableError
+
+    root, args = first_launch
+    live_state.save("shared", args.home, project=str(root), backend=backend, interactive=True, status=status)
+    if endpoint:
+        (live_state.path("shared", args.home).parent / "endpoint.json").touch()
+    monkeypatch.setattr(agent, "_launch", lambda *a, **k: pytest.fail("started another robot"))
+    assert agent.native_sessions(args.home, root) == []
+    with pytest.raises(UnavailableError, match="Shared session shared") as error:
+        agent._start_robot(args, "codex", None)
+    assert "session --name shared status" in error.value.hint and "session --name shared end" in error.value.hint
+    assert not list(root.iterdir())
+
+
+def test_released_and_unrelated_shared_sessions_do_not_block_a_new_project(first_launch, monkeypatch):
+    root, args = first_launch
+    live_state.save("released", args.home, project=str(root), interactive=True, status="stopped")
+    live_state.save("elsewhere", args.home, project=str(root.parent), interactive=True, status="running")
+    monkeypatch.setattr(agent, "_launch", lambda *a, **kw: "requested")
+    assert agent._start_robot(args, "codex", None) == "requested"

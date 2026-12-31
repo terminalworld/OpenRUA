@@ -149,7 +149,7 @@ def _start_robot(args, agent: str | None, prompt: str | None) -> tuple[str, subp
         except BlockingIOError as exc:
             raise UnavailableError("Another terminal is starting this project.",
                                    hint="Wait for startup to finish, then run openrua agent.") from exc
-        if existing := native_sessions(args.home, selected):
+        if existing := native_sessions(args.home, selected, before_start=True):
             raise UnavailableError("This project already has a session.",
                                    hint=f"Check it with openrua ps --name {existing[0]}.")
         # The detached owner can outlive this terminal even during startup.

@@ -9,6 +9,11 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+**Check existing shared sessions before a native start.** When a shared
+session in this project may still own the robot, `openrua agent` tells you
+how to check and release it before automatically starting another one.
+Tests cover connection setup, stopped sessions and unrelated projects.
+
 **Read shared conversations without restarting the robot.** Use
 `openrua history` to browse saved messages locally. Older conversations
 remain available through `openrua history --all` even if the project

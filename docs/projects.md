@@ -528,6 +528,13 @@ release the remaining resources with `openrua down --name NAME`. You can
 then start a new environment in the same project. A new simulation starts
 with a fresh scene.
 
+If a shared session in this project may still be using the robot,
+automatic startup pauses. Check `openrua session --name NAME status`.
+If the session is live and you are ready to release its resources, run
+`openrua session --name NAME end`. A saved status alone cannot confirm
+that the drivers have stopped. This check uses existing project records.
+It cannot prevent simultaneous starts from independent terminals.
+
 The native terminal has its own conversation history. The OpenRUA
 resume picker lists shared conversations. Recorded `exec` and benchmark trials
 have separate execution records, as described below.
