@@ -23,6 +23,11 @@ handles model selection, permissions, questions and conversation history.
 * To connect a new robot, use `openrua connect`. The native terminal
   opens a configured robot or simulation. Interrupting an agent can
   leave an earlier robot command in progress.
+* Before reopening a native terminal or switching agents, OpenRUA checks
+  that the sandbox still points to your project. If you moved the project
+  and put a different folder at the same path, inspect the old session
+  with `openrua ps --name NAME`. Stop it with `openrua down --name NAME`
+  when ready. This check applies to sessions started after the upgrade.
 * Checked first launch, cancellation, reopening a project and cleanup in
   Panda simulation. The `exec` and `bench` entry points are unchanged.
 

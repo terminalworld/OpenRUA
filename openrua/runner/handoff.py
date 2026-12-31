@@ -66,7 +66,6 @@ class Handoff:
         self.network, self.domain, self.machine = network, domain, machine
         self.current, self.history = current, history
         self.pending = None
-        self.identity = project.stat()
 
     def shutdown(self):
         try:
@@ -88,8 +87,7 @@ class Handoff:
         old.pop("pending_sandbox", None)  # A final state write may have failed after successful removal.
         if self.pending or sandbox != self.current or old['sandbox'] != sandbox:
             raise UnavailableError("The session changed. Check its current agent before switching.")
-        if not os.path.samestat(self.identity, self.project.stat()):
-            raise UsageError("The project directory changed. Check the current workspace before switching.")
+        state.check_project(old, name=self.name, home=self.home)
         state.check_profile_location(directory, self.project)
         idle(sandbox)
         adapter, selected, key_file, expected = selection(self.home, agent, model)
@@ -115,6 +113,7 @@ class Handoff:
             mounts = live.profile_mounts(self.home, adapter, selected, dest / "profile", key_file, limits)
             if mount:
                 mounts = (*mounts, mount)
+            state.check_project(old, name=self.name, home=self.home)
             _, mounts = live.project_mounts(cfg, self.project, dest, self.home, adapter, mounts)
             _, _, candidate = bringup.prepare_sandbox(
                 cfg, dest, old['sim'], dest.name, self.network,
@@ -131,6 +130,7 @@ class Handoff:
                 if reason := self.machine.stopped():
                     raise UnavailableError(reason)
                 idle(sandbox)
+                state.check_project(old, name=self.name, home=self.home)
                 updated = dict(old, sandbox=candidate, agent=adapter.name, agent_spec=selected['name'],
                                agent_title=adapter.title or adapter.name, model=model, options=options,
                                agent_version=agents.version_from_output(version) or adapter.version,

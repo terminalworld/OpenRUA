@@ -152,7 +152,9 @@ def native_sessions(home: Path, project: Path | None = None, *, before_start=Fal
                     warn: Callable[[str], None] | None = None) -> list[str]:
     """Find native sessions locally. Verify only the selected one before opening."""
     try:
-        root = str(projects.resolve(project)) if project is not None else None
+        directory = projects.resolve(project) if project is not None else None
+        identity = state.project_identity(directory) if directory and directory.exists() else None
+        root = str(directory) if directory else None
     except (ValueError, OSError) as exc:
         raise UsageError(str(exc)) from exc
     found = []
@@ -188,7 +190,9 @@ def native_sessions(home: Path, project: Path | None = None, *, before_start=Fal
                          f"To release its resources, run {command} end. "
                          "If the service is unreachable, check the original session and drivers before starting again.")
             continue
-        if root is not None and facts.get("project") != root:
+        # A renamed workspace can still be mounted in the original session.
+        moved = identity is not None and facts.get("project_identity") == identity
+        if root is not None and facts.get("project") != root and not moved:
             project_path = facts.get("project")
             if control.is_file() and not (isinstance(project_path, str) and project_path):
                 if warn:

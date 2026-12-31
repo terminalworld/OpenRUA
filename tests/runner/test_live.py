@@ -1,10 +1,11 @@
 """Interactive resources have one owner and retain work across stop failures."""
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
 
-from openrua.errors import UnavailableError
+from openrua.errors import UnavailableError, UsageError
 from openrua.agents import PreparedProfile
 from openrua.runner import live, live_state
 
@@ -91,7 +92,6 @@ def test_a_free_session_starts_no_proxy_and_goes_out_directly(resources, proxy_a
 def test_a_session_kept_to_its_model_service_gets_its_agents_proxy(resources, proxy_address,
                                                                     agent_cli_ok):
     request, calls, _ = resources
-    from dataclasses import replace
     request = replace(request, limits={"internet": "model-only"})
     live.open_robot(request).power_off()
     assert ("proxy", "^api\\.fake\\.com$") in calls          # the agent's own hosts
@@ -105,7 +105,6 @@ def test_a_session_kept_to_its_model_service_gets_its_agents_proxy(resources, pr
 
 def test_an_unknown_limit_is_refused(resources, proxy_address, agent_cli_ok):
     request, _, _ = resources
-    from dataclasses import replace
     with pytest.raises(Exception, match="internet"):
         live.open_robot(replace(request, limits={"internet": "sometimes"}))
 
@@ -206,3 +205,51 @@ def test_network_failure_leaves_session_name_available(resources, monkeypatch, p
         with pytest.raises(UnavailableError, match="network conflict"):
             live.open_robot(request)
     live.open_robot(request).power_off()
+
+
+def test_replaced_project_cancels_startup(resources, monkeypatch, proxy_address, agent_cli_ok):
+    request, calls, _ = resources
+    project = request.home / "project"
+    project.mkdir()
+
+    def replace_directory(*args):
+        project.rename(request.home / "original")
+        project.mkdir()
+        return None, args[-1]
+
+    monkeypatch.setattr(live, "project_mounts", replace_directory)
+    with pytest.raises(UsageError, match="project directory"):
+        live.open_robot(replace(request, project=project))
+    assert not any(project.iterdir())
+    assert not any(event[0] == "internet" for event in calls)
+
+
+def test_native_reopen_checks_the_mounted_directory(resources, monkeypatch, proxy_address, agent_cli_ok):
+    from openrua.cli import build_parser
+    from openrua.cli.commands import agent
+
+    request, calls, _ = resources
+    project = request.home / "project"
+    project.mkdir()
+    monkeypatch.setattr(live, "project_mounts", lambda *args: (None, args[-1]))
+    robot = live.open_robot(replace(request, project=project))
+    monkeypatch.setattr(agent, "inspect_session", live_state.load)
+    monkeypatch.setattr(agent, "_terminal_command", lambda *args, **kw: ["terminal"])
+    monkeypatch.chdir(project)
+    args = build_parser().parse_args(["--home", str(request.home), "agent"])
+    opened = []
+    monkeypatch.setattr(agent.os, "execvp", lambda *args: opened.append(args))
+    agent.run(args)
+    assert len(opened) == 1
+    project.rename(request.home / "original")
+    with pytest.raises(UsageError, match="project directory") as error:
+        agent.run(args)
+    assert f"--home {request.home} down --name robot" in error.value.hint
+    project.mkdir()
+    monkeypatch.chdir(project)
+    with pytest.raises(UsageError, match="project directory"):
+        agent.run(args)
+    assert len(opened) == 1
+    assert not any(project.iterdir())
+    robot.power_off()
+    assert _stops(calls) == ["sandbox stopped", "robot stopped"]

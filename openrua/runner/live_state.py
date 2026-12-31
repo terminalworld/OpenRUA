@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 from pathlib import Path
 import tempfile
 
@@ -19,6 +20,30 @@ def check_profile_location(directory: Path, project: Path | None) -> None:
     if project is not None and directory.resolve().is_relative_to(project.expanduser().resolve()):
         raise UsageError("Keep the OpenRUA home outside the project to separate agent profiles.",
                          hint="Use openrua --home /path/outside/project or choose another project.")
+
+
+def project_identity(project: Path, *, hint: str = "") -> dict[str, int]:
+    """A running sandbox keeps its original directory even if the path is reused."""
+    try:
+        info = project.stat()
+    except OSError as exc:
+        raise UsageError(f"Cannot check the project directory at {project}. {exc}", hint=hint) from exc
+    return {"device": info.st_dev, "inode": info.st_ino}
+
+
+def check_project(facts: dict, *, name: str = "", home: Path | None = None) -> None:
+    if "project_identity" not in facts:  # Earlier sessions only recorded a path.
+        return
+    hint = "Check the project directory before starting again."
+    if name:
+        command = ["openrua"] if home is None or home == paths.home() else ["openrua", "--home", str(home)]
+        check = shlex.join([*command, "ps", "--name", name])
+        stop = shlex.join([*command, "down", "--name", name])
+        hint = f"Inspect the old session with {check}. When it is safe to stop, run {stop}."
+    if not isinstance(facts.get("project"), str) or not facts["project"]:
+        raise UsageError("The session record is missing its project directory.", hint=hint)
+    if project_identity(Path(facts["project"]), hint=hint) != facts["project_identity"]:
+        raise UsageError(f"The project directory at {facts['project']} has been replaced.", hint=hint)
 
 
 def container_names(name: str) -> tuple[str, str]:
