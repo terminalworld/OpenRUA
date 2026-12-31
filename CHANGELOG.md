@@ -7,52 +7,60 @@ removed, a default that changes what a run does, an incompatible plugin
 contract) raises b; any other release raises c. Changes collect under
 Unreleased until a release is cut, and the release decides its number.
 
-## Unreleased
+## 0.39.0
 
-**Open setup without waiting for updates.** For new projects and `openrua --setup`,
-choose the environment and agent first. Start and Connect still prompt for
-required CLI upgrades. Configured projects keep their update prompts. Local
-version checks never pull an image. Tests cover both startup paths and
-repair of environments with an outdated CLI.
+**Pick up a robot project in your agent's own terminal.** Open a
+configured project and run `openrua agent codex --history calibration`.
+After releasing the environment, use the same command next time and
+choose a conversation with `/resume` in Codex. Claude Code also supports
+[named history](https://github.com/terminalworld/OpenRUA/blob/v0.39.0/docs/projects.md#keep-native-history-across-sandbox-rebuilds).
 
-**Check the running environment before opening a terminal.** `openrua agent`
-checks the selected session with the same owner and container checks as
-`ps --name` and `agent --resume`. If the simulator has exited, OpenRUA
-reports the failure and keeps the session available for cleanup. Two
-terminals starting the same project automatically now coordinate startup.
-Tests cover concurrent starts, shutdown and simulator failure.
+### Native terminals and experiments
 
-**Keep native history across sandbox rebuilds.** Use `--history NAME`
-with `openrua agent` or `openrua up` to keep Codex sessions or Claude
-Code project records beyond one environment. The current login can
-read the selected history. Use different names for different accounts.
-Existing commands keep their defaults. Tests cover isolation, concurrent
-use and cleanup. See [named history](docs/projects.md#keep-native-history-across-sandbox-rebuilds).
+* In a running native session, `openrua agent --resume` opens the agent's
+  own conversation picker. Use `--name` to choose among running sessions.
+  OpenRUA sends no message and starts no drivers. For shared chats, keep
+  using `openrua --resume`.
+* New environments have separate histories by default. Choosing
+  `--history NAME` on `agent` or `up` gives the current login access to
+  that history. Choose a different name for each project, agent and account.
+  The agent controls retention. `openrua clean` leaves named histories in place.
+* Try `openrua exec --no-personal-skills "Inspect the table."` to omit personal skills for
+  one task. The isolated trials example accepts the same flag. Project
+  files and skills remain available. Experiments never mount named histories.
+* `openrua agents` lists each plugin's supported modes. Plugin authors
+  can implement the native terminal, batch tasks and shared chat independently.
 
-**Return to a native chat.** Use `openrua agent --resume` to open the
-Codex or Claude Code conversation picker in a running native session.
-Choose `--name` when several are running. OpenRUA starts no drivers and
-sends no message. Shared chats still use `openrua --resume`. Tests cover
-session selection, plugin support, version pins and limits. Both native
-pickers displayed a sample chat in isolated containers.
+### Setup and runtime
 
-**Choose whether a project experiment uses personal skills.** Run
-`openrua exec --no-personal-skills` to omit the personal skills mount for
-one task. The isolated trials example accepts the same flag. Existing
-commands keep their defaults. Tests cover the mount choice, project files,
-recorded settings and separate benchmark workspaces.
+* New projects and `openrua --setup` open the environment picker without
+  waiting for update servers. Start and Connect check local CLI requirements.
+  Configured projects keep their update prompts. Version checks use local
+  images without pulling replacements.
+* `openrua agent` checks the terminal command before starting the robot.
+  If the terminal cannot open, OpenRUA requests cleanup from the owner it
+  started. Automatic starts coordinate across terminals in the same project
+  and OpenRUA home.
 
-**Use an agent's native terminal independently.** Plugin authors can now
-implement just the terminal, batch tasks or shared chat. Run `openrua agents`
-to see the available modes. Existing plugins need no changes.
+### Upgrade notes
 
-`openrua agent` checks the opening message before starting the robot.
-If the terminal cannot launch, OpenRUA requests cleanup from the process
-it started. Scripts now receive the terminal's exit status. When attaching
-with a different plugin, pass `--model` to override its own default.
-Tests cover unsupported modes and session ownership. A local terminal
-plugin read ROS 2 topics in Panda simulation and a separate batch plugin
-saved camera data from the same project.
+* The default `openrua` command still opens shared chat. Project files
+  and existing conversations stay in place.
+* Scripts that start a new environment with `openrua agent` now receive
+  the terminal's exit status. When opening a different plugin in an
+  existing environment, use `--model` to override that plugin's own default.
+* Check older native sessions with `openrua ps --name NAME`. If OpenRUA
+  cannot verify their owner or containers, inspect the original terminal.
+  Release any remaining resources before starting a fresh environment.
+  A new simulation starts with a fresh scene.
+
+### Verification
+
+Panda simulation covered native terminal startup, concurrent launches,
+a lost terminal, simulator failure and cleanup. Codex and Claude Code
+displayed synthetic conversations after rebuilding the environment. A
+separate batch plugin read the same project and saved camera data.
+Installation tests covered the setup menus, updates and archived chats.
 
 ## 0.38.0
 
