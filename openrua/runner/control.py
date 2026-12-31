@@ -8,6 +8,9 @@ from __future__ import annotations
 
 import asyncio
 import fcntl
+import hashlib
+import logging
+import os
 import re
 import secrets
 import shlex
@@ -21,6 +24,38 @@ from openrua.errors import UnavailableError, UsageError
 from openrua.runner import live_state as state, service
 from openrua.sessions.client import write_endpoint
 from openrua.sessions.http import LocalServer
+
+
+@contextmanager
+def project_start(home: Path, project: Path, *, shared=False):
+    """Serialize startup until the session owner has published its project record."""
+    # Two terminals can both see an empty project before either owner publishes its state.
+    directory = paths.home(home) / "launches"
+    directory.mkdir(parents=True, exist_ok=True)
+    key = hashlib.sha256(os.fsencode(projects.resolve(project))).hexdigest()
+    with (directory / f"{key}.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            # A detached native owner inherits the lock for its whole lifetime.
+            if shared:
+                check_shared_start(home, project)
+            raise UnavailableError("Another terminal is starting this project.",
+                                   hint="Wait for startup to finish, then try again.") from exc
+        if shared:
+            check_shared_start(home, project)
+        yield lock
+
+
+def check_shared_start(home: Path, project: Path) -> None:
+    """Leave a native session's robot with its current owner."""
+    if names := native_sessions(home, project, warn=logging.getLogger(__name__).warning):
+        location = [] if home == paths.home() else ["--home", str(home)]
+        check = shlex.join(["openrua", *location, "ps", "--name", names[0]])
+        stop = shlex.join(["openrua", *location, "down", "--name", names[0]])
+        raise UnavailableError(
+            f"Native session {names[0]} may still be using this project's robot.",
+            hint=f"Check it with {check}. When you are ready to release its resources, run {stop}.")
 
 
 @contextmanager

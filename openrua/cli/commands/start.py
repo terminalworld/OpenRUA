@@ -15,6 +15,7 @@ from openrua.cli.preparation import prepare
 from openrua.errors import (ConfigError, NotFound, OpenRUAError, PersonalConfigError,
                              UnavailableError, UsageError)
 from openrua.runner import service, history, live_state, project_setup
+from openrua.runner.control import check_shared_start
 from openrua.runner.limits import LIMITS, limit_flags, limit_overrides
 
 # Command arguments belong here; the service launcher only sees explicit argv.
@@ -221,6 +222,11 @@ def open_history(home: Path, name: str, *, screen=None):
     if not Path(project).is_dir():
         client.reason = 'The original project directory is missing. You can read the saved messages, but you cannot continue this conversation.'
         return client, name
+    try:
+        check_shared_start(home, Path(project))
+    except UnavailableError as exc:
+        client.reason = f"Viewing saved messages. {exc} {exc.hint}"
+        return client, name
     settings = snapshot.get('settings') or {}
     facts['model'] = settings.get('model') or facts.get('model')
     selected = workspace.choose(project, home, **({'screen': screen} if screen else {}))
@@ -313,7 +319,7 @@ def setup_project(args, selected: Path, application=None, *, values=None, models
                             resolve_agent=lambda name: authentication_choices(args.home, [name], project=selected)[name],
                             ready=lambda values: docker_setup.ensure(**({'interact': interact('Docker setup')} if application else {})),
                             check_version=check_version,
-                            save_connect=save_connect,
+                            save_connect=save_connect, check_start=lambda: check_shared_start(args.home, selected),
                             sign_in=lambda values: login.ensure(args.home, values['agent'] or None,
                                                                 values.get('auth_mode', 'native'), **({'interact': interact('Agent sign-in')} if application else {})),
                             resolve_values=lambda incoming: setup_values(selected, incoming),
@@ -375,8 +381,10 @@ def open_interface(args, client, name: str, application=None) -> int:
         return application.perform('Opening interface', lambda: open_interface(args, client, name), native=True)
     if args.gui:
         if getattr(client, 'read_only', False):
-            raise UsageError('This saved conversation is available for viewing only in the terminal. You cannot send messages from this view.',
-                             hint=f'openrua --resume {name} opens its saved messages')
+            location = [] if args.home == paths.home() else ['--home', str(args.home)]
+            view = shlex.join(['openrua', *location, 'history', name, '--all'])
+            raise UsageError('You can read this conversation in the terminal.',
+                             hint=f'Run {view} to view the saved messages without starting the robot.')
         return session.run(argparse.Namespace(home=args.home, name=name, action='web', no_open=False))
     return open_terminal(args.home, client, name, args.tui, **({'application': application} if application else {}))
 
@@ -513,6 +521,7 @@ def _run(args, application=None) -> int:
             return 0
         client, name = result
     else:
+        check_shared_start(args.home, selected)
         validate_values(args.home, values)
         def perform(title, operation, native=False):
             return application.perform(title, operation, native=native) if application else operation()

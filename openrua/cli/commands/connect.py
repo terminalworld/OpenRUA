@@ -21,6 +21,7 @@ from openrua.cli.commands import login, start
 from openrua.config import paths, projects, settings
 from openrua.errors import UsageError
 from openrua.runner import history, service
+from openrua.runner.control import check_shared_start
 from openrua.runner.limits import limit_overrides
 
 
@@ -83,6 +84,7 @@ def run(args) -> int:
     selected = workspace.choose(args.workspace or Path.cwd(), args.home, accept=args.trust_workspace)
     if selected is None:
         return 0
+    check_shared_start(args.home, selected)
     chosen = projects.options(selected, dict(agent=args.agent, model=args.model), relative_to=Path.cwd())
     if sys.stdin.isatty() and sys.stdout.isatty():
         adapter, selected_agent = agent_settings.resolve(args.home, chosen['agent'])

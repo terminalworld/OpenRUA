@@ -23,8 +23,6 @@ from __future__ import annotations
 import argparse
 from contextlib import nullcontext
 from copy import deepcopy
-import fcntl
-import hashlib
 import os
 import signal
 import subprocess
@@ -38,7 +36,7 @@ from openrua.cli.commands import init, login, up as up_command
 from openrua.config import paths, projects
 from openrua.errors import OpenRUAError, UnavailableError, UsageError
 from openrua.runner import history, native_history, project_setup
-from openrua.runner.control import inspect_session, native_sessions, terminal_lock
+from openrua.runner.control import inspect_session, native_sessions, project_start, terminal_lock
 from openrua.runner.limits import add_limit_options, limit_flags, limit_overrides
 
 STARTUP_S = 900    # a first start may build images and boot a simulator
@@ -139,16 +137,7 @@ def _start_robot(args, agent: str | None, prompt: str | None) -> tuple[str, subp
     args.workspace = str(selected)
     if args.name:
         return _launch(args, selected, args.name, agent, prompt)
-    # Two terminals can both see an empty project before either owner publishes its state.
-    directory = paths.home(args.home) / "launches"
-    directory.mkdir(parents=True, exist_ok=True)
-    key = hashlib.sha256(os.fsencode(selected)).hexdigest()
-    with (directory / f"{key}.lock").open("a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
-            raise UnavailableError("Another terminal is starting this project.",
-                                   hint="Wait for startup to finish, then run openrua agent.") from exc
+    with project_start(args.home, selected) as lock:
         if existing := native_sessions(args.home, selected, before_start=True):
             raise UnavailableError("This project already has a session.",
                                    hint=f"Check it with openrua ps --name {existing[0]}.")

@@ -16,6 +16,7 @@ from openrua.config import paths, projects
 from openrua.agents.base import NotSignedIn
 from openrua.errors import AuthError, OpenRUAError, UnavailableError
 from openrua.runner import managed, live_state
+from openrua.runner.control import project_start
 from openrua.robot.cameras import CameraView
 from openrua.runner.connect import ConnectFlow, ConnectRequest, open_connect
 from openrua.sessions.client import write_endpoint
@@ -26,15 +27,16 @@ async def serve(args) -> None:
     from openrua.cli.skill_scheduler import autostart
     autostart(args.home)
     flow = None
-    if getattr(args, "connect", None):
-        request = ConnectRequest(home=args.home, name=args.name, folder=Path(args.connect),
-                                 agent=args.agent, model=args.model, distro=args.distro,
-                                 permissions=args.permissions,
-                                 project=Path(args.workspace))
-        owned = await managed.start(request, open_resources=open_connect)
-        flow = ConnectFlow(owned, request)
-    else:
-        owned = await managed.start(replace(up.robot_request(args), continuing=getattr(args, 'resume_conversation', False)))
+    with project_start(args.home, Path(args.workspace or Path.cwd()), shared=True):
+        if getattr(args, "connect", None):
+            request = ConnectRequest(home=args.home, name=args.name, folder=Path(args.connect),
+                                     agent=args.agent, model=args.model, distro=args.distro,
+                                     permissions=args.permissions,
+                                     project=Path(args.workspace))
+            owned = await managed.start(request, open_resources=open_connect)
+            flow = ConnectFlow(owned, request)
+        else:
+            owned = await managed.start(replace(up.robot_request(args), continuing=getattr(args, 'resume_conversation', False)))
     server = None
     view = None
     published = False

@@ -9,6 +9,14 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+**Resume a shared conversation while a native session is open.** Read
+the saved messages without restarting the robot. New shared conversations
+and connection setup also check for a native session in the project.
+Finish the native session and release its resources before starting shared
+work in that project. Tests cover concurrent startup, recovery, setup and
+separate projects. Explicit native launches and experiments keep their
+existing behavior.
+
 **Check existing shared sessions before a native start.** When a shared
 session in this project may still own the robot, `openrua agent` tells you
 how to check and release it before automatically starting another one.

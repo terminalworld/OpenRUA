@@ -26,6 +26,9 @@ Run [`openrua history`](projects.md#read-a-previous-shared-conversation)
 to read a previous chat without restarting the agent or robot. Use
 `openrua --resume` when you want to continue a shared conversation.
 Resuming a stopped project can start its simulator or drivers again.
+If a native session may still own the robot in this project, you can read
+the messages in the terminal. Run `openrua ps --sessions` in the project
+to find the native session before deciding whether to stop it.
 
 ## Start and connect
 

@@ -685,3 +685,54 @@ def test_restricted_setup_cannot_save_connection_settings_or_reopen_history(tmp_
     monkeypatch.setattr(launcher, "setup", setup)
     monkeypatch.setattr(start.connect, "save_values", lambda *a: pytest.fail("unexpected save"))
     start.setup_project(args(tmp_path, "--internet", "model-only"), tmp_path)
+
+
+def test_resume_keeps_messages_readable_while_native_session_owns_project(tmp_path, monkeypatch):
+    from openrua.runner import live_state
+    from openrua.sessions.core import initial_state
+    from openrua.sessions.store import SQLiteStore
+
+    root = str(Path.cwd())
+    state = initial_state()
+    state['closed'] = True
+    SQLiteStore(tmp_path / 'sandboxes/old/conversation.sqlite', state).close()
+    live_state.save('old', tmp_path, status='stopped', backend='sim', project=root,
+                    workspace=root, agent='codex')
+    live_state.save('desk', tmp_path, status='running', interactive=False, project=root)
+    monkeypatch.setattr(start.service, 'start', lambda *a: pytest.fail('duplicate robot startup'))
+    client, name = start.open_history(tmp_path, 'old')
+    assert name == 'old' and client.read_only
+    assert 'ps --name desk' in client.reason and str(tmp_path) in client.reason
+    with pytest.raises(UsageError) as exc:
+        start.open_interface(args(tmp_path, '--gui'), client, name)
+    assert 'history old --all' in exc.value.hint and str(tmp_path) in exc.value.hint
+
+
+def test_existing_native_owner_is_reported_before_preparing_shared_resources(tmp_path, monkeypatch):
+    from openrua.errors import UnavailableError
+    from openrua.runner import live_state
+
+    live_state.save('desk', tmp_path, project=str(Path.cwd()), interactive=False)
+    monkeypatch.setattr(start, 'prepare', lambda *a, **kw: pytest.fail('unnecessary preparation'))
+    with pytest.raises(UnavailableError, match='Native session desk'):
+        start.run(args(tmp_path, '--gui', '--robot', 'panda', '--sim', 'robosuite'))
+
+
+@pytest.mark.parametrize('action', ['start', 'connect'])
+def test_setup_reports_native_session_before_saving_or_preparing(action, tmp_path):
+    from openrua.runner import live_state
+    from openrua.terminal import launcher
+    live_state.save('desk', tmp_path, project=str(Path.cwd()), interactive=False)
+
+    def screen(data):
+        if data['notice']:
+            assert 'ps --name desk' in data['notice']
+            return {'action': 'quit'}
+        return {'action': action, 'values': data['values']}
+
+    def unexpected(*args):
+        pytest.fail('no project edits or resource preparation')
+
+    launcher.setup({}, {}, 'config', unexpected, unexpected, unexpected, {}, unexpected, unexpected,
+                   screen, connect=unexpected, save_connect=unexpected,
+                   check_start=lambda: start.check_shared_start(tmp_path, Path.cwd()))

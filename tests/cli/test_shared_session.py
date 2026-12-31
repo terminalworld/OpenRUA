@@ -358,3 +358,37 @@ def test_missing_retained_records_fail_without_creating_a_database(tmp_path):
     with pytest.raises(UnavailableError, match='cannot read retained records'):
         session.run(args)
     assert not (tmp_path / 'sandboxes/missing').exists()
+
+
+@pytest.mark.parametrize("options", [[], ["--resume-conversation"], ["--connect", "."]])
+def test_shared_owner_checks_native_startup_and_project_before_resources(tmp_path, monkeypatch, options):
+    import asyncio
+    from openrua.cli.commands import serve
+    from openrua.runner import live_state
+    from openrua.runner.control import project_start
+
+    project = tmp_path / "work"
+    project.mkdir()
+    args = build_parser().parse_args(["--home", str(tmp_path), "serve", "--name", "chat",
+                                      "--workspace", str(project), *options])
+    class Started(Exception):
+        pass
+
+    async def reached_owner(*args, **kwargs):
+        raise Started
+
+    monkeypatch.setattr(serve.managed, "start", reached_owner)
+    with project_start(tmp_path, project), pytest.raises(UnavailableError, match="Another terminal"):
+        asyncio.run(serve.serve(args))
+    live_state.save("desk", tmp_path, project=str(project), interactive=False)
+    with pytest.raises(UnavailableError, match="Native session desk"):
+        asyncio.run(serve.serve(args))
+    with project_start(tmp_path, project), pytest.raises(UnavailableError, match="Native session desk"):
+        asyncio.run(serve.serve(args))
+    live_state.stopped("desk", tmp_path)
+    broken = tmp_path / "sandboxes/broken"
+    broken.mkdir()
+    (broken / "control.json").touch()
+    live_state.save("other", tmp_path, project=str(tmp_path / "elsewhere"), interactive=False)
+    with pytest.raises(Started):
+        asyncio.run(serve.serve(args))
