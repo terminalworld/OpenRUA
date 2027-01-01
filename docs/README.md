@@ -42,7 +42,7 @@ read_when:
 
 - [Robots, simulators and benchmarks](environments.md): supported environments and selection options.
 - [Reusable methods](skills.md): project skills, review reports and recurring reviews.
-- [Kimi Code](agents/kimi.md) and [ZCode](agents/zcode.md): preview support and authentication limits.
+- [Supported agents](../README.md#supported-agents) and [how to sign in](install.md#your-agents-login).
 - [Paper results](results.md): benchmark scope and the full model comparison.
 - [Project news](news.md): dated announcements.
 

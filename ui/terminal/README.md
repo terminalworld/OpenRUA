@@ -16,11 +16,12 @@ items have local surfaces. Unknown appearance uses the terminal palette, and
 
 ## Start
 
-The terminal comes with the package; all interaction uses the keyboard:
+Open the shared chat interface with `openrua --shared`. Plain `openrua` opens
+[your coding agent's terminal](../../docs/projects.md#start-directly-in-your-coding-agents-terminal).
 
 ```sh
 pip install -U openrua
-openrua
+openrua --shared
 ```
 
 The wheel includes the frontend, its dependency resources and a packaged Node
@@ -113,7 +114,7 @@ pip install -e '.[dev]' build
 npm ci --prefix ui/terminal --ignore-scripts
 npm test --prefix ui/terminal
 python scripts/terminal_assets.py prepare
-openrua
+openrua --shared
 ```
 
 Frontend developers need Node 22.19 or newer for npm. Re-run asset preparation
