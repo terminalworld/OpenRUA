@@ -43,9 +43,9 @@ uses execution feedback to continue the task.
 
 ## <img src="docs/media/fluent/sparkles.svg" width="30" height="24" alt="">News
 
-- **New on main** · **OpenRUA now supports [leading coding agents](#supported-agents)**,
+- **2027-01-01:** **OpenRUA now supports [leading coding agents](#supported-agents)**,
   including DeepSeek Harness, OpenCode, Qwen Code and MiniMax Code.
-  [Try the new terminal previews](docs/install.md#sign-in-inside-the-sandbox).
+  [Install from source](docs/install.md#sign-in-inside-the-sandbox) to try them.
 - **2026-12-31:** **Choose your agent’s own terminal.** Run `openrua` to choose
   Claude Code, Codex, Kimi Code, ZCode, Mistral Vibe or Google Antigravity.
   ([v0.43.0](https://github.com/terminalworld/OpenRUA/releases/tag/v0.43.0))
@@ -160,19 +160,22 @@ result. It works through the robot's native interfaces. See
 | [Codex](https://github.com/openai/codex) | `openrua agent codex` | Supported |
 | [Kimi Code](docs/agents/kimi.md) | `openrua agent kimi` | Preview |
 | [ZCode](docs/agents/zcode.md) | `openrua agent zcode` | Preview |
-| [Mistral Vibe](docs/agents/vibe.md) | `openrua agent vibe` | Terminal preview |
-| [Google Antigravity](docs/agents/agy.md) | `openrua agent agy` | Terminal preview |
-| DeepSeek Harness | `openrua agent deepseek` | Preview on `main` |
-| OpenCode | `openrua agent opencode` | Preview on `main` |
-| Qwen Code | `openrua agent qwen` | Preview on `main` |
-| MiniMax Code | `openrua agent mcode` | Preview on `main` |
-| Grok Build | `openrua agent grok` | Preview on `main` |
-| Pi | `openrua agent pi` | Preview on `main` |
-| GitHub Copilot CLI | `openrua agent copilot` | Preview on `main` |
+| [Mistral Vibe](docs/agents/vibe.md) | `openrua agent vibe` | Preview |
+| [Google Antigravity](docs/agents/agy.md) | `openrua agent agy` | Preview |
+| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | `openrua agent deepseek` | Preview |
+| [OpenCode](https://github.com/anomalyco/opencode) | `openrua agent opencode` | Preview |
+| [Qwen Code](https://github.com/QwenLM/qwen-code) | `openrua agent qwen` | Preview |
+| [MiniMax Code](https://github.com/MiniMax-AI/minimax-code) | `openrua agent mcode` | Preview |
+| [Grok Build](https://x.ai/build) | `openrua agent grok` | Preview |
+| [Pi](https://github.com/earendil-works/pi/tree/main/packages/coding-agent) | `openrua agent pi` | Preview |
+| [GitHub Copilot CLI](https://github.com/github/copilot-cli) | `openrua agent copilot` | Preview |
+
+OpenRUA 0.43.0 includes the first six agents. For the other seven,
+[install from source](docs/install.md#sign-in-inside-the-sandbox) and sign in
+through the agent’s terminal. DeepSeek Harness uses a community TUI.
 
 Mistral Vibe requires a Mistral API key and Google Antigravity requires a Gemini API key.
-For [previews on `main`](docs/install.md#sign-in-inside-the-sandbox), install from source
-and sign in through the agent’s terminal. DeepSeek Harness uses a community TUI.
+Both support only the native terminal in OpenRUA.
 
 Model and permission choices follow the selected agent. Run `openrua agents`
 to see which agents support shared chat and recorded tasks. You can also
