@@ -1,0 +1,20 @@
+name: pi
+title: Pi (preview)
+default_model: Pi default
+binary: pi
+version: 1.12.0
+entry_point: native
+prepare: >-
+  apt-get update && apt-get install -y --no-install-recommends curl ca-certificates git
+  && curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+  && apt-get install -y --no-install-recommends nodejs
+  && rm -rf /var/lib/apt/lists/*
+prepare_check: node -e 'const [major,minor] = process.versions.node.split(/[.]/).map(Number); if (!(major === 22 && minor >= 19 || major >= 24 && major <= 26)) process.exit(1)' && npm --version && git --version
+install: >-
+  if ! (fd --version && rg --version); then
+  apt-get update && apt-get install -y --no-install-recommends ripgrep fd-find
+  && (fd --version || ln -s /usr/bin/fdfind /usr/local/bin/fd)
+  && rm -rf /var/lib/apt/lists/*; fi
+  && env HOME=/root XDG_CACHE_HOME=/root/.cache npm_config_cache=/root/.npm npm install --prefix /opt/openrua-pi @earendil-works/pi-coding-agent@{version} --ignore-scripts
+  && ln -sf /opt/openrua-pi/node_modules/.bin/pi /usr/local/bin/pi
+version_argv: [pi, --version]

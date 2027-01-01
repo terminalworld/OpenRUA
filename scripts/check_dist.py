@@ -84,15 +84,15 @@ def terminal_smoke(executable: Path, home: Path, environment: dict, manifest: Pa
         wait(b'Choose your coding agent')
         if not entry:
             for title in (b'Claude Code', b'Codex', b'Google Antigravity', b'GitHub Copilot CLI',
-                          b'Gemini CLI', b'Grok Build', b'Kimi Code', b'OpenCode'):
+                          b'Gemini CLI', b'Grok Build', b'Kimi Code', b'MiniMax Code'):
                 wait(title)
             key(b'1')
-            key(b'1')
+            key(b'3')
             wait(b'ZCode')
             key(b'\r')
             wait(b'Open ZCode')
             key(b'\x1b')
-            for title in (b'Qwen Code', b'Mistral Vibe', b'ZCode'):
+            for title in (b'OpenCode', b'Pi (preview)', b'Qwen Code', b'Mistral Vibe', b'ZCode'):
                 wait(title)
             key(b'1')
             key(b'\r')
@@ -365,6 +365,7 @@ for path in ('main.py', 'ros/launch/panda.srdf', 'ros/launch/moveit.launch.py'):
 for path in ('sandbox/workspace/README.md', 'configs/agents/codex.yaml',
              'configs/agents/kimi.yaml', 'configs/agents/zcode.yaml',
              'configs/agents/copilot.yaml', 'configs/agents/gemini.yaml', 'configs/agents/grok.yaml',
+             'configs/agents/pi.yaml', 'configs/agents/mcode.yaml',
              'configs/agents/opencode.yaml', 'configs/agents/qwen.yaml', 'plugins/agents/native.py',
              'configs/agents/agy.yaml', 'configs/agents/vibe.yaml',
              'plugins/agents/kimi_server.py', 'terminal/assets/src/update.mjs',

@@ -43,8 +43,9 @@ uses execution feedback to continue the task.
 
 ## <img src="docs/media/fluent/sparkles.svg" width="30" height="24" alt="">News
 
-- **New on main:** **One robot project, [11 coding agents](#supported-agents).**
-  GitHub Copilot CLI, Gemini CLI, Grok Build, OpenCode and Qwen Code join as
+- **New on main:** **One robot project, [13 coding agents](#supported-agents).**
+  GitHub Copilot CLI, Gemini CLI, Grok Build, MiniMax Code, OpenCode, Pi and
+  Qwen Code join as
   [native terminal previews](docs/install.md#sign-in-inside-the-sandbox).
   [Switch agents](docs/projects.md#switch-agents-without-restarting-the-robot)
   and keep the same simulation running.
@@ -165,7 +166,7 @@ result. It works through the robot's native interfaces. See
 | [Mistral Vibe](docs/agents/vibe.md) | Native terminal preview (`--agent vibe`, Mistral API key) |
 | [Google Antigravity](docs/agents/agy.md) | Native terminal preview (`--agent agy`, Gemini API key) |
 
-**New on main** · [Five more native terminal previews](docs/install.md#sign-in-inside-the-sandbox)
+**New on main** · [Seven more native terminal previews](docs/install.md#sign-in-inside-the-sandbox)
 are available from source. Sign in inside the agent’s terminal.
 
 | Agent | Open in your project |
@@ -173,7 +174,9 @@ are available from source. Sign in inside the agent’s terminal.
 | GitHub Copilot CLI | `openrua agent copilot` |
 | Gemini CLI | `openrua agent gemini` |
 | Grok Build | `openrua agent grok` |
+| MiniMax Code | `openrua agent mcode` |
 | OpenCode | `openrua agent opencode` |
+| Pi | `openrua agent pi` |
 | Qwen Code | `openrua agent qwen` |
 
 Model and permission choices follow the selected agent. Run `openrua agents`

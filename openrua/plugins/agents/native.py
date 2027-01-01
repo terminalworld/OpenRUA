@@ -7,6 +7,7 @@ _PROMPT_FLAGS = {
     "gemini": "--prompt-interactive",
     "grok": None,
     "opencode": "--prompt",
+    "pi": None,
     "qwen": "--prompt-interactive",
 }
 
@@ -28,8 +29,18 @@ class NativeTerminal(Agent):
             raise ValueError("Choose settings in the native terminal.")
         argv = [*self.exec_argv(sandbox, ["-e", "HOME=/home/robot"], interactive=True), self.binary]
         if model and model != self.default_model:
-            argv.append("--model=" + model)
+            if self.binary == "pi":
+                if model.startswith("-"):
+                    raise ValueError("Choose a Pi model name or provider/model.")
+                argv.extend(["--model", model])
+            else:
+                argv.append("--model=" + model)
         if prompt:
+            # MCode can dispatch a subcommand even after --. Pi expands @files.
+            if self.binary == "mcode":
+                raise ValueError("Open MiniMax Code with openrua agent mcode and type your message there.")
+            if self.binary == "pi" and prompt.startswith("@"):
+                raise ValueError("Pi treats @ as a file reference. Type this message directly in Pi.")
             if flag := _PROMPT_FLAGS[self.binary]:
                 argv.append(flag + "=" + prompt)
             else:
