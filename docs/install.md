@@ -67,7 +67,7 @@ required. Rendering recorded demo videos still needs the `demo` extra:
 Choose a [coding agent](../README.md#supported-agents) and use its own sign-in
 method. For Claude Code and Codex, you can use a Claude or ChatGPT subscription
 or an [API key](#explicit-api-authentication). For GitHub Copilot CLI, Gemini
-CLI, Grok Build, OpenCode or Qwen Code, [sign in inside the sandbox](#sign-in-inside-the-sandbox).
+CLI, Grok Build, MiniMax Code, OpenCode, Pi or Qwen Code, [sign in inside the sandbox](#sign-in-inside-the-sandbox).
 
 ### Claude Code and Codex
 
@@ -131,8 +131,15 @@ DeepSeek Harness is a separate agent.
 | GitHub Copilot CLI | `openrua agent copilot` | Review project trust and follow the GitHub sign-in prompt. |
 | Gemini CLI | `openrua agent gemini` | Review project trust. Check [account eligibility](https://github.com/google-gemini/gemini-cli) for this CLI. |
 | Grok Build | `openrua agent grok` | Follow the sign-in prompt. It can take a moment to appear. |
+| MiniMax Code | `openrua agent mcode` | Run `/login`, then type your first message in the terminal. |
+| Pi | `openrua agent pi` | Run `/login` and pick a provider. |
 | OpenCode | `openrua agent opencode` | Run `/connect` to choose a provider. |
 | Qwen Code | `openrua agent qwen` | Choose an account or provider. |
+
+Review the agent's permissions before giving it a task. MiniMax Code starts
+in Auto mode. [Pi can run tools without asking first](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/security.md).
+Try it in simulation first. Pi treats a leading `@` in a command line
+message as a file reference. Type these messages in Pi instead.
 
 OpenRUA installs the CLI in the sandbox. It does not import your host login.
 The agent can read files in your project. Keep secrets out of project files.

@@ -9,7 +9,7 @@ from openrua.runner import handoff, live
 
 @pytest.mark.parametrize("name, flag", [
     ("copilot", "--interactive"), ("gemini", "--prompt-interactive"),
-    ("grok", None), ("opencode", "--prompt"), ("qwen", "--prompt-interactive"),
+    ("grok", None), ("mcode", None), ("opencode", "--prompt"), ("pi", None), ("qwen", "--prompt-interactive"),
 ])
 def test_native_terminal(name, flag, tmp_path, capsys):
     agent, settings, key, source = handoff.selection(tmp_path, name, None)
@@ -22,7 +22,13 @@ def test_native_terminal(name, flag, tmp_path, capsys):
                     "-e", "HOME=/home/robot", "box", name]
     prompt = "--help $(echo test)\nread the project"
     tail = [flag + "=" + prompt] if flag else ["--", prompt]
-    assert agent.interactive_argv("box", "custom", "", prompt=prompt) == base + ["--model=custom", *tail]
+    model = ["--model", "custom"] if name == "pi" else ["--model=custom"]
+    if name == "mcode":
+        assert agent.interactive_argv("box", "custom", "") == base + model
+        with pytest.raises(ValueError, match="type your message"):
+            agent.interactive_argv("box", "", "", prompt="update")
+    else:
+        assert agent.interactive_argv("box", "custom", "", prompt=prompt) == base + model + tail
     assert not agent.history_mount
     assert agent.resume_argv("box", "", "") is None
     with pytest.raises(UsageError):
@@ -49,3 +55,11 @@ def test_unsupported_limits_fail_before_network_or_robot_setup(tmp_path, monkeyp
     with pytest.raises(UsageError, match="cannot"):
         live.open_robot(request)
     assert not list(tmp_path.iterdir())
+
+
+def test_pi_keeps_opening_messages_separate_from_files_and_flags():
+    pi = agents.get("pi")
+    with pytest.raises(ValueError, match="file reference"):
+        pi.interactive_argv("box", "", "", prompt="@file")
+    with pytest.raises(ValueError, match="model name"):
+        pi.interactive_argv("box", "--print", "")
