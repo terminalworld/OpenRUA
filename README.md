@@ -43,29 +43,30 @@ uses execution feedback to continue the task.
 
 ## <img src="docs/media/fluent/sparkles.svg" width="30" height="24" alt="">News
 
-- **New on main:** **One robot project, [13 coding agents](#supported-agents).**
-  GitHub Copilot CLI, Gemini CLI, Grok Build, MiniMax Code, OpenCode, Pi and
-  Qwen Code join as
-  [native terminal previews](docs/install.md#sign-in-inside-the-sandbox).
-  [Switch agents](docs/projects.md#switch-agents-without-restarting-the-robot)
-  and keep the same simulation running.
-- **2026-12-31:** **Choose your agent’s own terminal.** Run `openrua` to choose
-  Claude Code, Codex, Kimi Code, ZCode, Mistral Vibe or Google Antigravity.
-  ([v0.43.0](https://github.com/terminalworld/OpenRUA/releases/tag/v0.43.0))
-- **2026-12-30:** **Your coding project is your robot workspace.** Set up a real
-  or simulated robot, write programs and run experiments from the same project.
-  Reuse the same programs in Claude Code and Codex.
-  ([Try it](docs/projects.md) · [v0.36.0](https://github.com/terminalworld/OpenRUA/releases/tag/v0.36.0))
-- **2026-12-17:** 🎉 **Our paper, *OpenRUA: Robot-Use Agents Are Zero-Shot Visuomotor Policies*, has been accepted to ICLR 2027!**
-  ([arXiv:2610.02459](https://arxiv.org/abs/2610.02459))
+**One robot project. [13 coding agents.](#supported-agents)**
+
+Ask Codex to write a camera check, then [switch to Claude Code](docs/projects.md#switch-agents-without-restarting-the-robot)
+to run it without restarting the simulation. Six agents ship with OpenRUA 0.43.0.
+[Try seven more on `main`](docs/install.md#sign-in-inside-the-sandbox).
+
+- **Dec 31, 2026** · [OpenRUA 0.43.0](https://github.com/terminalworld/OpenRUA/releases/tag/v0.43.0)
+  now opens your agent’s own terminal by default.
+- **Dec 30, 2026** · **[Your coding project is your robot workspace.](docs/projects.md)**
+  Keep programs, observations and experiments together, from simulation to hardware.
+  [v0.36.0](https://github.com/terminalworld/OpenRUA/releases/tag/v0.36.0)
+- **Dec 17, 2026** · 🎉 Our paper, [*OpenRUA: Robot-Use Agents Are Zero-Shot Visuomotor Policies*](https://arxiv.org/abs/2610.02459),
+  was accepted to **ICLR 2027**!
+- **Nov 16, 2026** · 🦾 OpenRUA **solved 23 of 30 trials** across 10 tabletop tasks
+  on a real Franka Panda, directly over ROS&nbsp;2 with no task-specific training or
+  sim-to-real code. [Videos and execution traces](https://anon-openrua.github.io/)
+
+<details>
+<summary>Earlier announcements</summary>
+
 - **2026-11-30:** **The OpenRUA website is live at [openrua.sh](https://openrua.sh)**,
   with the launch film, an interactive ROS&nbsp;2 studio, and a selector
   for supported agents, robots, simulators and benchmarks.
   ([v0.33.2](https://github.com/terminalworld/OpenRUA/releases/tag/v0.33.2))
-- **2026-11-16:** 🦾 **Zero-shot real-robot evaluation on Franka Panda:**
-  OpenRUA solved **23/30** trials across 10 tabletop manipulation tasks
-  directly over ROS&nbsp;2, with no task-specific training or sim-to-real code.
-  ([Videos &amp; execution traces](https://anon-openrua.github.io/))
 - **2026-10-30:** Recorded trials now export per-camera MP4 videos automatically
   (with configurable `--record-fps` and `--record-wait`), while Kimi Code and
   ZCode support native API provider manifests.
@@ -93,7 +94,9 @@ uses execution feedback to continue the task.
   simulated or real.
   ([v0.0.7](https://github.com/terminalworld/OpenRUA/releases/tag/v0.0.7))
 
-[More project news](docs/news.md) · [All release changes](CHANGELOG.md)
+</details>
+
+[All news](docs/news.md) · [Changelog](CHANGELOG.md)
 
 ## <img src="docs/media/fluent/rocket.svg" width="30" height="24" alt="">Quick start
 
@@ -157,31 +160,49 @@ result. It works through the robot's native interfaces. See
 
 ## <img src="docs/media/fluent/laptop.svg" width="30" height="24" alt="">Supported agents
 
-| Agent | Status |
-|---|---|
-| [Claude Code](https://claude.com/claude-code) | Supported (`--agent claude-code`) |
-| [Codex](https://github.com/openai/codex) | Supported (`--agent codex`) |
-| [Kimi Code](docs/agents/kimi.md) | Preview (`--agent kimi`) |
-| [ZCode](docs/agents/zcode.md) | Preview (`--agent zcode`) |
-| [Mistral Vibe](docs/agents/vibe.md) | Native terminal preview (`--agent vibe`, Mistral API key) |
-| [Google Antigravity](docs/agents/agy.md) | Native terminal preview (`--agent agy`, Gemini API key) |
+Run `openrua` to choose an agent, or start directly with `openrua agent codex`.
+Each agent keeps its own model and permission controls. You can
+[switch agents](docs/projects.md#switch-agents-without-restarting-the-robot)
+without moving your files or restarting the simulator.
 
-**New on main** · [Seven more native terminal previews](docs/install.md#sign-in-inside-the-sandbox)
-are available from source. Sign in inside the agent’s terminal.
+| Availability | Native terminals |
+|---|---|
+| **Supported** | [Claude Code](https://claude.com/claude-code) · [Codex](https://github.com/openai/codex) |
+| **Preview** | [Kimi Code](docs/agents/kimi.md) · [ZCode](docs/agents/zcode.md) · [Google Antigravity](docs/agents/agy.md) · [Mistral Vibe](docs/agents/vibe.md) |
+| [Preview on `main`](docs/install.md#sign-in-inside-the-sandbox) | OpenCode · Qwen Code · MiniMax Code · Grok Build · Pi · GitHub Copilot CLI · Gemini CLI |
+
+[Shared chat](docs/terminal.md) and [recorded tasks](docs/projects.md#run-a-task-without-the-interactive-interface)
+are available with Claude Code, Codex, Kimi Code and ZCode.
+
+<details>
+<summary>How to start each agent</summary>
+
+To choose an agent for shared chat, use `--agent`, as in `openrua --shared --agent codex`.
+
+Google Antigravity requires a Gemini API key and Mistral Vibe requires a Mistral API key.
+For the seven [previews on `main`](docs/install.md#sign-in-inside-the-sandbox),
+install from source and sign in inside the sandbox. Save your work in the project
+before switching agents. Removing the sandbox also removes logins and chats stored only inside it.
 
 | Agent | Open in your project |
 |---|---|
+| Claude Code | `openrua agent claude-code` |
+| Codex | `openrua agent codex` |
+| Kimi Code | `openrua agent kimi` |
+| ZCode | `openrua agent zcode` |
+| Google Antigravity | `openrua agent agy` |
+| Mistral Vibe | `openrua agent vibe` |
+| OpenCode | `openrua agent opencode` |
+| Qwen Code | `openrua agent qwen` |
+| MiniMax Code | `openrua agent mcode` |
+| Grok Build | `openrua agent grok` |
+| Pi | `openrua agent pi` |
 | GitHub Copilot CLI | `openrua agent copilot` |
 | Gemini CLI | `openrua agent gemini` |
-| Grok Build | `openrua agent grok` |
-| MiniMax Code | `openrua agent mcode` |
-| OpenCode | `openrua agent opencode` |
-| Pi | `openrua agent pi` |
-| Qwen Code | `openrua agent qwen` |
 
-Model and permission choices follow the selected agent. Run `openrua agents`
-to see which agents support shared chat and recorded tasks. You can also
-[bring another coding agent](docs/agents.md).
+</details>
+
+Run `openrua agents` to see what your installation supports, or [bring another coding agent](docs/agents.md).
 
 ## <img src="docs/media/fluent/robot.svg" width="30" height="24" alt="">Supported robots
 
