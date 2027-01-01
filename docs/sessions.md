@@ -388,10 +388,10 @@ motor enable state and physical power depend on its driver and shutdown command.
 The interface cannot infer these states from a closed session. Likewise, software
 stop latches and controller activation need verification after restarting a driver.
 
-`up` and `agent` retain their original native-terminal mode. Opening a
-second raw agent inside a managed session is refused because it would bypass
-the shared queue. A native terminal attached to the *same managed conversation*
-is not yet supported; the structured chat is the shared-input path today.
+To join an existing shared conversation, run `openrua --name NAME` in the
+terminal or `openrua --gui --name NAME` for the browser.
+OpenRUA keeps native terminals in separate sessions so every message in a
+shared conversation goes through the same queue.
 
 ## Local API and access
 

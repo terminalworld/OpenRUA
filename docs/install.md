@@ -14,7 +14,7 @@ read_when:
 |---|---|
 | OS | Linux, with [Docker](#docker) (or rootless Podman providing the `docker` command: [podman.md](podman.md)) |
 | Python | 3.10 or newer on the host; everything else (ROS 2, the simulators, the agent CLIs) lives in the images |
-| Agent | For chat, [sign in to Claude Code or Codex](#your-agents-login) with a subscription or an API key. The [two camera walkthrough](../examples/first-view.md) works without an agent login. |
+| Agent | [Sign in to your coding agent](#your-agents-login) using its account or API settings. The [two camera walkthrough](../examples/first-view.md) works without an agent login. |
 
 ## Docker
 
@@ -45,11 +45,10 @@ Run `openrua` in a new or existing project to open the selected coding
 agent's terminal. Choose a simulation or an existing robot configuration
 on first use. To connect new hardware, start with `openrua connect`.
 
-**Upgrading an existing project?** Your files and earlier chats stay in
-place. Use `openrua --shared` for the previous interface, `openrua --resume`
-to continue a shared chat, or `openrua history` to read it without starting
-the robot. Use `openrua --gui` for the browser. For native conversations,
-see [continuing your work](projects.md#continue-your-work).
+To [continue a conversation in your agent's terminal](projects.md#continue-your-work),
+use the agent's own history. For shared chat, run `openrua --shared` in the
+terminal or `openrua --gui` in the browser. Use `openrua --resume` to continue
+a shared chat or `openrua history` to read it without starting the robot.
 
 Guided setup saves the environment selection in the project's
 `.openrua/settings.json`. See [robot projects](projects.md) for settings and file locations.
@@ -58,16 +57,19 @@ example, or [First task in simulation](../examples/first-task.md) for one task
 with `openrua exec` and the agent's original terminal.
 
 `openrua --help` lists commands and startup options; [cli.md](cli.md) has every
-flag. The old `[tui]` extra remains accepted for compatibility but is no longer
-required. Rendering recorded demo videos still needs the `demo` extra:
+flag. To render recorded demos as videos, install the `demo` extra with
 `pip install 'openrua[demo]'`.
 
 ## Your agent's login
 
 Choose a [coding agent](../README.md#supported-agents) and use its own sign-in
 method. For Claude Code and Codex, you can use a Claude or ChatGPT subscription
-or an [API key](#explicit-api-authentication). For DeepSeek Harness, GitHub Copilot CLI,
-Grok Build, MiniMax Code, OpenCode, Pi or Qwen Code, [sign in inside the sandbox](#sign-in-inside-the-sandbox).
+or an [API key](#explicit-api-authentication).
+
+- [Kimi Code](agents/kimi.md) and [ZCode](agents/zcode.md) use their own login or provider settings.
+- [Mistral Vibe](agents/vibe.md) uses a Mistral API key and [Google Antigravity](agents/agy.md) uses a Gemini API key.
+- For DeepSeek Harness, GitHub Copilot CLI, Grok Build, MiniMax Code, OpenCode, Pi or Qwen Code,
+  [sign in inside the sandbox](#sign-in-inside-the-sandbox).
 
 ### Claude Code and Codex
 
@@ -113,8 +115,7 @@ or retry failed robot instructions after authentication failure.
 
 ### Sign in inside the sandbox
 
-These terminal previews are included in OpenRUA 0.43.1. [Install or upgrade OpenRUA](#the-package),
-then run this command in an empty project directory.
+To try Qwen Code with a simulated Panda, run this command in an empty project directory.
 
 ```bash
 openrua agent qwen
@@ -528,7 +529,6 @@ docker image rm $(docker image ls -q 'openrua-*')
 
 ## Keyboard terminal
 
-The ordinary install includes the Pi terminal and its runtime:
-`pip install -U openrua`, then `openrua`. No separate Node/npm install is needed.
-`[pi]` and `[tui]` remain empty compatibility extras. Textual has been removed.
-See the [keyboard guide](terminal.md). Linux x86_64 is the tested distribution path.
+Run `openrua --shared` to open [shared terminal chat](terminal.md).
+OpenRUA includes the terminal runtime, so you can use it without installing
+Node.js or npm. We tested the package on Linux x86_64.

@@ -94,8 +94,7 @@ OpenRUA loads the manifest's shared-chat and authentication capabilities before
 showing its options. An invalid path returns to setup with an error; selecting
 an agent alone does not save defaults, start resources, or call a model. Unsaved
 model and authentication edits are retained separately when switching agents.
-Experimental plugins still require the installation and validation steps in
-their own guides and are not added to the default agent list.
+For external plugins, follow the author's installation and validation instructions.
 See [API configuration](install.md#explicit-api-authentication) for CLI commands
 and file permissions. Local checks do not call a model or verify account quota.
 
@@ -133,7 +132,7 @@ directly. Explicit `--name NAME` still starts or connects to that named session.
 `openrua --name NAME` also opens this keyboard interface for an
 existing service. `--gui` selects the browser;
 `openrua up` starts the environment and `openrua agent` opens the native
-coding agent terminal. There is no Textual fallback. Startup failures keep their logs in `~/.openrua/launches/NAME/`.
+coding agent terminal. OpenRUA saves startup failure logs in `~/.openrua/launches/NAME/`.
 
 ## Work in the conversation
 

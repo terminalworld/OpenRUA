@@ -43,9 +43,9 @@ uses execution feedback to continue the task.
 
 ## <img src="docs/media/fluent/sparkles.svg" width="30" height="24" alt="">News
 
-- **2027-01-01:** **OpenRUA now supports [seven more coding agents](#supported-agents).**
-  Try DeepSeek Harness, OpenCode, Qwen Code, MiniMax Code, Grok Build, Pi or GitHub Copilot CLI.
-  ([v0.43.1](https://github.com/terminalworld/OpenRUA/releases/tag/v0.43.1))
+- **2027-01-01:** **OpenRUA now supports** DeepSeek Harness, OpenCode, Qwen Code,
+  MiniMax Code, Grok Build, Pi and GitHub Copilot CLI.
+  ([All agents](#supported-agents) · [v0.43.1](https://github.com/terminalworld/OpenRUA/releases/tag/v0.43.1))
 - **2026-12-31:** **OpenRUA now supports native terminals** for Claude Code, Codex, Kimi Code,
   ZCode, Mistral Vibe and Google Antigravity. Running `openrua` opens your agent’s terminal by default.
   ([v0.43.0](https://github.com/terminalworld/OpenRUA/releases/tag/v0.43.0))
@@ -170,15 +170,10 @@ result. It works through the robot's native interfaces. See
 | [Pi](https://github.com/earendil-works/pi/tree/main/packages/coding-agent) | `openrua agent pi` | Preview |
 | [GitHub Copilot CLI](https://github.com/github/copilot-cli) | `openrua agent copilot` | Preview |
 
-Run `openrua` to choose an agent. The [seven new previews](docs/install.md#sign-in-inside-the-sandbox)
-let you sign in through the agent’s terminal. DeepSeek Harness uses a community TUI.
-
-Mistral Vibe requires a Mistral API key and Google Antigravity requires a Gemini API key.
-Both support only the native terminal in OpenRUA.
-
-Model and permission choices follow the selected agent. Run `openrua agents`
-to see which agents support shared chat and recorded tasks. You can also
-[bring another coding agent](docs/agents.md).
+Run `openrua` to choose an agent or use a command above to open its terminal directly.
+See [how to sign in](docs/install.md#your-agents-login) and run `openrua agents`
+to see which agents support shared chat, batch tasks and resuming conversations.
+You can also [bring another coding agent](docs/agents.md).
 
 ## <img src="docs/media/fluent/robot.svg" width="30" height="24" alt="">Supported robots
 

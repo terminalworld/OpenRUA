@@ -244,7 +244,7 @@ stopped session and its retained materials, run `openrua clean --name chat-demo`
   stopped owner or prove that a startup still in progress has failed.
 
 For CLI editing, input replies, recovery limits and API details, see the
-[shared session manual](../docs/sessions.md). To use the agent's original
-interactive terminal, follow [First task](first-task.md) with a separate
-session. Attaching that original terminal to this same shared conversation is
-not yet supported.
+[shared session manual](../docs/sessions.md). To work in
+[the agent's own terminal](first-task.md#1a-the-agents-own-terminal),
+start a separate session. You can reuse the project files, but each session
+has its own conversation.
