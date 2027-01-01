@@ -113,8 +113,8 @@ or retry failed robot instructions after authentication failure.
 
 ### Sign in inside the sandbox
 
-**Preview on main.** Follow the [source setup](../CONTRIBUTING.md#setting-up)
-including terminal asset preparation. In an empty project directory, run
+These terminal previews are included in OpenRUA 0.43.1. [Install or upgrade OpenRUA](#the-package),
+then run this command in an empty project directory.
 
 ```bash
 openrua agent qwen

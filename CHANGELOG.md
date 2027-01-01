@@ -7,10 +7,12 @@ removed, a default that changes what a run does, an incompatible plugin
 contract) raises b; any other release raises c. Changes collect under
 Unreleased until a release is cut, and the release decides its number.
 
-## Unreleased
+## 0.43.1
+
+**OpenRUA now supports seven more coding agents in their native terminals (preview).**
 
 * Choose DeepSeek Harness, GitHub Copilot CLI, Grok Build, MiniMax Code, OpenCode,
-  Pi or Qwen Code in a new project, or run [`openrua agent qwen`](docs/install.md#sign-in-inside-the-sandbox)
+  Pi or Qwen Code in a new project, or run [`openrua agent qwen`](https://github.com/terminalworld/OpenRUA/blob/v0.43.1/docs/install.md#sign-in-inside-the-sandbox)
   to try one directly. Sign in through the agent in the sandbox. If you
   choose DeepSeek Harness or MiniMax Code, type your first message in its terminal.
   DeepSeek Harness pairs the official CLI with the community dsh-pi-tui frontend.
@@ -23,7 +25,7 @@ Unreleased until a release is cut, and the release decides its number.
   to see the available choices. Replace the project default with
   `openrua config set --agent deepseek` and verify it with `openrua config check`.
   For a personal default, use `openrua config set --user --agent deepseek`.
-  [Google Antigravity](docs/agents/agy.md) still accepts a Gemini API key.
+  [Google Antigravity](https://github.com/terminalworld/OpenRUA/blob/v0.43.1/docs/agents/agy.md) still accepts a Gemini API key.
 * In lists with ten or more choices, type the number and press Enter.
   You can also use the arrow keys and Enter.
 
