@@ -1,0 +1,25 @@
+name: deepseek
+title: DeepSeek Harness (preview, community TUI)
+default_model: DeepSeek default
+binary: dsh
+version: 0.4.0-rc.2
+entry_point: native
+prepare: >-
+  apt-get update && apt-get install -y --no-install-recommends curl ca-certificates git
+  && curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+  && apt-get install -y --no-install-recommends nodejs
+  && rm -rf /var/lib/apt/lists/*
+prepare_check: node -e 'if (parseInt(process.versions.node) < 22) process.exit(1)' && npm --version && git --version
+install: >-
+  env HOME=/root XDG_CACHE_HOME=/root/.cache npm_config_cache=/root/.npm
+  npm install --prefix /opt/openrua-deepseek --ignore-scripts
+  node-linux-$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/')@24.22.3
+  @deepseek-ai/dsh@{version} @xmoon76/dsh-pi-tui@0.8.0
+  && sed -i '1c#!/opt/openrua-deepseek/node_modules/.bin/node' /opt/openrua-deepseek/node_modules/@deepseek-ai/dsh/lib/bin.js
+  && ln -sf /opt/openrua-deepseek/node_modules/.bin/dsh /usr/local/bin/dsh
+  && mkdir -p /home/robot/.dsh/profiles/pi-tui
+  && ln -sfn /opt/openrua-deepseek/node_modules /home/robot/.dsh/node_modules
+  && node -e 'console.log(JSON.stringify({private:true,dsh:{profile:{bundles:[`@deepseek-ai/dsh-base`,`@xmoon76/dsh-pi-tui`]}}}))'
+  > /home/robot/.dsh/profiles/pi-tui/package.json
+  && chown -R robot:robot /home/robot/.dsh
+version_argv: [dsh, --version]

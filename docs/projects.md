@@ -585,7 +585,8 @@ Suppose you wrote a camera check in Codex and want Claude Code to review it
 in the same scene. Save the program and any measurements in the project.
 Exit the agent and keep the session running. If you started it with
 `openrua up`, leave that terminal open. Close other agent terminals and
-finish any background work in the sandbox.
+finish any background work in the sandbox. If you use DeepSeek Harness,
+[stop its local service](install.md#sign-in-inside-the-sandbox) after closing the terminal.
 
 From the same project, run:
 

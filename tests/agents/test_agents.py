@@ -186,7 +186,7 @@ def test_every_bundled_agent_conforms():
     from openrua.testing import check_agent
     listed = agents.available()
     assert [a.name for a in listed] == [
-        "agy", "claude-code", "codex", "copilot", "gemini", "grok", "kimi", "mcode",
+        "agy", "claude-code", "codex", "copilot", "deepseek", "grok", "kimi", "mcode",
         "opencode", "pi", "qwen", "vibe", "zcode"]
     for a in listed:
         assert a.agent is not None, a.error

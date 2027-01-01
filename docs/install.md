@@ -66,8 +66,8 @@ required. Rendering recorded demo videos still needs the `demo` extra:
 
 Choose a [coding agent](../README.md#supported-agents) and use its own sign-in
 method. For Claude Code and Codex, you can use a Claude or ChatGPT subscription
-or an [API key](#explicit-api-authentication). For GitHub Copilot CLI, Gemini
-CLI, Grok Build, MiniMax Code, OpenCode, Pi or Qwen Code, [sign in inside the sandbox](#sign-in-inside-the-sandbox).
+or an [API key](#explicit-api-authentication). For DeepSeek Harness, GitHub Copilot CLI,
+Grok Build, MiniMax Code, OpenCode, Pi or Qwen Code, [sign in inside the sandbox](#sign-in-inside-the-sandbox).
 
 ### Claude Code and Codex
 
@@ -124,12 +124,27 @@ Choose **Simulation**, **Simulation scene**, then **panda / robosuite**.
 Confirm the environment and sign in when Qwen Code opens. To use a DeepSeek
 model in Qwen Code, choose **Third-party Providers** and **DeepSeek API Key**.
 This uses Qwen Code's [provider integration](https://qwenlm.github.io/qwen-code-docs/en/users/configuration/auth/).
-DeepSeek Harness is a separate agent.
+
+To use [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) itself,
+run `openrua agent deepseek`. OpenRUA installs the official CLI and the
+community [dsh-pi-tui](https://github.com/XMoon/dsh-pi-tui) frontend in the sandbox.
+The frontend has access to your project and provider credentials. Choose this
+preview only if you trust both packages. The `/exit` command closes the terminal but leaves the local service
+running until you stop the sandbox.
+
+To [switch agents without restarting the robot](projects.md#switch-agents-without-restarting-the-robot),
+finish all work first. If the switch reports a running process, use the sandbox ID
+from the `docker top` hint in place of `CONTAINER_ID`. Stop the DeepSeek service
+and retry the switch. This interrupts any jobs still running in that service.
+
+```sh
+docker exec -u robot -e HOME=/home/robot CONTAINER_ID dsh --profile pi-tui daemon stop
+```
 
 | Terminal | Command | First step |
 |---|---|---|
+| DeepSeek Harness | `openrua agent deepseek` | Use `/login` to configure a provider, choose a model with `/model` and type your first message in the terminal. |
 | GitHub Copilot CLI | `openrua agent copilot` | Review project trust and follow the GitHub sign-in prompt. |
-| Gemini CLI | `openrua agent gemini` | Review project trust. Check [account eligibility](https://github.com/google-gemini/gemini-cli) for this CLI. |
 | Grok Build | `openrua agent grok` | Follow the sign-in prompt. It can take a moment to appear. |
 | MiniMax Code | `openrua agent mcode` | Run `/login`, then type your first message in the terminal. |
 | Pi | `openrua agent pi` | Run `/login` and pick a provider. |

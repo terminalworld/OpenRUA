@@ -131,6 +131,14 @@ def test_agent_passes_the_sessions_limits(tmp_path, monkeypatch):
     assert launched == [[str({"internet": "open", "web_search": False})]]
 
 
+@pytest.mark.parametrize("name", ["gemini", "gemini@0.74.1"])
+def test_retired_agent_is_never_sent_as_an_opening_message(name):
+    with pytest.raises(agent.UsageError, match="no longer includes") as error:
+        agent._split([name])
+    assert "openrua agents" in error.value.hint
+    assert agent._split(["gemini is a model"]) == (None, "gemini is a model")
+
+
 def test_the_first_word_names_an_agent_when_it_is_one(tmp_path):
     manifest = plugin(tmp_path)
     assert agent._split([]) == (None, None)

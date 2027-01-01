@@ -48,7 +48,13 @@ def _is_agent(word: str) -> bool:
         return False
     if paths.is_path(word):
         return Path(word).expanduser().is_file()
-    return word in {e.name for e in paths.available("agents")}
+    if word in {e.name for e in paths.available("agents")}:
+        return True
+    # Never send a former agent name to the default agent as a prompt.
+    if word in (paths.bundled("agents") / "retired.txt").read_text().splitlines():
+        raise UsageError(f"OpenRUA no longer includes the {word!r} agent.",
+                         hint="Run openrua agents and choose another agent.")
+    return False
 
 
 def _split(words: list[str]) -> tuple[str | None, str | None]:

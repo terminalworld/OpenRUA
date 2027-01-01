@@ -8,7 +8,7 @@ from openrua.runner import handoff, live
 
 
 @pytest.mark.parametrize("name, flag", [
-    ("copilot", "--interactive"), ("gemini", "--prompt-interactive"),
+    ("copilot", "--interactive"), ("deepseek", None),
     ("grok", None), ("mcode", None), ("opencode", "--prompt"), ("pi", None), ("qwen", "--prompt-interactive"),
 ])
 def test_native_terminal(name, flag, tmp_path, capsys):
@@ -18,12 +18,19 @@ def test_native_terminal(name, flag, tmp_path, capsys):
     assert str(tmp_path) not in capsys.readouterr().out
     assert not list(tmp_path.iterdir())
     base = agent.interactive_argv("box", settings["model"], "")
+    command = ["dsh", "--profile", "pi-tui"] if name == "deepseek" else [name]
+    env = ["-e", "ROS_HOME=/tmp/ros", "-e", "FASTDDS_BUILTIN_TRANSPORTS=UDPv4"] if name == "deepseek" else []
     assert base == ["docker", "exec", "-it", "-u", "robot", "-w", "/workspace",
-                    "-e", "HOME=/home/robot", "box", name]
+                    "-e", "HOME=/home/robot", *env, "box", *command]
     prompt = "--help $(echo test)\nread the project"
     tail = [flag + "=" + prompt] if flag else ["--", prompt]
     model = ["--model", "custom"] if name == "pi" else ["--model=custom"]
-    if name == "mcode":
+    if name == "deepseek":
+        with pytest.raises(ValueError, match="DeepSeek Harness"):
+            agent.interactive_argv("box", "custom", "")
+        with pytest.raises(ValueError, match="DeepSeek Harness"):
+            agent.interactive_argv("box", "", "", prompt="daemon stop")
+    elif name == "mcode":
         assert agent.interactive_argv("box", "custom", "") == base + model
         with pytest.raises(ValueError, match="type your message"):
             agent.interactive_argv("box", "", "", prompt="update")
