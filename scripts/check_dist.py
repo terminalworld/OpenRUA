@@ -83,9 +83,19 @@ def terminal_smoke(executable: Path, home: Path, environment: dict, manifest: Pa
         wait(b'Choose an environment'); key(b'1')
         wait(b'Choose your coding agent')
         if not entry:
-            for title in (b'Claude Code', b'Codex', b'Google Antigravity', b'Mistral Vibe'):
+            for title in (b'Claude Code', b'Codex', b'Google Antigravity', b'GitHub Copilot CLI',
+                          b'Gemini CLI', b'Grok Build', b'Kimi Code', b'OpenCode'):
                 wait(title)
             key(b'1')
+            key(b'1')
+            wait(b'ZCode')
+            key(b'\r')
+            wait(b'Open ZCode')
+            key(b'\x1b')
+            for title in (b'Qwen Code', b'Mistral Vibe', b'ZCode'):
+                wait(title)
+            key(b'1')
+            key(b'\r')
             wait(b'Save project and start'); key(b'\x04')
         else:
             for title in (b'Claude Code', b'Codex', b'Kimi Code (preview)', b'ZCode (preview)', b'Other agent'):
@@ -354,6 +364,8 @@ for path in ('main.py', 'ros/launch/panda.srdf', 'ros/launch/moveit.launch.py'):
     assert (inputs['bridge'] / path).read_bytes() == (Path('panda/simulation/bridge') / path).read_bytes()
 for path in ('sandbox/workspace/README.md', 'configs/agents/codex.yaml',
              'configs/agents/kimi.yaml', 'configs/agents/zcode.yaml',
+             'configs/agents/copilot.yaml', 'configs/agents/gemini.yaml', 'configs/agents/grok.yaml',
+             'configs/agents/opencode.yaml', 'configs/agents/qwen.yaml', 'plugins/agents/native.py',
              'configs/agents/agy.yaml', 'configs/agents/vibe.yaml',
              'plugins/agents/kimi_server.py', 'terminal/assets/src/update.mjs',
              'configs/agents/claude-code.yaml', 'terminal/assets/src/workspace.mjs',

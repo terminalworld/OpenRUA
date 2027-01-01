@@ -1,0 +1,51 @@
+"""Native terminals that do their own sign-in inside the current sandbox."""
+
+import pytest
+
+from openrua import agents
+from openrua.errors import UsageError
+from openrua.runner import handoff, live
+
+
+@pytest.mark.parametrize("name, flag", [
+    ("copilot", "--interactive"), ("gemini", "--prompt-interactive"),
+    ("grok", None), ("opencode", "--prompt"), ("qwen", "--prompt-interactive"),
+])
+def test_native_terminal(name, flag, tmp_path, capsys):
+    agent, settings, key, source = handoff.selection(tmp_path, name, None)
+    assert key is None and not source
+    assert live.profile_mounts(tmp_path, agent, settings, tmp_path / "profile", key, {}) == ()
+    assert str(tmp_path) not in capsys.readouterr().out
+    assert not list(tmp_path.iterdir())
+    base = agent.interactive_argv("box", settings["model"], "")
+    assert base == ["docker", "exec", "-it", "-u", "robot", "-w", "/workspace",
+                    "-e", "HOME=/home/robot", "box", name]
+    prompt = "--help $(echo test)\nread the project"
+    tail = [flag + "=" + prompt] if flag else ["--", prompt]
+    assert agent.interactive_argv("box", "custom", "", prompt=prompt) == base + ["--model=custom", *tail]
+    assert not agent.history_mount
+    assert agent.resume_argv("box", "", "") is None
+    with pytest.raises(UsageError):
+        agents.require_batch(agent)
+    with pytest.raises(UsageError):
+        agents.require_chat(agent)
+    with pytest.raises(ValueError, match="credentials_dir"):
+        agents.api_key_file(agent, {}, credentials_dir="host")
+    with pytest.raises(ValueError):
+        agents.api_key_file(agent, {"mode": "api", "key_file": "key"})
+    with pytest.raises(ValueError):
+        agent.interactive_argv("box", "", "http://proxy")
+    with pytest.raises(ValueError):
+        agent.interactive_argv("box", "", "", options={"permissions": "auto"})
+
+
+@pytest.mark.parametrize("limits", [
+    {"internet": "model-only"}, {"account_connectors": False}, {"web_search": False},
+])
+def test_unsupported_limits_fail_before_network_or_robot_setup(tmp_path, monkeypatch, limits):
+    monkeypatch.setattr(live, "not_ready", lambda *a: pytest.fail("ran robot startup checks"))
+    monkeypatch.setattr(live, "ensure_networks", lambda *a: pytest.fail("started networking"))
+    request = live.RobotRequest(home=tmp_path, agent="qwen", robot="panda", simulator="robosuite", limits=limits)
+    with pytest.raises(UsageError, match="cannot"):
+        live.open_robot(request)
+    assert not list(tmp_path.iterdir())

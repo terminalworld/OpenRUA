@@ -1565,3 +1565,18 @@ test('native agent review retains the real configuration and shows a driver warn
   assert.equal(result.environment, 'real');
   assert.deepEqual(result.values, {agent: 'first', robot: 'robot.yaml'});
 });
+
+test('long agent lists accept two digits and wait for Enter before opening a terminal', async () => {
+  const {selection} = await import('../src/selection.mjs');
+  const items = Array.from({length: 11}, (_, i) => ({value: i + 1, label: 'Agent ' + (i + 1)}));
+  const menu = selection(items, 8);
+  const picked = [];
+  menu.onSelect = item => picked.push(item.value);
+  for (const key of ['1', '2']) menu.handleInput(key);
+  assert.equal(menu.getSelectedItem().value, 1);
+  for (const key of ['1', '0']) menu.handleInput(key);
+  assert.deepEqual(picked, []);
+  assert.equal(menu.getSelectedItem().value, 10);
+  for (const key of ['\r', '11', '\r', '1', '\x1b[B', '\r', '9', '\r']) menu.handleInput(key);
+  assert.deepEqual(picked, [10, 11, 2, 9]);
+});

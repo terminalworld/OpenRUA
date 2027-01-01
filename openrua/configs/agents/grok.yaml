@@ -1,0 +1,16 @@
+name: grok
+title: Grok Build (preview)
+default_model: Grok default
+binary: grok
+version: 1.0.122
+entry_point: native
+prepare: >-
+  apt-get update && apt-get install -y --no-install-recommends curl ca-certificates git
+  && curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+  && apt-get install -y --no-install-recommends nodejs
+  && rm -rf /var/lib/apt/lists/*
+prepare_check: node -e 'if (parseInt(process.versions.node) < 22) process.exit(1)' && npm --version && git --version
+install: >-
+  env HOME=/root XDG_CACHE_HOME=/root/.cache npm_config_cache=/root/.npm npm install --prefix /opt/openrua-grok @xai-official/grok@{version}
+  && ln -sf /opt/openrua-grok/node_modules/.bin/grok /usr/local/bin/grok
+version_argv: [grok, --version]

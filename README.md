@@ -43,9 +43,13 @@ uses execution feedback to continue the task.
 
 ## <img src="docs/media/fluent/sparkles.svg" width="30" height="24" alt="">News
 
-- **2026-12-31:** **Your robot, in your agent’s own terminal.** Run `openrua`
-  to start in Claude Code or Codex. [Switch agents](docs/projects.md#switch-agents-without-restarting-the-robot)
+- **New on main:** **One robot project, [11 coding agents](#supported-agents).**
+  GitHub Copilot CLI, Gemini CLI, Grok Build, OpenCode and Qwen Code join as
+  [native terminal previews](docs/install.md#sign-in-inside-the-sandbox).
+  [Switch agents](docs/projects.md#switch-agents-without-restarting-the-robot)
   and keep the same simulation running.
+- **2026-12-31:** **Choose your agent’s own terminal.** Run `openrua` to choose
+  Claude Code, Codex, Kimi Code, ZCode, Mistral Vibe or Google Antigravity.
   ([v0.43.0](https://github.com/terminalworld/OpenRUA/releases/tag/v0.43.0))
 - **2026-12-30:** **Your coding project is your robot workspace.** Set up a real
   or simulated robot, write programs and run experiments from the same project.
@@ -161,8 +165,19 @@ result. It works through the robot's native interfaces. See
 | [Mistral Vibe](docs/agents/vibe.md) | Native terminal preview (`--agent vibe`, Mistral API key) |
 | [Google Antigravity](docs/agents/agy.md) | Native terminal preview (`--agent agy`, Gemini API key) |
 
-Model and permission choices follow the selected agent. The preview guides
-explain authentication and feature limits. You can also
+**New on main** · [Five more native terminal previews](docs/install.md#sign-in-inside-the-sandbox)
+are available from source. Sign in inside the agent’s terminal.
+
+| Agent | Open in your project |
+|---|---|
+| GitHub Copilot CLI | `openrua agent copilot` |
+| Gemini CLI | `openrua agent gemini` |
+| Grok Build | `openrua agent grok` |
+| OpenCode | `openrua agent opencode` |
+| Qwen Code | `openrua agent qwen` |
+
+Model and permission choices follow the selected agent. Run `openrua agents`
+to see which agents support shared chat and recorded tasks. You can also
 [bring another coding agent](docs/agents.md).
 
 ## <img src="docs/media/fluent/robot.svg" width="30" height="24" alt="">Supported robots

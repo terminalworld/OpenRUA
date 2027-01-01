@@ -9,6 +9,17 @@ Unreleased until a release is cut, and the release decides its number.
 
 ## Unreleased
 
+* Choose GitHub Copilot CLI, Gemini CLI, Grok Build, OpenCode or Qwen Code
+  in a new project, or run [`openrua agent qwen`](docs/install.md#sign-in-inside-the-sandbox)
+  to try one directly. These native terminal previews handle sign-in inside
+  the sandbox. Save work in your project before stopping or switching.
+  Sandbox-only logins and chats disappear with the container. Shared chat,
+  recorded tasks and named history keep their existing agent lists.
+  We opened all five terminals offline on ROS 2 Jazzy and Humble. Online
+  sign-in and model calls remain unverified.
+* In lists with ten or more choices, type the number and press Enter.
+  You can also use the arrow keys and Enter.
+
 * The camera addon now accepts the output path after options on Python
   3.10 and 3.12, as in `cam_snap.py wrist --depth frame.png`. In existing
   project copies, put the output path before the options or check the

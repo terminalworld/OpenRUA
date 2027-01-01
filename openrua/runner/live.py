@@ -162,6 +162,10 @@ def stop_resources(sandbox: str, shutdown_machine: Callable[[], None]) -> None:
 
 
 def profile_mounts(home, adapter, cfg_agent, destination, key_file, limits):
+    if getattr(adapter, "sandbox_login", False):
+        print(f"[up] Sign in through {adapter.title or adapter.name}. "
+              "Stopping or switching removes the sandbox login.", flush=True)
+        return ()
     if key_file is not None:
         print(f"[up] {adapter.name}: explicitly selected API authentication", flush=True)
         profile = adapter.prepare_api_profile(key_file, destination, limits=limits)
@@ -201,10 +205,6 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
     if suite is not None:
         apply_suite_overrides(cfg, suite)
     normalize_arms(cfg)
-    unready = [] if interactive else not_ready(cfg["machine"]["backend"])
-    if unready:
-        raise UnavailableError(not_ready_message(unready),
-                               hint=not_ready_hint(unready, cfg["machine"]["backend"]))
     previous = state.load(request.name, request.home, require_running=False) \
         if request.continuing else None
     cfg_agent = cfg["agent"]
@@ -220,7 +220,8 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
     key_file = None
     if previous is None:
         try:
-            key_file = agents.api_key_file(adapter, cfg_agent.get("auth"))
+            key_file = agents.api_key_file(adapter, cfg_agent.get("auth"),
+                                           credentials_dir=cfg_agent.get("credentials_dir"))
         except ValueError as exc:
             raise UsageError(str(exc), hint="Check the selected API key file and personal agent settings.") from exc
     state.check_profile_location(paths.sandbox_dir(request.name, request.home), request.project)
@@ -238,6 +239,16 @@ def open_robot(request: RobotRequest, *, interactive: bool = False, resolved=Non
         raise UsageError(f"working directory is not empty: {workdir}",
                          hint="use --workspace <new-empty-directory>; existing files are retained")
     limits = Limits(**(request.limits or {})).model_dump()
+    if getattr(adapter, "sandbox_login", False):
+        try:
+            adapter.interactive_argv("sandbox", request.model or cfg_agent.get("model"), "",
+                                     options=cfg_agent.get("options"), limits=limits)
+        except ValueError as exc:
+            raise UsageError(f"{adapter.name}: {exc}") from exc
+    unready = [] if interactive else not_ready(cfg["machine"]["backend"])
+    if unready:
+        raise UnavailableError(not_ready_message(unready),
+                               hint=not_ready_hint(unready, cfg["machine"]["backend"]))
     with phase('Preparing Docker networking'):
         network = ensure_networks(cfg["machine"]["backend"], limits["internet"])
         # A proxy only when the agent may reach no more than its model

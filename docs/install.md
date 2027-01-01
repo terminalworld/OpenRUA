@@ -64,9 +64,12 @@ required. Rendering recorded demo videos still needs the `demo` extra:
 
 ## Your agent's login
 
-Your coding agent does the work, so OpenRUA needs your Claude Code or Codex
-account: a Claude or ChatGPT subscription, or an API key. Every session's
-agent uses the one login stored on this computer.
+Choose a [coding agent](../README.md#supported-agents) and use its own sign-in
+method. For Claude Code and Codex, you can use a Claude or ChatGPT subscription
+or an [API key](#explicit-api-authentication). For GitHub Copilot CLI, Gemini
+CLI, Grok Build, OpenCode or Qwen Code, [sign in inside the sandbox](#sign-in-inside-the-sandbox).
+
+### Claude Code and Codex
 
 Already signed in on this computer (`~/.claude` or `~/.codex`)? OpenRUA uses
 that login. If not, `openrua` offers to sign you in when you start a session
@@ -107,6 +110,48 @@ see [Claude authentication](https://code.claude.com/docs/en/authentication) and
 An expired, unrefreshable native login requires signing in again. Discovering a
 file does not repair revoked tokens. OpenRUA does not silently switch accounts
 or retry failed robot instructions after authentication failure.
+
+### Sign in inside the sandbox
+
+**Preview on main.** Follow the [source setup](../CONTRIBUTING.md#setting-up)
+including terminal asset preparation. In an empty project directory, run
+
+```bash
+openrua agent qwen
+```
+
+Choose **Simulation**, **Simulation scene**, then **panda / robosuite**.
+Confirm the environment and sign in when Qwen Code opens. To use a DeepSeek
+model in Qwen Code, choose **Third-party Providers** and **DeepSeek API Key**.
+This uses Qwen Code's [provider integration](https://qwenlm.github.io/qwen-code-docs/en/users/configuration/auth/).
+DeepSeek Harness is a separate agent.
+
+| Terminal | Command | First step |
+|---|---|---|
+| GitHub Copilot CLI | `openrua agent copilot` | Review project trust and follow the GitHub sign-in prompt. |
+| Gemini CLI | `openrua agent gemini` | Review project trust. Check [account eligibility](https://github.com/google-gemini/gemini-cli) for this CLI. |
+| Grok Build | `openrua agent grok` | Follow the sign-in prompt. It can take a moment to appear. |
+| OpenCode | `openrua agent opencode` | Run `/connect` to choose a provider. |
+| Qwen Code | `openrua agent qwen` | Choose an account or provider. |
+
+OpenRUA installs the CLI in the sandbox. It does not import your host login.
+The agent can read files in your project. Keep secrets out of project files.
+Use a sign-in method that works in a Linux container. Your provider's
+account requirements and billing apply.
+
+**Before you stop or switch**, save your programs and notes in the project.
+Stopping or replacing the sandbox removes logins and chats stored only inside
+it. To return to that sandbox, keep it running and use `openrua agent --name NAME`.
+These previews have no OpenRUA login profile, named history, shared chat or
+recorded task support. They require open network access and cannot apply
+OpenRUA's web or account restrictions. Choose permissions in the agent.
+
+We checked installation and opened each terminal in offline Jazzy and Humble
+sandboxes. Account sign-in and model responses remain unverified.
+Each preview defaults to its tested CLI version. To keep another version
+across launches, set a personal preference with
+`openrua config set --user --agent qwen --version VERSION`. This also makes
+Qwen Code your default agent.
 
 ## The images
 
@@ -219,7 +264,7 @@ openrua agent codex --internet model-only --no-web-search --no-account-connector
 On real robots the sandbox shares the host network. Only clients that
 honor the proxy settings use the allowlist. The agent plugin handles web
 tools and account features, so support for those controls depends on the
-plugin. Codex and Claude Code support both controls. Antigravity, Kimi, Vibe and ZCode
+plugin. Codex and Claude Code support both controls. The other bundled terminals
 decline a native terminal that requests either restriction. Choose command
 permissions inside the native terminal. When joining
 an existing session, omit startup options and check its recorded settings

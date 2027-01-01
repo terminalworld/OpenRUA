@@ -48,13 +48,15 @@ def selection(home, agent, model):
     adapter, selected = resolve(home, agent)
     if "interactive_argv" not in adapter.capabilities:
         raise UsageError(f"{agent} has no native terminal.")
-    key = agents.api_key_file(adapter, selected.get("auth"))
-    source = key or agents.resolve_profile(adapter, selected.get("credentials_dir"),
-                                           paths.credentials_dir(home) / adapter.name,
-                                           user_home=Path.home(), environment=os.environ)
+    key = agents.api_key_file(adapter, selected.get("auth"), credentials_dir=selected.get("credentials_dir"))
+    source = key
+    if not source and not adapter.sandbox_login:
+        source = agents.resolve_profile(adapter, selected.get("credentials_dir"),
+                                        paths.credentials_dir(home) / adapter.name,
+                                        user_home=Path.home(), environment=os.environ)
     selected["model"] = model or selected.get("model") or adapter.default_model
     selected["options"] = {**adapter.default_options, **selected.get("options", {})}
-    return adapter, selected, key, str(source.resolve())
+    return adapter, selected, key, str(source.resolve()) if source else ""
 
 
 class Handoff:

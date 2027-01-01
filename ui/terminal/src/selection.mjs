@@ -32,7 +32,16 @@ export function selection(items, height, {selected, explicit = false, showDetail
   const at = items.findIndex(item => item.value === selected);
   if (at >= 0) menu.setSelectedIndex(at);
   const handle = menu.handleInput.bind(menu);
+  let digits = '';
   menu.handleInput = data => {
+    // In a long list, 1 could also be the beginning of 10. Confirm with Enter.
+    if (rows.length > 9 && /^\d+$/.test(data)) {
+      const row = Number(digits + data);
+      digits = row > 0 && row <= rows.length ? String(row) : '';
+      if (digits) menu.setSelectedIndex(row - 1);
+      return;
+    }
+    digits = '';
     const index = /^[1-9]$/.test(data) ? Number(data) - 1 : -1;
     if (index >= 0 && index < rows.length) {
       menu.setSelectedIndex(index);

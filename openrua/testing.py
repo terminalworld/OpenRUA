@@ -57,7 +57,7 @@ def check_agent(agent: Agent) -> None:
     assert hooks & {"launch_argv", "interactive_argv", "conversation"}, \
         "implement interactive_argv, launch_argv or conversation"
     if "interactive_argv" in hooks:
-        argv = agent.interactive_argv("box", agent.default_model, "http://proxy:8888",
+        argv = agent.interactive_argv("box", agent.default_model, "http://proxy:8888" if agent.whitelist else "",
                                       options=dict(agent.default_options), prompt=None, limits={})
         _check_command(argv, "interactive_argv")
     if "launch_argv" in hooks:
