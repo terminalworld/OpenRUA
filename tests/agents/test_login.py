@@ -103,3 +103,9 @@ def test_custom_login_check_does_not_require_a_legacy_credential_file(directory_
     result = check_login(ctx)[0]
     assert result.severity == "error"
     assert result.hint == "run native login"
+
+
+def test_sandbox_login_points_to_the_native_terminal(tmp_path):
+    agent = agents.get("qwen")
+    result = check_login(Context(tmp_path, [agent], None, None))[0]
+    assert "openrua agent qwen" in result.label

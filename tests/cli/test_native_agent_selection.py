@@ -927,3 +927,22 @@ def test_history_from_another_project_fails_before_saving_or_installing(first_la
     assert not agent.projects.settings_path(root).exists()
     assert not (root / ".openrua/history-id").exists()
     assert not (root / ".openrua/configs").exists()
+
+
+def test_sandbox_sign_in_never_sets_up_a_host_login(tmp_path, monkeypatch):
+    from openrua.cli.commands import login
+    from openrua.errors import UsageError
+
+    monkeypatch.setattr(login.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(login.sys.stdout, "isatty", lambda: True)
+    monkeypatch.setattr(login.docker_setup, "ensure", lambda: pytest.fail("started Docker setup"))
+    parser = build_parser()
+    args = parser.parse_args(["--home", str(tmp_path), "login", "qwen"])
+    with pytest.raises(UsageError) as error:
+        args.fn(args)
+    assert "openrua agent qwen" in error.value.hint
+    args = parser.parse_args(["--home", str(tmp_path), "config", "set", "--user", "--agent",
+                              "qwen", "--credentials-dir", "host"])
+    with pytest.raises(UsageError, match="Omit --credentials-dir"):
+        args.fn(args)
+    assert not list(tmp_path.iterdir())

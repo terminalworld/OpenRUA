@@ -101,12 +101,12 @@ def run(args) -> int:
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         raise UsageError("signing in needs an interactive terminal",
                          hint="run openrua login in a terminal")
-    docker_setup.ensure()
     adapter, settings = _settings(args.home, args.agent)
     creds = adapter.credentials
     if creds is None or not creds.login:
-        raise UsageError(f"{adapter.name} names no sign-in command",
+        raise UsageError(f"{adapter.name} does not support openrua login",
                          hint=adapter.login_hint(paths.credentials_dir(args.home) / adapter.name))
+    docker_setup.ensure()
     where = Path(args.dir).expanduser() if args.dir else directory(args.home, adapter, settings)
     login = adapter.inspect_login(where)
     title = adapter.title or adapter.name

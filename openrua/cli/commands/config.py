@@ -101,17 +101,22 @@ def run(args) -> int:
                          hint="openrua config set --robot panda --sim robosuite --agent <name>")
     updates = {NAMES[flag]: None if value == "null" else value for flag, value in names.items()}
     agent_facts = {FACTS[flag]: None if value == "null" else value for flag, value in facts.items()}
-    if args.auth is not None or args.api_key_file is not None:
-        if args.auth != "api" and args.api_key_file is not None:
-            raise UsageError("--api-key-file requires --auth api")
-        if args.auth == "api" and not args.api_key_file:
-            raise UsageError("--auth api requires --api-key-file")
-        selected = updates.get("agent") or config.load_user_config(path).agent or config.load_user_config(paths.package_config_path()).agent
+    if args.auth != "api" and args.api_key_file is not None:
+        raise UsageError("--api-key-file requires --auth api")
+    if args.auth == "api" and not args.api_key_file:
+        raise UsageError("--auth api requires --api-key-file")
+    if args.auth is not None or agent_facts.get("credentials_dir"):
+        selected = (updates.get("agent") or config.load_user_config(path).agent
+                    or config.load_user_config(paths.package_config_path()).agent)
+        adapter = agents.get(selected, args.home)
+        if agent_facts.get("credentials_dir") and adapter.sandbox_login:
+            raise UsageError(f"{selected} handles sign-in in its terminal. Omit --credentials-dir.")
+    if args.auth is not None:
         auth = {"mode": args.auth}
         if args.api_key_file:
             auth["key_file"] = str(Path(args.api_key_file).expanduser().resolve())
         try:
-            agents.api_key_file(agents.get(selected, args.home), auth)
+            agents.api_key_file(adapter, auth)
         except ValueError as exc:
             raise UsageError(str(exc), hint="Check the authentication method and key file for this agent.") from exc
         agent_facts["auth"] = auth

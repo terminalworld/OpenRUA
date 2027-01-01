@@ -364,7 +364,7 @@ def test_real_startup_reports_invalid_preferences_then_opens_after_explicit_repa
     cleaned = config.read_bytes()
     setup = [
         ('Choose your environment', b'2'), ('Choose a simulation', b'1'),
-        ('Choose an environment', b'1'), ('Choose your coding agent', b'2'),
+        ('Choose an environment', b'1'), ('Choose your coding agent', b'2' if entry else b'\r'),
     ]
     if entry:
         setup.extend([('Agent settings', b'1'), ('Review your project', b'3'), ('personal-model', b'\x04')])

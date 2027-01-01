@@ -17,8 +17,10 @@ from collections.abc import Mapping
 from openrua.agents.base import Agent, _copy_profile
 
 
-def api_key_file(agent: Agent, auth: dict | None) -> Path | None:
+def api_key_file(agent: Agent, auth: dict | None, *, credentials_dir=None) -> Path | None:
     """Validate an explicit auth selection; never search for available keys."""
+    if credentials_dir and getattr(agent, "sandbox_login", False):
+        raise ValueError(f"{agent.name} handles sign-in in its terminal. Remove credentials_dir for this agent.")
     auth = auth or {}
     mode = auth.get("mode", "native")
     if mode == "native":

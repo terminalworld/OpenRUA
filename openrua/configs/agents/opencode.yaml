@@ -1,0 +1,16 @@
+name: opencode
+title: OpenCode (preview)
+default_model: OpenCode default
+binary: opencode
+version: 1.19.6
+entry_point: native
+prepare: >-
+  apt-get update && apt-get install -y --no-install-recommends curl ca-certificates git
+  && curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+  && apt-get install -y --no-install-recommends nodejs
+  && rm -rf /var/lib/apt/lists/*
+prepare_check: node -e 'if (parseInt(process.versions.node) < 22) process.exit(1)' && npm --version && git --version
+install: >-
+  env HOME=/root XDG_CACHE_HOME=/root/.cache npm_config_cache=/root/.npm npm install --prefix /opt/openrua-opencode opencode-ai@{version}
+  && ln -sf /opt/openrua-opencode/node_modules/.bin/opencode /usr/local/bin/opencode
+version_argv: [opencode, --version]

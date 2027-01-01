@@ -69,7 +69,7 @@ def _argv(args, name: str, agent: str | None, prompt: str | None) -> tuple[list[
     if args.switch and st["sandbox"] != args.expected_sandbox:
         raise UnavailableError("The agent changed again. Check the session before reconnecting.")
     if st.get("status") == "stopped":
-        raise UsageError(f"Session {name} has stopped. Its agent files remain on disk.",
+        raise UsageError(f"Session {name} has stopped. Your project files are still available.",
                          hint="Choose a running session with openrua agent --name NAME.")
     live_state.check_project(st, name=name, home=args.home)
     if args.workspace and st.get("project") != str(projects.resolve(args.workspace)):
@@ -282,7 +282,7 @@ def _prepare(args, selected, name, agent, prompt, app):
                       "", {**adapter.default_options, **cfg.get("options", {})}, limits, prompt)
     live_state.check_profile_location(paths.sandbox_dir(name, args.home), selected)
     try:
-        agents.api_key_file(adapter, cfg.get("auth"))
+        agents.api_key_file(adapter, cfg.get("auth"), credentials_dir=cfg.get("credentials_dir"))
     except ValueError as exc:
         raise UsageError(str(exc)) from exc
     if first:
@@ -366,7 +366,8 @@ def _turn_off(args, name: str, owner: subprocess.Popen) -> None:
         return
     try:
         answer = input("\nStop this sandbox and any drivers or simulator OpenRUA started? "
-                       "External drivers keep running. [Y/n] ").strip().lower()
+                       "Project files are saved. External drivers keep running. "
+                       "Any login or chats saved only in this sandbox will be lost. [Y/n] ").strip().lower()
     except (EOFError, KeyboardInterrupt):
         answer = "n"    # no answer leaves the robot as it is
     if answer not in ("", "y", "yes"):
@@ -426,11 +427,13 @@ def _switch(args, name, agent, prompt):
     model = settings["model"]
     _terminal_command(adapter, "sandbox", model, "", settings["options"], facts["limits"], prompt)
     mode = "api" if key else "native"
+    sign_in = (f"Using {'API key' if key else 'native login'} at {source}." if source
+               else "Sign in when the new terminal opens.")
     print(f"Session {name} in {facts['project']}\n"
           f"Switching from {facts['agent']} to {adapter.title or adapter.name}. "
-          f"Using {'API key' if key else 'native login'} at {source}.\n"
+          f"{sign_in}\n"
           f"History: {args.history or 'new session profile'}. The robot stays connected. "
-          "Only files saved in the project will follow you to the new sandbox.", flush=True)
+          "Your project files stay in place. Any login or chats saved only in this sandbox will be lost.", flush=True)
     if facts["backend"] == "real":
         print("Confirm that the robot has stopped moving before switching.", flush=True)
     try:
@@ -529,8 +532,8 @@ def run(args) -> int:
 def _open_terminal(args, name, agent, prompt, owner) -> int:
     argv, st = _argv(args, name, agent, prompt)
     if st.get("backend") == "real":
-        print("This is the agent's own terminal: Esc stops the agent, not a motion it "
-              "already sent. Keep the emergency stop at hand.", flush=True)
+        print("Use the agent's own controls to interrupt it. The robot may keep moving "
+              "after a command is sent. Keep the emergency stop at hand.", flush=True)
     try:
         if owner is None and not st.get("switch_image"):
             os.execvp(argv[0], argv)

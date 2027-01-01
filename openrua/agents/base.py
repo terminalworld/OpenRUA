@@ -198,6 +198,7 @@ class Agent:
     legacy_permission_modes: dict[str, str] = {}
     model_selection: bool = True
     requires_api_key: bool = False
+    sandbox_login: bool = False   # sign in directly in the disposable terminal
     read_api_key = staticmethod(read_api_key)
     token_env: str | None = None        # env var carrying a long-lived token, when
                                         # the CLI accepts one (passed by file)

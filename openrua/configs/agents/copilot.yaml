@@ -1,0 +1,16 @@
+name: copilot
+title: GitHub Copilot CLI (preview)
+default_model: Copilot default
+binary: copilot
+version: 1.0.129
+entry_point: native
+prepare: >-
+  apt-get update && apt-get install -y --no-install-recommends curl ca-certificates git
+  && curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+  && apt-get install -y --no-install-recommends nodejs
+  && rm -rf /var/lib/apt/lists/*
+prepare_check: node -e 'if (parseInt(process.versions.node) < 22) process.exit(1)' && npm --version && git --version
+install: >-
+  env HOME=/root XDG_CACHE_HOME=/root/.cache npm_config_cache=/root/.npm npm install --prefix /opt/openrua-copilot @github/copilot@{version}
+  && ln -sf /opt/openrua-copilot/node_modules/.bin/copilot /usr/local/bin/copilot
+version_argv: [copilot, --version]

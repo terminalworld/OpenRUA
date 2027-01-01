@@ -286,7 +286,8 @@ def check_login(ctx: Context) -> list[CheckResult]:
         home = ctx.login_directories.get(a, paths.credentials_dir(ctx.home) / a.name)
         login = a.inspect_login(home)
         if login is None:
-            out.append(CheckResult(f"login-{a.name}", f"{a.name}: no profile login to check"))
+            message = a.login_hint(home) if a.sandbox_login else "no profile login to check"
+            out.append(CheckResult(f"login-{a.name}", f"{a.name}: {message}"))
             continue
         if not login.available:
             out.append(CheckResult(f"login-{a.name}", f"{a.name}: local login unavailable at {home}",

@@ -459,6 +459,11 @@ branches; their boundaries and current validation scope are described in
 
 ## Additional bundled agents
 
+[GitHub Copilot CLI, Gemini CLI, Grok Build, OpenCode and Qwen Code](install.md#sign-in-inside-the-sandbox)
+share a native terminal plugin. Their own CLIs manage authentication, models
+and permissions in the running sandbox. Use `openrua agents` to see the modes
+available in your installed version.
+
 [Google Antigravity](agents/agy.md) and [Mistral Vibe](agents/vibe.md)
 offer native terminals with explicit API key authentication. Start them
 with `openrua agent agy` or `openrua agent vibe`.
