@@ -34,6 +34,7 @@ TOKENS = (
     "vibe_home",
     "antigravity",
     "gemini",
+    "deepseek",
     "copilot",
     "qwen",
     "grok",

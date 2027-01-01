@@ -84,7 +84,7 @@ def terminal_smoke(executable: Path, home: Path, environment: dict, manifest: Pa
         wait(b'Choose your coding agent')
         if not entry:
             for title in (b'Claude Code', b'Codex', b'Google Antigravity', b'GitHub Copilot CLI',
-                          b'Gemini CLI', b'Grok Build', b'Kimi Code', b'MiniMax Code'):
+                          b'DeepSeek Harness', b'Grok Build', b'Kimi Code', b'MiniMax Code'):
                 wait(title)
             key(b'1')
             key(b'3')
@@ -364,7 +364,7 @@ for path in ('main.py', 'ros/launch/panda.srdf', 'ros/launch/moveit.launch.py'):
     assert (inputs['bridge'] / path).read_bytes() == (Path('panda/simulation/bridge') / path).read_bytes()
 for path in ('sandbox/workspace/README.md', 'configs/agents/codex.yaml',
              'configs/agents/kimi.yaml', 'configs/agents/zcode.yaml',
-             'configs/agents/copilot.yaml', 'configs/agents/gemini.yaml', 'configs/agents/grok.yaml',
+             'configs/agents/retired.txt', 'configs/agents/copilot.yaml', 'configs/agents/deepseek.yaml', 'configs/agents/grok.yaml',
              'configs/agents/pi.yaml', 'configs/agents/mcode.yaml',
              'configs/agents/opencode.yaml', 'configs/agents/qwen.yaml', 'plugins/agents/native.py',
              'configs/agents/agy.yaml', 'configs/agents/vibe.yaml',

@@ -4,7 +4,6 @@ from openrua.agents.base import Agent
 
 _PROMPT_FLAGS = {
     "copilot": "--interactive",
-    "gemini": "--prompt-interactive",
     "grok": None,
     "opencode": "--prompt",
     "pi": None,
@@ -27,7 +26,15 @@ class NativeTerminal(Agent):
             raise ValueError("This preview cannot disable web search or account connectors through OpenRUA.")
         if options:
             raise ValueError("Choose settings in the native terminal.")
-        argv = [*self.exec_argv(sandbox, ["-e", "HOME=/home/robot"], interactive=True), self.binary]
+        env = ["-e", "HOME=/home/robot"]
+        if self.binary == "dsh":
+            if prompt or (model and model != self.default_model):
+                raise ValueError("Run openrua agent deepseek without --model or an opening message. "
+                                 "Choose a model with /model in DeepSeek Harness.")
+            # Workspace-write permits /tmp but blocks ~/.ros and Fast DDS shared memory.
+            env.extend(["-e", "ROS_HOME=/tmp/ros", "-e", "FASTDDS_BUILTIN_TRANSPORTS=UDPv4"])
+            return [*self.exec_argv(sandbox, env, interactive=True), self.binary, "--profile", "pi-tui"]
+        argv = [*self.exec_argv(sandbox, env, interactive=True), self.binary]
         if model and model != self.default_model:
             if self.binary == "pi":
                 if model.startswith("-"):

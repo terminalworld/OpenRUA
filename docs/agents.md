@@ -459,7 +459,7 @@ branches; their boundaries and current validation scope are described in
 
 ## Additional bundled agents
 
-[GitHub Copilot CLI, Gemini CLI, Grok Build, MiniMax Code, OpenCode, Pi and Qwen Code](install.md#sign-in-inside-the-sandbox)
+[DeepSeek Harness, GitHub Copilot CLI, Grok Build, MiniMax Code, OpenCode, Pi and Qwen Code](install.md#sign-in-inside-the-sandbox)
 share a native terminal plugin. Their own CLIs manage authentication, models
 and permissions in the running sandbox. Use `openrua agents` to see the modes
 available in your installed version.
