@@ -117,3 +117,14 @@ def test_libero_family_loaders_write_the_settings_before_importing_the_fork():
         first = next(s for s in fn.body if not harmless(s))
         assert (isinstance(first, ast.Expr) and isinstance(first.value, ast.Call)
                 and getattr(first.value.func, "id", None) == "write_libero_settings"), mod.__name__
+
+
+def test_libero_mem_reset_clears_a_previous_overshoot():
+    from types import SimpleNamespace
+    from openrua.robot.sim.bridge.environments.libero import LiberoLoader
+
+    # The pinned fork's reset_subgoal_progress clears the counters but not this flag.
+    task = SimpleNamespace(_overshot=True, reset_subgoal_progress=lambda: None)
+    env = SimpleNamespace(env=task, reset=lambda: None, set_init_state=lambda state: None)
+    LiberoLoader().reset(env, {}, [1])
+    assert task._overshot is False

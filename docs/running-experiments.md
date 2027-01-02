@@ -313,7 +313,7 @@ is still attempted.
 | `task_language` | the task sentence the agent received. When it replaces the scene instruction, `scene_task_language` preserves the original. |
 | `init_state` | what the loader records about the episode's world (RoboCasa: the kitchen) |
 | `success` | the benchmark's own predicate, latched per step (any-step success); on a real robot, the person's answer when `exec` asked (`verdict: person`), else `null`. `verdict: pending` means judgment has not returned; `not_applicable` means no human verdict was supplied. A failed measurement also leaves the outcome unknown rather than inventing a failed task. |
-| `success_end_state` | the same predicate at the end of the episode |
+| `success_end_state` | the same predicate at the end of the episode. For LIBERO-Mem this is the last simulation step's result (false before the first step). Checking on a paused trial does not advance its subgoals. |
 | `success_at` | step and time of the first success |
 | `steps_total` | simulator steps since reset |
 | `end_state` | the world when the operator was done: `objects` (every object's position and quaternion, by the simulator's own names) and `hand` (the hand's position and the grasp point); what a failed trial is measured against later |

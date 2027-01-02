@@ -7,6 +7,14 @@ removed, a default that changes what a run does, an incompatible plugin
 contract) raises b; any other release raises c. Changes collect under
 Unreleased until a release is cut, and the release decides its number.
 
+## Unreleased
+
+* LIBERO-Mem trials no longer count watchdog probes or the final score
+  request as extra steps. Reset also clears a previous trial's overshoot.
+  Rebuild with `openrua build --bench libero_mem`; project files and past
+  results are unchanged. Tested paused trials and resets offline, without
+  a simulator image.
+
 ## 0.43.1
 
 **OpenRUA now supports seven more coding agents in their native terminals (preview).**
