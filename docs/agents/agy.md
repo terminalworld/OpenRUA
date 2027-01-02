@@ -4,6 +4,13 @@ Open your robot project in the [Antigravity CLI](https://antigravity.google/docs
 OpenRUA prepares the environment. Antigravity handles the terminal, model
 selection and permission prompts.
 
+[Install OpenRUA](../install.md#the-package) on Linux with Docker and Python 3.10 or newer.
+OpenRUA installs the agent CLI in the sandbox on first use.
+
+```sh
+pip install -U openrua
+```
+
 ## Start with a Gemini API key
 
 This preview uses [Gemini API billing](https://antigravity.google/docs/install/).
