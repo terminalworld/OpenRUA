@@ -83,6 +83,8 @@ def _bddl_language(get_libero_path, task) -> str:
 
 
 class LiberoLoader:
+    success_on_step_only = False
+
     def tasks(self, cfg: dict, task_suite: str) -> list[dict]:
         """Every task of a suite with its sentence, without building an
         env (the catalog ``openrua benchmarks <name>`` prints)."""
@@ -128,10 +130,10 @@ class LiberoLoader:
             horizon=int(cfg.get("protocol", {}).get("horizon", 10**9)),
         )
         language = _bddl_language(get_libero_path, task)
-        # LIBERO-Mem: its predicate advances a subgoal state machine only
-        # when asked to (inc=True); asked on every step, as their loop does.
+        # LIBERO-Mem counts how many steps a subgoal holds. A watchdog
+        # probe or final verdict must not count as another step.
         params = inspect.signature(env.env._check_success).parameters
-        self._success_inc = "inc" in params
+        self.success_on_step_only = "inc" in params
         return env, {
             "suite": suite,
             "task": task,
@@ -158,10 +160,14 @@ class LiberoLoader:
             env.set_init_state(state)
         if hasattr(env.env, "reset_subgoal_progress"):
             env.env.reset_subgoal_progress()
+            # The pinned LIBERO-Mem reset clears the counters but leaves
+            # the previous episode's permanent failure flag set.
+            if hasattr(env.env, "_overshot"):
+                env.env._overshot = False
 
     def success(self, env) -> bool:
         """The benchmark's ORIGINAL BDDL goal predicate, in place."""
-        if getattr(self, "_success_inc", False):
+        if self.success_on_step_only:
             return bool(env.env._check_success(inc=True))
         return bool(env.check_success())
 

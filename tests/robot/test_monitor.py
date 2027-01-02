@@ -85,3 +85,23 @@ def test_step_wrap_returns_inner_result_and_counts():
     assert env.step(None) == "obs"
     env.step(None)
     assert mon.steps({})["steps"] == 2 and env.stepped == 2
+
+
+def test_probes_do_not_advance_a_step_only_predicate():
+    sim = Worker()
+    sim.bind_current_thread()
+    env = _Env()
+    loader = _Loader([False, True, False, True])
+    loader.success_on_step_only = True
+    mon = Monitor(env, {}, loader, SimpleNamespace(time=lambda: 1.5), sim)
+    env.step(None)
+    for _ in range(2):  # watchdog and final verdict on the same paused world
+        assert mon.success({}) == {"success": False, "success_end_state": False}
+    env.step(None)
+    assert mon.success({})["success_at"]["step"] == 2
+    env.step(None)
+    verdict = mon.success({})
+    assert verdict["success_at"]["step"] == 2 and not verdict["success_end_state"]
+    mon.reset({"init_state_id": 0})  # the settling step returns True
+    assert mon.success({}) == {"success": False, "success_end_state": False}
+    assert not loader.script

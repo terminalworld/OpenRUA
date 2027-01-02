@@ -136,6 +136,8 @@ class Monitor:
         self._record = record
 
         self._latched = False
+        self._step_only = getattr(loader, "success_on_step_only", False)
+        self._last_success = False
         self._at_step = None
         self._at_sim_time = None
         self._at_wall = None
@@ -155,7 +157,11 @@ class Monitor:
         self._steps += 1
         if self._record is not None:
             self._record_frame()
-        if not self._latched and self._loader.success(self._env):
+        # Stateful predicates need every step, even after the first success:
+        # their last result is also the end-state verdict.
+        if self._step_only or not self._latched:
+            self._last_success = bool(self._loader.success(self._env))
+        if not self._latched and self._last_success:
             self._latched = True
             # Time-to-success: the agent knows none of the budgets, so a
             # generous run re-judged under any tighter budget is
@@ -175,6 +181,7 @@ class Monitor:
             # knowledge); the monitor only says when.
             self._loader.reset(self._env, self._ctx, state)
             self._latched = False  # new episode, fresh latch
+            self._last_success = False
             # Episode-scoped step counter: simulator resets may pump
             # settling steps through env.step; zeroing here makes
             # success_at.step mean "steps since reset" uniformly across
@@ -189,7 +196,7 @@ class Monitor:
 
     def success(self, _req: dict) -> dict:
         def job():
-            now = bool(self._loader.success(self._env))
+            now = self._last_success if self._step_only else bool(self._loader.success(self._env))
             out = {"success": bool(self._latched) or now,
                    "success_end_state": now}
             if self._latched:
