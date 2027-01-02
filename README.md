@@ -2,7 +2,7 @@
 
 <h1>Vibe Roboting with&nbsp;<picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/terminal-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/media/terminal-light.svg"><img src="docs/media/terminal-light.svg" width="38" height="24" alt=""></picture>&nbsp;OpenRUA</h1>
 
-**Let Your Favorite Coding Agent Control Any Robot**
+### Let Your Favorite Coding Agent Control Any Robot
 
 *Through the standard ROS&nbsp;2 CLI and client library, without relying on any VLA model.*
 
