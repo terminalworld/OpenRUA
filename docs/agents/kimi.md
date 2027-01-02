@@ -4,6 +4,31 @@ Kimi Code is included in the normal OpenRUA installation as `kimi`. Setup
 lists it after the environment choice. The bundled integration pins the
 original Kimi Code CLI to **2.1.1** and uses model **kimi-k2.6**.
 
+[Install OpenRUA](../install.md#the-package) on Linux with Docker and Python 3.10 or newer.
+OpenRUA installs the agent CLI in the sandbox on first use.
+
+```sh
+pip install -U openrua
+```
+
+## Open the terminal
+
+For a Kimi Code account, first sign in with `/login` in Kimi on the host
+and check the [supported profile](#native-profile-scope). For a Moonshot
+API key, follow [API setup](#choose-it-in-setup) before launching.
+
+From your project directory, run
+
+```sh
+openrua agent kimi
+```
+
+In a new project, choose **Simulation**, **Simulation scene**, then
+**panda / robosuite**. Confirm the environment and review the agent's
+permissions. Try asking it to list the ROS 2 topics without moving the
+robot. Save programs and observations in the project before stopping the
+sandbox. OpenRUA also supports shared chat and batch tasks with Kimi Code.
+
 ## Choose it in setup
 
 Run `openrua --setup`, choose an environment, then choose **Kimi Code (preview)**.

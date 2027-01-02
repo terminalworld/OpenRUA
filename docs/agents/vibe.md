@@ -4,6 +4,13 @@ Open a robot project in [Mistral Vibe](https://github.com/mistralai/mistral-vibe
 Vibe owns the terminal and its approval prompts. OpenRUA starts the robot
 environment and opens Vibe in the project directory.
 
+[Install OpenRUA](../install.md#the-package) on Linux with Docker and Python 3.10 or newer.
+OpenRUA installs the agent CLI in the sandbox on first use.
+
+```sh
+pip install -U openrua
+```
+
 ## Start with a Mistral API key
 
 This preview uses the Mistral API, which can incur charges. Keep a file

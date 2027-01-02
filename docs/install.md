@@ -63,7 +63,8 @@ flag. To render recorded demos as videos, install the `demo` extra with
 ## Your agent's login
 
 Choose a [coding agent](../README.md#supported-agents) and use its own sign-in
-method. For Claude Code and Codex, you can use a Claude or ChatGPT subscription
+method. For [Claude Code](agents/claude-code.md) and [Codex](agents/codex.md),
+you can use a Claude or ChatGPT subscription
 or an [API key](#explicit-api-authentication).
 
 - [Kimi Code](agents/kimi.md) and [ZCode](agents/zcode.md) use their own login or provider settings.
@@ -144,13 +145,13 @@ docker exec -u robot -e HOME=/home/robot CONTAINER_ID dsh --profile pi-tui daemo
 
 | Terminal | Command | First step |
 |---|---|---|
-| DeepSeek Harness | `openrua agent deepseek` | Use `/login` to configure a provider, choose a model with `/model` and type your first message in the terminal. |
-| GitHub Copilot CLI | `openrua agent copilot` | Review project trust and follow the GitHub sign-in prompt. |
-| Grok Build | `openrua agent grok` | Follow the sign-in prompt. It can take a moment to appear. |
-| MiniMax Code | `openrua agent mcode` | Run `/login`, then type your first message in the terminal. |
-| Pi | `openrua agent pi` | Run `/login` and pick a provider. |
-| OpenCode | `openrua agent opencode` | Run `/connect` to choose a provider. |
-| Qwen Code | `openrua agent qwen` | Choose an account or provider. |
+| [DeepSeek Harness](agents/deepseek.md) | `openrua agent deepseek` | Use `/login` to configure a provider, choose a model with `/model` and type your first message in the terminal. |
+| [GitHub Copilot CLI](agents/copilot.md) | `openrua agent copilot` | Review project trust and follow the GitHub sign-in prompt. |
+| [Grok Build](agents/grok.md) | `openrua agent grok` | Follow the sign-in prompt. It can take a moment to appear. |
+| [MiniMax Code](agents/mcode.md) | `openrua agent mcode` | Run `/login`, then type your first message in the terminal. |
+| [Pi](agents/pi.md) | `openrua agent pi` | Run `/login` and pick a provider. |
+| [OpenCode](agents/opencode.md) | `openrua agent opencode` | Run `/connect` to choose a provider. |
+| [Qwen Code](agents/qwen.md) | `openrua agent qwen` | Choose an account or provider. |
 
 Review the agent's permissions before giving it a task. MiniMax Code starts
 in Auto mode. [Pi can run tools without asking first](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/security.md).

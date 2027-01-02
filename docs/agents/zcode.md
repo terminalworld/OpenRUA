@@ -4,6 +4,31 @@ ZCode is included in the normal OpenRUA installation as `zcode`. Setup lists it
 after the environment choice. The integration pins the original ZCode CLI to
 **0.16.9**, source commit `29628c9`, and model **glm-4.5-air**.
 
+[Install OpenRUA](../install.md#the-package) on Linux with Docker and Python 3.10 or newer.
+OpenRUA installs the agent CLI in the sandbox on first use.
+
+```sh
+pip install -U openrua
+```
+
+## Open the terminal
+
+For a ZCode account, select a supported Coding Plan provider in ZCode on the
+host first. See [native profile scope](#native-profile-scope) for the exact
+requirements. For a prepaid BigModel API key, follow [API setup](#choose-it-in-setup).
+
+From your project directory, run
+
+```sh
+openrua agent zcode
+```
+
+In a new project, choose **Simulation**, **Simulation scene**, then
+**panda / robosuite**. Confirm the environment and review the agent's
+permissions. Try asking it to list the ROS 2 topics without moving the
+robot. Save programs and observations in the project before stopping the
+sandbox. OpenRUA also supports shared chat and batch tasks with ZCode.
+
 ## Choose it in setup
 
 Run `openrua --setup`, choose an environment, then choose **ZCode (preview)**.
