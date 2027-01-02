@@ -20,18 +20,18 @@
 [![Forks](https://img.shields.io/github/forks/terminalworld/OpenRUA)](https://github.com/terminalworld/OpenRUA/forks)
 [![Watchers](https://img.shields.io/github/watchers/terminalworld/OpenRUA)](https://github.com/terminalworld/OpenRUA/watchers)
 
-<a href="https://claude.com/claude-code" title="Claude Code"><img src="docs/media/agents/claudecode-color.svg" width="27" height="27" alt="Claude Code"></a>&emsp;
+<a href="https://github.com/anthropics/claude-code" title="Claude Code"><img src="docs/media/agents/claudecode-color.svg" width="27" height="27" alt="Claude Code"></a>&emsp;
 <a href="https://github.com/openai/codex" title="Codex"><img src="docs/media/agents/codex-color.svg" width="27" height="27" alt="Codex"></a>&emsp;
-<a href="docs/agents/kimi.md" title="Kimi Code"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/agents/kimi-color-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/media/agents/kimi-color.svg"><img src="docs/media/agents/kimi-color.svg" width="27" height="27" alt="Kimi Code"></picture></a>&emsp;
-<a href="docs/agents/zcode.md" title="ZCode"><img src="docs/media/agents/zcode.png" width="27" height="27" alt="ZCode"></a>&emsp;
-<a href="docs/agents/vibe.md" title="Mistral Vibe"><img src="docs/media/agents/mistral-color.svg" width="27" height="27" alt="Mistral Vibe"></a>&emsp;
-<a href="docs/agents/agy.md" title="Google Antigravity"><img src="docs/media/agents/antigravity-color.svg" width="27" height="27" alt="Google Antigravity"></a>&emsp;
+<a href="https://github.com/MoonshotAI/kimi-code" title="Kimi Code"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/agents/kimi-color-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/media/agents/kimi-color.svg"><img src="docs/media/agents/kimi-color.svg" width="27" height="27" alt="Kimi Code"></picture></a>&emsp;
+<a href="https://github.com/zai-org/ZCode" title="ZCode"><img src="docs/media/agents/zcode.png" width="27" height="27" alt="ZCode"></a>&emsp;
+<a href="https://github.com/mistralai/mistral-vibe" title="Mistral Vibe"><img src="docs/media/agents/mistral-color.svg" width="27" height="27" alt="Mistral Vibe"></a>&emsp;
+<a href="https://github.com/google-antigravity/antigravity-cli" title="Google Antigravity"><img src="docs/media/agents/antigravity-color.svg" width="27" height="27" alt="Google Antigravity"></a>&emsp;
 <a href="https://github.com/deepseek-ai/deepseek-harness" title="DeepSeek Harness"><img src="docs/media/agents/deepseek-color.svg" width="27" height="27" alt="DeepSeek Harness"></a>&emsp;
 <a href="https://github.com/anomalyco/opencode" title="OpenCode"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/agents/opencode-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/media/agents/opencode.svg"><img src="docs/media/agents/opencode.svg" width="27" height="27" alt="OpenCode"></picture></a>&emsp;
 <a href="https://github.com/QwenLM/qwen-code" title="Qwen Code"><img src="docs/media/agents/qwen-color.svg" width="27" height="27" alt="Qwen Code"></a>&emsp;
 <a href="https://github.com/MiniMax-AI/minimax-code" title="MiniMax Code"><img src="docs/media/agents/minimax-color.svg" width="27" height="27" alt="MiniMax Code"></a>&emsp;
-<a href="https://x.ai/build" title="Grok Build"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/agents/grok-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/media/agents/grok.svg"><img src="docs/media/agents/grok.svg" width="27" height="27" alt="Grok Build"></picture></a>&emsp;
-<a href="https://github.com/earendil-works/pi/tree/main/packages/coding-agent" title="Pi"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/agents/pi-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/media/agents/pi.svg"><img src="docs/media/agents/pi.svg" width="27" height="27" alt="Pi"></picture></a>&emsp;
+<a href="https://github.com/xai-org/grok-build" title="Grok Build"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/agents/grok-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/media/agents/grok.svg"><img src="docs/media/agents/grok.svg" width="27" height="27" alt="Grok Build"></picture></a>&emsp;
+<a href="https://github.com/earendil-works/pi" title="Pi"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/agents/pi-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/media/agents/pi.svg"><img src="docs/media/agents/pi.svg" width="27" height="27" alt="Pi"></picture></a>&emsp;
 <a href="https://github.com/github/copilot-cli" title="GitHub Copilot CLI"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/agents/githubcopilot-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/media/agents/githubcopilot.svg"><img src="docs/media/agents/githubcopilot.svg" width="27" height="27" alt="GitHub Copilot CLI"></picture></a>
 
 https://github.com/user-attachments/assets/5da8fee1-4e49-4035-87b9-a768f8e7c3b2
