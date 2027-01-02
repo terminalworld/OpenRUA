@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="141" height="22" viewBox="0 0 141 22" role="img">
+  <title>Franka Emika Panda</title>
+  <rect width="141" height="22" rx="4" fill="#353e47"/>
+  <path d="M91 0h46q4 0 4 4v14q0 4-4 4h-46z" fill="#006d83"/>
+  <g text-anchor="middle" font-family="Arial, Liberation Sans, sans-serif" font-size="12" font-weight="bold" fill="white">
+    <text x="45.5" y="15">Franka Emika</text>
+    <text x="116" y="15">Panda</text>
+  </g>
+</svg>
