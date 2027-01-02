@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="139" height="22" viewBox="0 0 139 22" role="img">
+  <title>OpenArm (bimanual)</title>
+  <rect width="139" height="22" rx="4" fill="#353e47"/>
+  <path d="M69 0h66q4 0 4 4v14q0 4-4 4h-66z" fill="#4e5caa"/>
+  <g text-anchor="middle" font-family="Arial, Liberation Sans, sans-serif" font-size="12" font-weight="bold" fill="white">
+    <text x="34.5" y="15">OpenArm</text>
+    <text x="104" y="15">Bimanual</text>
+  </g>
+</svg>

@@ -20,6 +20,20 @@
 [![Forks](https://img.shields.io/github/forks/terminalworld/OpenRUA)](https://github.com/terminalworld/OpenRUA/forks)
 [![Watchers](https://img.shields.io/github/watchers/terminalworld/OpenRUA)](https://github.com/terminalworld/OpenRUA/watchers)
 
+<a href="https://claude.com/claude-code" title="Claude Code"><img src="docs/media/agents/claudecode-color.svg" width="27" height="27" alt="Claude Code"></a>&emsp;
+<a href="https://github.com/openai/codex" title="Codex"><img src="docs/media/agents/codex-color.svg" width="27" height="27" alt="Codex"></a>&emsp;
+<a href="docs/agents/kimi.md" title="Kimi Code"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/agents/kimi-color-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/media/agents/kimi-color.svg"><img src="docs/media/agents/kimi-color.svg" width="27" height="27" alt="Kimi Code"></picture></a>&emsp;
+<a href="docs/agents/zcode.md" title="ZCode"><img src="docs/media/agents/zcode.png" width="27" height="27" alt="ZCode"></a>&emsp;
+<a href="docs/agents/vibe.md" title="Mistral Vibe"><img src="docs/media/agents/mistral-color.svg" width="27" height="27" alt="Mistral Vibe"></a>&emsp;
+<a href="docs/agents/agy.md" title="Google Antigravity"><img src="docs/media/agents/antigravity-color.svg" width="27" height="27" alt="Google Antigravity"></a>&emsp;
+<a href="https://github.com/deepseek-ai/deepseek-harness" title="DeepSeek Harness"><img src="docs/media/agents/deepseek-color.svg" width="27" height="27" alt="DeepSeek Harness"></a>&emsp;
+<a href="https://github.com/anomalyco/opencode" title="OpenCode"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/agents/opencode-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/media/agents/opencode.svg"><img src="docs/media/agents/opencode.svg" width="27" height="27" alt="OpenCode"></picture></a>&emsp;
+<a href="https://github.com/QwenLM/qwen-code" title="Qwen Code"><img src="docs/media/agents/qwen-color.svg" width="27" height="27" alt="Qwen Code"></a>&emsp;
+<a href="https://github.com/MiniMax-AI/minimax-code" title="MiniMax Code"><img src="docs/media/agents/minimax-color.svg" width="27" height="27" alt="MiniMax Code"></a>&emsp;
+<a href="https://x.ai/build" title="Grok Build"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/agents/grok-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/media/agents/grok.svg"><img src="docs/media/agents/grok.svg" width="27" height="27" alt="Grok Build"></picture></a>&emsp;
+<a href="https://github.com/earendil-works/pi/tree/main/packages/coding-agent" title="Pi"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/agents/pi-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/media/agents/pi.svg"><img src="docs/media/agents/pi.svg" width="27" height="27" alt="Pi"></picture></a>&emsp;
+<a href="https://github.com/github/copilot-cli" title="GitHub Copilot CLI"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/agents/githubcopilot-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/media/agents/githubcopilot.svg"><img src="docs/media/agents/githubcopilot.svg" width="27" height="27" alt="GitHub Copilot CLI"></picture></a>
+
 https://github.com/user-attachments/assets/5da8fee1-4e49-4035-87b9-a768f8e7c3b2
 
 *Watch Codex observe a simulated robot, write and run code, and save images, programs and notes in one coding project. [More demos](docs/demos.md).*
@@ -156,19 +170,19 @@ result. It works through the robot's native interfaces. See
 
 | Agent | Command | Status |
 |---|---|---|
-| [Claude Code](https://claude.com/claude-code) | `openrua agent claude-code` | Supported |
-| [Codex](https://github.com/openai/codex) | `openrua agent codex` | Supported |
-| [Kimi Code](docs/agents/kimi.md) | `openrua agent kimi` | Preview |
-| [ZCode](docs/agents/zcode.md) | `openrua agent zcode` | Preview |
-| [Mistral Vibe](docs/agents/vibe.md) | `openrua agent vibe` | Preview |
-| [Google Antigravity](docs/agents/agy.md) | `openrua agent agy` | Preview |
-| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | `openrua agent deepseek` | Preview |
-| [OpenCode](https://github.com/anomalyco/opencode) | `openrua agent opencode` | Preview |
-| [Qwen Code](https://github.com/QwenLM/qwen-code) | `openrua agent qwen` | Preview |
-| [MiniMax Code](https://github.com/MiniMax-AI/minimax-code) | `openrua agent mcode` | Preview |
-| [Grok Build](https://x.ai/build) | `openrua agent grok` | Preview |
-| [Pi](https://github.com/earendil-works/pi/tree/main/packages/coding-agent) | `openrua agent pi` | Preview |
-| [GitHub Copilot CLI](https://github.com/github/copilot-cli) | `openrua agent copilot` | Preview |
+| <img src="docs/media/agents/claudecode-color.svg" width="18" height="18" alt=""> [Claude Code](https://claude.com/claude-code) | `openrua agent claude-code` | Supported |
+| <img src="docs/media/agents/codex-color.svg" width="18" height="18" alt=""> [Codex](https://github.com/openai/codex) | `openrua agent codex` | Supported |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/agents/kimi-color-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/media/agents/kimi-color.svg"><img src="docs/media/agents/kimi-color.svg" width="18" height="18" alt=""></picture> [Kimi Code](docs/agents/kimi.md) | `openrua agent kimi` | Preview |
+| <img src="docs/media/agents/zcode.png" width="18" height="18" alt=""> [ZCode](docs/agents/zcode.md) | `openrua agent zcode` | Preview |
+| <img src="docs/media/agents/mistral-color.svg" width="18" height="18" alt=""> [Mistral Vibe](docs/agents/vibe.md) | `openrua agent vibe` | Preview |
+| <img src="docs/media/agents/antigravity-color.svg" width="18" height="18" alt=""> [Google Antigravity](docs/agents/agy.md) | `openrua agent agy` | Preview |
+| <img src="docs/media/agents/deepseek-color.svg" width="18" height="18" alt=""> [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | `openrua agent deepseek` | Preview |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/agents/opencode-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/media/agents/opencode.svg"><img src="docs/media/agents/opencode.svg" width="18" height="18" alt=""></picture> [OpenCode](https://github.com/anomalyco/opencode) | `openrua agent opencode` | Preview |
+| <img src="docs/media/agents/qwen-color.svg" width="18" height="18" alt=""> [Qwen Code](https://github.com/QwenLM/qwen-code) | `openrua agent qwen` | Preview |
+| <img src="docs/media/agents/minimax-color.svg" width="18" height="18" alt=""> [MiniMax Code](https://github.com/MiniMax-AI/minimax-code) | `openrua agent mcode` | Preview |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/agents/grok-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/media/agents/grok.svg"><img src="docs/media/agents/grok.svg" width="18" height="18" alt=""></picture> [Grok Build](https://x.ai/build) | `openrua agent grok` | Preview |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/agents/pi-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/media/agents/pi.svg"><img src="docs/media/agents/pi.svg" width="18" height="18" alt=""></picture> [Pi](https://github.com/earendil-works/pi/tree/main/packages/coding-agent) | `openrua agent pi` | Preview |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/agents/githubcopilot-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/media/agents/githubcopilot.svg"><img src="docs/media/agents/githubcopilot.svg" width="18" height="18" alt=""></picture> [GitHub Copilot CLI](https://github.com/github/copilot-cli) | `openrua agent copilot` | Preview |
 
 Run `openrua` to choose an agent or use a command above to open its terminal directly.
 See [how to sign in](docs/install.md#your-agents-login) and run `openrua agents`
@@ -182,8 +196,8 @@ Robot setup, programs and observations belong to your coding project.
 
 | Robot | Environment |
 |---|---|
-| Franka Emika Panda (`panda`) | Real hardware; robosuite, ManiSkill, CALVIN, VLABench |
-| OpenArm (bimanual) | Real hardware via `openrua connect` |
+| <img src="docs/media/panda-badge.svg" width="141" height="22" alt="Franka Emika Panda"> (`panda`) | Real hardware; robosuite, ManiSkill, CALVIN, VLABench |
+| <img src="docs/media/openarm-badge.svg" width="139" height="22" alt="OpenArm (bimanual)"> | Real hardware via `openrua connect` |
 | Panda on an Omron mobile base (`panda-omron`) | robosuite through RoboCasa and RoboCasa365 |
 | Trossen WidowX 250S (`widowx`) | ManiSkill through SimplerEnv |
 | AgileX Cobot Magic, two ARX X5 arms (`aloha-agilex`) | RoboTwin |
